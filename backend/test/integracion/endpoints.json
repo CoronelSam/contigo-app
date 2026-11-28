@@ -1,0 +1,597 @@
+[
+  {
+    "modulo": "documentos",
+    "metodo": "DELETE",
+    "ruta": "/documentos/:id/paginas/:pid"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "DELETE",
+    "ruta": "/pacientes/:id/tutores/:tutorId"
+  },
+  {
+    "modulo": "coordinador",
+    "metodo": "GET",
+    "ruta": "/actividad"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "GET",
+    "ruta": "/admin/catalogos"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "GET",
+    "ruta": "/admin/configuracion"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "GET",
+    "ruta": "/admin/plantillas"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "GET",
+    "ruta": "/admin/proveedores-locales"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "GET",
+    "ruta": "/admin/reglas-ruta"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "GET",
+    "ruta": "/admin/reportes"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "GET",
+    "ruta": "/admin/requisitos-ruta"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "GET",
+    "ruta": "/admin/resumen"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "GET",
+    "ruta": "/admin/roles"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "GET",
+    "ruta": "/admin/tipos-documento"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "GET",
+    "ruta": "/admin/usuarios"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "GET",
+    "ruta": "/archivos/:id/url"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "GET",
+    "ruta": "/ayuda/articulos"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "GET",
+    "ruta": "/catalogos/:tipo"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "GET",
+    "ruta": "/catalogos/departamentos"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "GET",
+    "ruta": "/catalogos/departamentos/:id/municipios"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "GET",
+    "ruta": "/configuracion/contactos"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "GET",
+    "ruta": "/consentimientos/textos"
+  },
+  {
+    "modulo": "coordinador",
+    "metodo": "GET",
+    "ruta": "/coordinador/resumen"
+  },
+  {
+    "modulo": "salud",
+    "metodo": "GET",
+    "ruta": "/docs"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "GET",
+    "ruta": "/documentos/:id"
+  },
+  {
+    "modulo": "ocr",
+    "metodo": "GET",
+    "ruta": "/extracciones/:id"
+  },
+  {
+    "modulo": "salud",
+    "metodo": "GET",
+    "ruta": "/health"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "GET",
+    "ruta": "/me"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "GET",
+    "ruta": "/me/preferencias"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "GET",
+    "ruta": "/me/resumen"
+  },
+  {
+    "modulo": "comunicacion",
+    "metodo": "GET",
+    "ruta": "/notificaciones"
+  },
+  {
+    "modulo": "salud",
+    "metodo": "GET",
+    "ruta": "/openapi.json"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "GET",
+    "ruta": "/pacientes"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "GET",
+    "ruta": "/pacientes/:id"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "GET",
+    "ruta": "/paquetes/:id"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "GET",
+    "ruta": "/paquetes/:id/paginas/:n"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "GET",
+    "ruta": "/proveedores-locales"
+  },
+  {
+    "modulo": "coordinador",
+    "metodo": "GET",
+    "ruta": "/solicitudes"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id"
+  },
+  {
+    "modulo": "coordinador",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/bitacora"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/correcciones"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/documentos"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/evaluaciones"
+  },
+  {
+    "modulo": "coordinador",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/historia-clinica"
+  },
+  {
+    "modulo": "comunicacion",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/mensajes"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/ruta"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/ruta-sugerida"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/secciones/:seccion"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/seguimiento"
+  },
+  {
+    "modulo": "coordinador",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/validacion"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "GET",
+    "ruta": "/tipos-documento/:id"
+  },
+  {
+    "modulo": "voluntario",
+    "metodo": "GET",
+    "ruta": "/voluntario/casos"
+  },
+  {
+    "modulo": "voluntario",
+    "metodo": "GET",
+    "ruta": "/voluntario/resumen"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "PATCH",
+    "ruta": "/admin/catalogos/:id"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "PATCH",
+    "ruta": "/admin/configuracion/:clave"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "PATCH",
+    "ruta": "/admin/plantillas/:id"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "PATCH",
+    "ruta": "/admin/proveedores-locales/:id"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "PATCH",
+    "ruta": "/admin/reglas-ruta/:id"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "PATCH",
+    "ruta": "/admin/requisitos-ruta/:id"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "PATCH",
+    "ruta": "/admin/tipos-documento/:id"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "PATCH",
+    "ruta": "/admin/usuarios/:id"
+  },
+  {
+    "modulo": "voluntario",
+    "metodo": "PATCH",
+    "ruta": "/asignaciones/:id"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "PATCH",
+    "ruta": "/derivaciones-locales/:id"
+  },
+  {
+    "modulo": "ocr",
+    "metodo": "PATCH",
+    "ruta": "/extracciones/:id/campos/:campoId"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "PATCH",
+    "ruta": "/me"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "PATCH",
+    "ruta": "/me/password"
+  },
+  {
+    "modulo": "comunicacion",
+    "metodo": "PATCH",
+    "ruta": "/notificaciones/:id/leida"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "PATCH",
+    "ruta": "/pacientes/:id"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "PATCH",
+    "ruta": "/tutores/:id"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "POST",
+    "ruta": "/admin/catalogos"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "POST",
+    "ruta": "/admin/plantillas"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "POST",
+    "ruta": "/admin/proveedores-locales"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "POST",
+    "ruta": "/admin/reglas-ruta"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "POST",
+    "ruta": "/admin/reglas-ruta/versiones/:version/activar"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "POST",
+    "ruta": "/admin/requisitos-ruta"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "POST",
+    "ruta": "/admin/tipos-documento"
+  },
+  {
+    "modulo": "admin",
+    "metodo": "POST",
+    "ruta": "/admin/usuarios"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "POST",
+    "ruta": "/auth/correo/reenviar"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "POST",
+    "ruta": "/auth/correo/verificar"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "POST",
+    "ruta": "/auth/login"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "POST",
+    "ruta": "/auth/logout"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "POST",
+    "ruta": "/auth/password/forgot"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "POST",
+    "ruta": "/auth/password/reset"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "POST",
+    "ruta": "/auth/refresh"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "POST",
+    "ruta": "/auth/register"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "POST",
+    "ruta": "/consentimientos/textos/:id/abierto"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "POST",
+    "ruta": "/documentos/:id/cancelar"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "POST",
+    "ruta": "/documentos/:id/correcciones"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "POST",
+    "ruta": "/documentos/:id/finalizar"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "POST",
+    "ruta": "/documentos/:id/paginas"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "POST",
+    "ruta": "/documentos/:id/rechazar"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "POST",
+    "ruta": "/documentos/:id/validar"
+  },
+  {
+    "modulo": "ocr",
+    "metodo": "POST",
+    "ruta": "/extracciones/:id/campos/confirmar"
+  },
+  {
+    "modulo": "ocr",
+    "metodo": "POST",
+    "ruta": "/extracciones/:id/confirmar"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "POST",
+    "ruta": "/me/dispositivos"
+  },
+  {
+    "modulo": "comunicacion",
+    "metodo": "POST",
+    "ruta": "/notificaciones/leer-todas"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "POST",
+    "ruta": "/pacientes"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "POST",
+    "ruta": "/pacientes/:id/tutores"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "POST",
+    "ruta": "/paquetes/:id/enlace"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "POST",
+    "ruta": "/solicitudes"
+  },
+  {
+    "modulo": "voluntario",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/asignaciones"
+  },
+  {
+    "modulo": "coordinador",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/confirmar-completo"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/correcciones"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/derivaciones-locales"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/documentos"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/enviar"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/envios"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/evaluaciones"
+  },
+  {
+    "modulo": "comunicacion",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/mensajes"
+  },
+  {
+    "modulo": "comunicacion",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/mensajes/leidos"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/paquetes"
+  },
+  {
+    "modulo": "ruta",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/reabrir-evaluacion"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "POST",
+    "ruta": "/solicitudes/:id/respuestas"
+  },
+  {
+    "modulo": "documentos",
+    "metodo": "PUT",
+    "ruta": "/documentos/:id/paginas/orden"
+  },
+  {
+    "modulo": "auth",
+    "metodo": "PUT",
+    "ruta": "/me/preferencias"
+  },
+  {
+    "modulo": "familias",
+    "metodo": "PUT",
+    "ruta": "/pacientes/:id/foto"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "PUT",
+    "ruta": "/solicitudes/:id/consentimientos/:tipo"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "PUT",
+    "ruta": "/solicitudes/:id/modalidad"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "PUT",
+    "ruta": "/solicitudes/:id/profesional-salud"
+  },
+  {
+    "modulo": "solicitudes",
+    "metodo": "PUT",
+    "ruta": "/solicitudes/:id/secciones/:seccion"
+  }
+]

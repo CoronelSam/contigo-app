@@ -85,12 +85,15 @@ async function requiereAuth(req, res, next) {
  * @returns {import('express').RequestHandler}
  */
 function requierePermiso(...codigos) {
-  return (req, res, next) => {
+  const middleware = (req, res, next) => {
     if (!req.usuario) throw noAutenticado();
     const faltan = codigos.filter((c) => !req.usuario.permisos.has(c));
     if (faltan.length) throw sinPermiso();
     next();
   };
+  // Lo leen scripts/listar-rutas.js y la matriz de seguridad para saber qué exige cada ruta.
+  middleware.permisos = Object.freeze([...codigos]);
+  return middleware;
 }
 
 /** ¿El usuario tiene el permiso? (para decisiones dentro de un servicio). */
