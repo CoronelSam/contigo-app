@@ -250,14 +250,10 @@ const usuarioCambiado = usuarioAdmin
   .extend({
     invitacion: invitacionSalida.optional(),
     sesionesRevocadas: z.number().int().optional(),
-    casosLiberados: z
-      .number()
-      .int()
-      .optional()
-      .openapi({
-        description:
-          'Al desactivar a un coordinador o cambiarle el rol: sus casos abiertos quedan sin coordinador',
-      }),
+    casosLiberados: z.number().int().optional().openapi({
+      description:
+        'Al desactivar a un coordinador o cambiarle el rol: sus casos abiertos quedan sin coordinador',
+    }),
   })
   .openapi('UsuarioAdminCambiado');
 
