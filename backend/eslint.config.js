@@ -27,7 +27,8 @@ module.exports = [
     languageOptions: { globals: { ...globals.jest } },
   },
   {
-    files: ['scripts/**/*.js'],
+    // Herramientas de línea de comandos: imprimen su resultado.
+    files: ['scripts/**/*.js', 'test/carga/**/*.js'],
     rules: { 'no-console': 'off' },
   },
   prettier,
