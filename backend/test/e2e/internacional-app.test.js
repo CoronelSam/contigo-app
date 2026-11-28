@@ -97,7 +97,8 @@ test('secciones con conflicto → consentimientos → corrección → internacio
   expect(sinAbrir.body.codigo).toEqual(expect.stringMatching(/NO_ABIERTO/));
   await e.decidirConsentimiento(familia.api, id, 'marketing', 'no_acepta');
   for (const tipo of ['divulgacion_informacion_medica', 'telesalud', 'condiciones_atencion']) {
-    await e.decidirConsentimiento(familia.api, id, tipo, 'acepta');
+    const decision = await e.decidirConsentimiento(familia.api, id, tipo, 'acepta');
+    expect(decision.body).toMatchObject({ estadoFirma: 'pendiente', firmaPendiente: true });
   }
 
   // Envío con faltantes: queda en revisión con la sección señalada.

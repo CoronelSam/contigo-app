@@ -54,7 +54,13 @@ test('evaluación MEXICO → requisitos de México sin los internacionales → c
 
   await e.capturarPendientes(familia.api, id);
   for (const tipo of ['divulgacion_informacion_medica', 'telesalud', 'condiciones_atencion']) {
-    await e.decidirConsentimiento(familia.api, id, tipo, 'acepta');
+    const decision = await e.decidirConsentimiento(familia.api, id, tipo, 'acepta');
+    // La respuesta ya no pide una hoja firmada que México no usa.
+    expect(decision.body).toMatchObject({
+      decision: 'acepta',
+      estadoFirma: 'no_aplica',
+      firmaPendiente: false,
+    });
   }
   await e.decidirConsentimiento(familia.api, id, 'marketing', 'no_acepta');
   // La familia no ve firmas pendientes que no podría resolver en este paquete.

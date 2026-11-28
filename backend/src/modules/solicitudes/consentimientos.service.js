@@ -8,7 +8,11 @@
 const { Op } = require('sequelize');
 const { obtenerSolicitudConAcceso, exigirEdicion } = require('../../core/acceso');
 const { registrarBitacora, auditarCambio } = require('../../core/auditoria');
-const { TIPOS_CONSENTIMIENTO, TIPO_DOCUMENTO_FIRMADO } = require('../../core/expediente');
+const {
+  TIPOS_CONSENTIMIENTO,
+  TIPO_DOCUMENTO_FIRMADO,
+  estadoExpediente,
+} = require('../../core/expediente');
 const { ESTADOS_DOCUMENTO: D } = require('../../core/estados/constantes');
 const contexto = require('../../core/contexto');
 const { validacion } = require('../../core/errores');
@@ -202,7 +206,14 @@ async function decidir(usuario, solicitudId, tipo, { decision, textoId, document
       },
       { transaction, accion: 'consentimientos.decidir', solicitudId: solicitud.id },
     );
-    return formatearConsentimiento(fila, texto, conFirma);
+    // La firma que se muestra sale del expediente, que sabe si el paquete fijado pide la hoja.
+    const { consentimientos } = await estadoExpediente(solicitud.id, { transaction });
+    const vista = consentimientos.find((c) => c.tipo === tipo);
+    return {
+      ...formatearConsentimiento(fila, texto, conFirma),
+      estadoFirma: vista.estadoFirma,
+      firmaPendiente: vista.firmaPendiente,
+    };
   });
 }
 
