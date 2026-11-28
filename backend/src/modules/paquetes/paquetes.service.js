@@ -154,8 +154,15 @@ async function pagina(usuario, paqueteId, n) {
   const clave = clavePagina(paquete.id, n);
   if (!(await almacenamiento.existeObjeto(clave))) {
     const archivo = await Archivo.findByPk(paquete.archivoId);
-    const bytes = await leerBytes(archivo.clave, 'PAQUETE_NO_DISPONIBLE');
-    const una = await pdf.extraerPagina(bytes, n);
+    let una;
+    try {
+      const bytes = await leerBytes(archivo?.clave, 'PAQUETE_NO_DISPONIBLE');
+      una = await pdf.extraerPagina(bytes, n);
+    } catch (err) {
+      // Un archivo que falta en el almacenamiento o está dañado no es un error interno.
+      if (err instanceof pdf.ErrorPdf) throw errores.noDisponible();
+      throw err;
+    }
     await almacenamiento.subirObjeto({ clave, cuerpo: Buffer.from(una), mime: 'application/pdf' });
   }
   await registrarAcceso({

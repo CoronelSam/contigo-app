@@ -429,6 +429,23 @@ describe('GET /paquetes/:id/paginas/:n', () => {
       'PAQUETE_NO_LISTO',
     );
   });
+
+  test('el archivo del paquete falta o está dañado → 409 PAQUETE_NO_DISPONIBLE, no 500', async () => {
+    const sinObjeto = await f.crearPaquetePdf({ numeroPaginas: 3 });
+    expect((await get(`/paquetes/${sinObjeto.id}/paginas/1`).expect(409)).body.codigo).toBe(
+      'PAQUETE_NO_DISPONIBLE',
+    );
+    const danado = await f.crearPaquetePdf({ numeroPaginas: 3 });
+    const archivo = await db.Archivo.findByPk(danado.archivoId);
+    await almacenamiento.subirObjeto({
+      clave: archivo.clave,
+      cuerpo: Buffer.from('no es un PDF'),
+      mime: 'application/pdf',
+    });
+    expect((await get(`/paquetes/${danado.id}/paginas/1`).expect(409)).body.codigo).toBe(
+      'PAQUETE_NO_DISPONIBLE',
+    );
+  });
 });
 
 describe('POST /paquetes/:id/enlace', () => {

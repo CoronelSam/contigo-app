@@ -22,6 +22,11 @@ module.exports = {
   sinPlantillas: () =>
     conflicto('PAQUETE_SIN_PLANTILLAS', 'No hay plantillas oficiales activas para este paquete'),
   noListo: () => conflicto('PAQUETE_NO_LISTO', 'El paquete todavía no está listo'),
+  noDisponible: () =>
+    conflicto(
+      'PAQUETE_NO_DISPONIBLE',
+      'El archivo del paquete no se puede leer: genera el paquete de nuevo',
+    ),
   noFinal: () => conflicto('PAQUETE_NO_FINAL', 'Solo un paquete final se puede compartir o enviar'),
   paginaFueraDeRango: () => new AppError(404, 'NO_ENCONTRADO', 'La página no existe'),
 
