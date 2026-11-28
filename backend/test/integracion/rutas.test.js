@@ -6,7 +6,7 @@
 
 const fs = require('node:fs');
 const { listarRutas, comparar, ESPERADOS_JSON } = require('../../scripts/listar-rutas');
-const { generarDocumento, PREFIJO_API } = require('../../src/openapi/registro');
+const { generarDocumento, PREFIJO_API, EJEMPLOS_ERROR } = require('../../src/openapi/registro');
 const permisosSembrados = require('../../src/db/seeders/data/permisos.json');
 
 const clave = (r) => `${r.metodo} ${r.ruta}`;
@@ -125,6 +125,20 @@ describe('OpenAPI', () => {
       'codigo',
       'mensaje',
     ]);
+  });
+
+  test('cada error común trae un ejemplo con su código', () => {
+    const sinEjemplo = [];
+    for (const r of deApi) {
+      for (const [status, respuesta] of Object.entries(operacion(r).responses)) {
+        const json = respuesta.content?.['application/json'];
+        if (Number(status) < 400 || json?.schema?.$ref !== '#/components/schemas/Error') continue;
+        if (json.example?.codigo !== EJEMPLOS_ERROR[status]?.codigo) {
+          sinEjemplo.push(`${clave(r)} ${status}`);
+        }
+      }
+    }
+    expect(sinEjemplo).toEqual([]);
   });
 
   test('no documenta rutas que no existen', () => {

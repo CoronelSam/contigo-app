@@ -67,8 +67,33 @@ const DESCRIPCION_ERROR = {
   503: 'Algún componente no responde',
 };
 
-function contenidoJson(esquema) {
-  return { 'application/json': { schema: esquema } };
+/** Ejemplo de cada error común, para la app. El `codigo` es lo que se traduce. */
+const EJEMPLOS_ERROR = Object.freeze({
+  400: {
+    codigo: 'VALIDACION',
+    mensaje: 'Los datos enviados no son válidos',
+    campos: { correo: 'FORMATO_INVALIDO', nombres: 'REQUERIDO' },
+  },
+  401: { codigo: 'NO_AUTENTICADO', mensaje: 'Se requiere iniciar sesión' },
+  403: { codigo: 'SIN_PERMISO', mensaje: 'No tienes permiso para esta acción' },
+  404: { codigo: 'NO_ENCONTRADO', mensaje: 'Recurso no encontrado' },
+  409: {
+    codigo: 'SOLICITUD_FALTANTES',
+    mensaje: 'Hay obligatorios pendientes en esta etapa: el expediente no se puede confirmar',
+    campos: { 'documento.fotos_condicion': 'FALTA' },
+  },
+  412: { codigo: 'SECCION_VERSION_CONFLICTO', mensaje: 'La sección cambió en otro dispositivo' },
+  413: { codigo: 'ARCHIVO_DEMASIADO_GRANDE', mensaje: 'El archivo supera el tamaño máximo' },
+  422: {
+    codigo: 'IDEMPOTENCIA_CUERPO_DISTINTO',
+    mensaje: 'La Idempotency-Key ya se usó con otra petición',
+  },
+  428: { codigo: 'PRECONDICION_REQUERIDA', mensaje: 'Falta la cabecera Idempotency-Key' },
+  429: { codigo: 'DEMASIADOS_INTENTOS', mensaje: 'Demasiados intentos. Intenta más tarde' },
+});
+
+function contenidoJson(esquema, ejemplo) {
+  return { 'application/json': { schema: esquema, ...(ejemplo ? { example: ejemplo } : {}) } };
 }
 
 /**
@@ -108,7 +133,7 @@ function registrarRuta(d) {
   for (const c of codigos) {
     responses[c] ??= {
       description: DESCRIPCION_ERROR[c] ?? 'Error',
-      content: contenidoJson(esquemaError),
+      content: contenidoJson(esquemaError, EJEMPLOS_ERROR[c]),
     };
   }
 
@@ -155,5 +180,6 @@ module.exports = {
   respuestaPaginadaDe,
   esquemaError,
   esquemaPaginacion,
+  EJEMPLOS_ERROR,
   PREFIJO_API,
 };
