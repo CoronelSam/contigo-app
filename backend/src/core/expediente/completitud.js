@@ -163,20 +163,27 @@ async function estadoExpediente(solicitudId, { transaction } = {}) {
   const firmaExigida = (tipo) =>
     requierenFirma.has(tipo) &&
     (!solicitud.paquete || hojasPedidas.has(TIPO_DOCUMENTO_FIRMADO[tipo]));
+  // Con una hoja vinculada, la firma es el estado de la hoja (VALIDADO = firmada): así no depende
+  // del recálculo de `consentimientos.estado_firma`, que corre después del commit.
+  const documentoPorId = new Map(documentos.map((d) => [d.id, d]));
+  const estadoFirmaReal = (c) => {
+    if (c.estadoFirma === 'no_aplica' || !c.documentoFirmadoId) return c.estadoFirma;
+    return documentoPorId.get(c.documentoFirmadoId)?.estado === D.VALIDADO
+      ? 'firmado'
+      : 'pendiente';
+  };
   const porTipo = new Map(consentimientos.map((c) => [c.tipo, c]));
   const listaConsentimientos = TIPOS_CONSENTIMIENTO.map((tipo) => {
     const c = porTipo.get(tipo);
     const decidido = Boolean(c?.decision);
     const exigida = firmaExigida(tipo);
+    const real = decidido ? estadoFirmaReal(c) : (c?.estadoFirma ?? null);
     return {
       tipo,
       decision: c?.decision ?? null,
-      // Una firma guardada como pendiente que el paquete no pide se muestra como "no aplica".
-      estadoFirma:
-        decidido && !exigida && c.estadoFirma === 'pendiente'
-          ? 'no_aplica'
-          : (c?.estadoFirma ?? null),
-      firmaPendiente: decidido && exigida && c.estadoFirma === 'pendiente',
+      // Una firma pendiente que el paquete no pide se muestra como "no aplica".
+      estadoFirma: decidido && !exigida && real === 'pendiente' ? 'no_aplica' : real,
+      firmaPendiente: decidido && exigida && real === 'pendiente',
     };
   });
   const decididos = listaConsentimientos.filter((c) => c.decision).length;

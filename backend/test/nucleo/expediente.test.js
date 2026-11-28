@@ -193,6 +193,49 @@ describe('estado del expediente', () => {
     ]);
   });
 
+  test('con la hoja vinculada, la firma sale del estado de la hoja y no del recálculo', async () => {
+    const s = await f.crearSolicitud({
+      estado: 'EN_REVISION',
+      rutaDecidida: 'INTERNACIONAL',
+      modalidad: 'app',
+    });
+    await s.update({ etapa: 'paquete' });
+    const validada = await f.crearDocumento({
+      solicitud: s,
+      tipo: 'consentimiento_divulgacion_firmado',
+      estado: 'VALIDADO',
+    });
+    const capturada = await f.crearDocumento({
+      solicitud: s,
+      tipo: 'consentimiento_telesalud_firmado',
+      estado: 'CAPTURADO',
+    });
+    // El recálculo todavía no corrió: la base dice lo contrario de las hojas.
+    await db.Consentimiento.bulkCreate([
+      {
+        solicitudId: s.id,
+        tipo: 'divulgacion_informacion_medica',
+        decision: 'acepta',
+        estadoFirma: 'pendiente',
+        documentoFirmadoId: validada.id,
+      },
+      {
+        solicitudId: s.id,
+        tipo: 'telesalud',
+        decision: 'acepta',
+        estadoFirma: 'firmado',
+        documentoFirmadoId: capturada.id,
+      },
+    ]);
+    const e = await estadoExpediente(s.id);
+    const porTipo = Object.fromEntries(e.consentimientos.map((c) => [c.tipo, c]));
+    expect(porTipo.divulgacion_informacion_medica).toMatchObject({
+      estadoFirma: 'firmado',
+      firmaPendiente: false,
+    });
+    expect(porTipo.telesalud).toMatchObject({ estadoFirma: 'pendiente', firmaPendiente: true });
+  });
+
   test('con el paquete de México la firma no queda pendiente: ese paquete no pide las hojas', async () => {
     const s = await f.crearSolicitud({
       estado: 'EN_REVISION',
