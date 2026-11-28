@@ -225,6 +225,50 @@ describe('PATCH /admin/usuarios/:id', () => {
     expect(otraVez.body.sesionesRevocadas).toBeUndefined();
   });
 
+  test('un coordinador que se desactiva o cambia de rol deja sus casos abiertos al equipo', async () => {
+    const saliente = await f.crearUsuario({ rol: 'coordinador' });
+    const otro = await f.crearUsuario({ rol: 'coordinador' });
+    const abierto = await f.crearSolicitud({ estado: 'EN_REVISION', coordinadorId: saliente.id });
+    const evaluando = await f.crearSolicitud({
+      estado: 'EN_EVALUACION',
+      coordinadorId: saliente.id,
+    });
+    const terminado = await f.crearSolicitud({ estado: 'ACEPTADA', coordinadorId: saliente.id });
+    const ajeno = await f.crearSolicitud({ estado: 'EN_REVISION', coordinadorId: otro.id });
+
+    const res = await cambiar(saliente.id, {
+      estado: 'inactivo',
+      motivo: 'Dejó el equipo (ficticio)',
+    }).expect(200);
+    expect(res.body.casosLiberados).toBe(2);
+    expect((await abierto.reload()).coordinadorId).toBeNull();
+    expect((await evaluando.reload()).coordinadorId).toBeNull();
+    expect((await terminado.reload()).coordinadorId).toBe(saliente.id);
+    expect((await ajeno.reload()).coordinadorId).toBe(otro.id);
+    const entradas = await db.Bitacora.findAll({
+      where: { accion: 'solicitud.liberar_coordinador' },
+    });
+    expect(entradas.map((b) => b.solicitudId).sort()).toEqual([abierto.id, evaluando.id].sort());
+    expect(entradas[0].despues).toEqual({
+      coordinadorId: null,
+      motivo: 'Dejó el equipo (ficticio)',
+    });
+
+    // Cambio de rol: igual.
+    const otroSaliente = await f.crearUsuario({ rol: 'coordinador' });
+    const caso = await f.crearSolicitud({ estado: 'CAPTURA', coordinadorId: otroSaliente.id });
+    const cambio = await cambiar(otroSaliente.id, {
+      rol: 'voluntario',
+      motivo: 'Pasa a la captura en jornadas (ficticio)',
+    }).expect(200);
+    expect(cambio.body.casosLiberados).toBe(1);
+    expect((await caso.reload()).coordinadorId).toBeNull();
+
+    // Un cambio de datos no libera nada.
+    const datos = await cambiar(otro.id, { telefono: null }).expect(200);
+    expect(datos.body.casosLiberados).toBeUndefined();
+  });
+
   test('autodesactivación o quitarse el rol → 409; último administrador → 409', async () => {
     const solo = await cambiar(admin.id, { estado: 'inactivo' }).expect(409);
     expect(solo.body.codigo).toBe('USUARIO_ULTIMO_ADMINISTRADOR');

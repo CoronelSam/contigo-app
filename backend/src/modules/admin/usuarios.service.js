@@ -13,6 +13,7 @@ const correo = require('../../core/correo');
 const { logger } = require('../../core/logger');
 const { ROLES } = require('../../core/estados/constantes');
 const { emitirToken, revocarSesiones } = require('../auth/contratos');
+const { liberarCasos } = require('../coordinador/contratos');
 const { enlaceDeToken, DURACION_MS } = require('../auth/tokens');
 const errores = require('./admin.errores');
 
@@ -238,6 +239,15 @@ async function cambiar(actor, id, cambios) {
       });
     }
 
+    // Un coordinador que se va (se desactiva o cambia de rol) deja sus casos abiertos al equipo.
+    let casosLiberados;
+    const dejaDeCoordinar =
+      rolActual.codigo === ROLES.COORDINADOR &&
+      (desactivar || (rolNuevo && rolNuevo.codigo !== ROLES.COORDINADOR));
+    if (dejaDeCoordinar) {
+      casosLiberados = await liberarCasos({ coordinadorId: usuario.id, motivo, transaction });
+    }
+
     let sesionesRevocadas;
     if (desactivar || activar) {
       const estadoAnterior = usuario.estado;
@@ -269,12 +279,13 @@ async function cambiar(actor, id, cambios) {
       });
     }
 
-    return { usuario, rol: rolNuevo ?? rolActual, sesionesRevocadas, emitido };
+    return { usuario, rol: rolNuevo ?? rolActual, sesionesRevocadas, casosLiberados, emitido };
   });
 
-  const { usuario, rol, sesionesRevocadas, emitido } = resultado;
+  const { usuario, rol, sesionesRevocadas, casosLiberados, emitido } = resultado;
   const salida = formatear(usuario, rol.codigo);
   if (sesionesRevocadas !== undefined) salida.sesionesRevocadas = sesionesRevocadas;
+  if (casosLiberados !== undefined) salida.casosLiberados = casosLiberados;
   if (emitido) {
     salida.invitacion = {
       expiraEn: iso(emitido.expiraEn),

@@ -228,6 +228,11 @@ describe('core/acceso', () => {
     expect((await acceso.coordinadoresDe(solicitud)).sort()).toEqual([c1.id, c2.id].sort());
     await solicitud.update({ coordinadorId: c2.id });
     expect(await acceso.coordinadoresDe(solicitud)).toEqual([c2.id]);
+    // Si el del caso ya no es un coordinador activo, se avisa a todos los activos.
+    await c2.update({ estado: 'inactivo' });
+    expect(await acceso.coordinadoresDe(solicitud)).toEqual([c1.id]);
+    await c2.update({ estado: 'activo', rolId: await f.idRol('voluntario') });
+    expect(await acceso.coordinadoresDe(solicitud)).toEqual([c1.id]);
   });
 
   describe('ventanas de edición', () => {

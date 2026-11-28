@@ -155,19 +155,24 @@ async function usuariosFamiliaDe(solicitudId, { transaction } = {}) {
 }
 
 /**
- * Coordinadores a notificar: el del caso o, si no tiene, todos los activos.
+ * Coordinadores a notificar: el del caso o, si no tiene o ya no es un coordinador activo (se
+ * desactivó o cambió de rol), todos los activos. Así ningún aviso del caso se pierde.
  * @param {{ coordinadorId?: string | null }} solicitud
  */
 async function coordinadoresDe(solicitud, { transaction } = {}) {
-  if (solicitud.coordinadorId) return [solicitud.coordinadorId];
   const { Usuario } = modelos();
-  const coordinadores = await Usuario.findAll({
-    where: { estado: 'activo' },
-    attributes: ['id'],
-    include: [{ association: 'rol', where: { codigo: ROLES.COORDINADOR }, attributes: [] }],
-    transaction,
-  });
-  return coordinadores.map((u) => u.id);
+  const activos = (where = {}) =>
+    Usuario.findAll({
+      where: { estado: 'activo', ...where },
+      attributes: ['id'],
+      include: [{ association: 'rol', where: { codigo: ROLES.COORDINADOR }, attributes: [] }],
+      transaction,
+    });
+  if (solicitud.coordinadorId) {
+    const [delCaso] = await activos({ id: solicitud.coordinadorId });
+    if (delCaso) return [delCaso.id];
+  }
+  return (await activos()).map((u) => u.id);
 }
 
 async function requisitoDeRuta(ruta, tipoDocumentoId, transaction) {

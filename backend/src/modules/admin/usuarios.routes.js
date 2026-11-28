@@ -66,7 +66,8 @@ registrarRuta({
   descripcion:
     'El cambio de rol exige `motivo` y queda en la bitácora con el rol anterior y el nuevo; una ' +
     'cuenta de familia no pasa a personal ni al revés (`USUARIO_ROL_NO_PERMITIDO`). ' +
-    '`estado: inactivo` revoca las sesiones en la misma transacción; nadie se borra. ' +
+    '`estado: inactivo` revoca las sesiones en la misma transacción; nadie se borra. Si era ' +
+    'coordinador (o deja de serlo), sus casos abiertos quedan sin coordinador (`casosLiberados`). ' +
     'Un administrador no se desactiva ni se quita el rol a sí mismo (`USUARIO_PROPIA_CUENTA`) y ' +
     'el sistema no queda sin administradores activos (`USUARIO_ULTIMO_ADMINISTRADOR`). ' +
     '`reenviarInvitacion: true` emite un enlace nuevo a una cuenta que no creó su contraseña ' +
