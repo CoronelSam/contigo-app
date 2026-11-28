@@ -191,6 +191,15 @@ describe('POST /solicitudes/:id/documentos', () => {
       tipoDocumentoId: await idTipo('seguros'),
     }).expect(409);
     expect(mexico.body.codigo).toBe('DOCUMENTO_NO_REQUERIDO');
+    // Un tipo inactivo tampoco se pide, aunque su requisito siga activo.
+    await db.TipoDocumento.update(
+      { activo: false },
+      { where: { codigo: 'radiografias_informes' } },
+    );
+    const inactivo = await crearDocumento(ctx.solicitud, ctx.token, {
+      tipoDocumentoId: await idTipo('radiografias_informes'),
+    });
+    expect([inactivo.status, inactivo.body.codigo]).toEqual([409, 'DOCUMENTO_NO_REQUERIDO']);
     const inexistente = await crearDocumento(ctx.solicitud, ctx.token, {
       tipoDocumentoId: crypto.randomUUID(),
     }).expect(400);

@@ -133,6 +133,8 @@ async function esRequerido(solicitud, tipoDocumentoId, transaction) {
     await RequisitoRuta.findOne({
       where: { ruta: rutasActivas(solicitud), tipoDocumentoId, activo: true },
       attributes: ['id'],
+      // Igual que core/expediente: un tipo inactivo no se pide.
+      include: [{ association: 'tipoDocumento', attributes: [], where: { activo: true } }],
       transaction,
     }),
   );

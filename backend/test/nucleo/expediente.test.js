@@ -193,6 +193,19 @@ describe('estado del expediente', () => {
     ]);
   });
 
+  test('un tipo de documento inactivo no se pide aunque su requisito siga activo', async () => {
+    const s = await f.crearSolicitud({ estado: 'CAPTURA', modalidad: 'fotos' });
+    const antes = await estadoExpediente(s.id);
+    expect(antes.documentos.map((d) => d.codigo)).toContain('radiografias_informes');
+    await db.TipoDocumento.update(
+      { activo: false },
+      { where: { codigo: 'radiografias_informes' } },
+    );
+    const despues = await estadoExpediente(s.id);
+    expect(despues.documentos.map((d) => d.codigo)).not.toContain('radiografias_informes');
+    expect(codigos(despues.faltantes, 'documento')).not.toContain('radiografias_informes:falta');
+  });
+
   test('con la hoja vinculada, la firma sale del estado de la hoja y no del recálculo', async () => {
     const s = await f.crearSolicitud({
       estado: 'EN_REVISION',

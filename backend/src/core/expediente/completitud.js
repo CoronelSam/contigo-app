@@ -113,7 +113,8 @@ async function estadoExpediente(solicitudId, { transaction } = {}) {
       () =>
         RequisitoRuta.findAll({
           where: { ruta: rutasActivas(solicitud), activo: true },
-          include: [{ association: 'tipoDocumento' }],
+          // Un tipo de documento inactivo no se pide, aunque su requisito siga activo.
+          include: [{ association: 'tipoDocumento', where: { activo: true } }],
           order: [['orden', 'ASC']],
           transaction,
         }),
