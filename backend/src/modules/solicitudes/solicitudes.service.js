@@ -177,8 +177,13 @@ async function obtenerResumen(usuario, solicitudId) {
     },
     consentimientos: expediente.consentimientos.map((c) => {
       const fila = porTipo.get(c.tipo);
+      // La firma pendiente sale del expediente, que sabe si el paquete fijado pide la hoja.
       return fila
-        ? formatearConsentimiento(fila, fila.texto, conFirma)
+        ? {
+            ...formatearConsentimiento(fila, fila.texto, conFirma),
+            estadoFirma: fila.decision ? c.estadoFirma : null,
+            firmaPendiente: c.firmaPendiente,
+          }
         : {
             tipo: c.tipo,
             decision: null,

@@ -167,11 +167,16 @@ async function estadoExpediente(solicitudId, { transaction } = {}) {
   const listaConsentimientos = TIPOS_CONSENTIMIENTO.map((tipo) => {
     const c = porTipo.get(tipo);
     const decidido = Boolean(c?.decision);
+    const exigida = firmaExigida(tipo);
     return {
       tipo,
       decision: c?.decision ?? null,
-      estadoFirma: c?.estadoFirma ?? null,
-      firmaPendiente: decidido && firmaExigida(tipo) && c.estadoFirma === 'pendiente',
+      // Una firma guardada como pendiente que el paquete no pide se muestra como "no aplica".
+      estadoFirma:
+        decidido && !exigida && c.estadoFirma === 'pendiente'
+          ? 'no_aplica'
+          : (c?.estadoFirma ?? null),
+      firmaPendiente: decidido && exigida && c.estadoFirma === 'pendiente',
     };
   });
   const decididos = listaConsentimientos.filter((c) => c.decision).length;

@@ -216,6 +216,7 @@ describe('estado del expediente', () => {
     }
     let e = await estadoExpediente(s.id);
     expect(e.consentimientos.every((c) => c.firmaPendiente === false)).toBe(true);
+    expect(e.consentimientos.every((c) => c.estadoFirma === 'no_aplica')).toBe(true);
     expect(e.faltantes).toEqual([]);
     expect(e.listoParaConfirmar).toBe(true);
 

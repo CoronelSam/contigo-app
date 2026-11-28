@@ -57,6 +57,16 @@ test('evaluación MEXICO → requisitos de México sin los internacionales → c
     await e.decidirConsentimiento(familia.api, id, tipo, 'acepta');
   }
   await e.decidirConsentimiento(familia.api, id, 'marketing', 'no_acepta');
+  // La familia no ve firmas pendientes que no podría resolver en este paquete.
+  const resumen = await familia.api.get(`/solicitudes/${id}`, 200);
+  expect(
+    resumen.body.consentimientos.map((c) => [c.tipo, c.estadoFirma, c.firmaPendiente]),
+  ).toEqual([
+    ['divulgacion_informacion_medica', 'no_aplica', false],
+    ['marketing', 'no_aplica', false],
+    ['telesalud', 'no_aplica', false],
+    ['condiciones_atencion', 'no_aplica', false],
+  ]);
   await familia.api.post(`/solicitudes/${id}/enviar`, {}, { esperado: 200 });
   await e.validarCapturados(coordinador.api, id);
   // Los consentimientos aceptados no piden las hojas del paquete internacional.

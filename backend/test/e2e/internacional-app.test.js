@@ -138,6 +138,11 @@ test('secciones con conflicto → consentimientos → corrección → internacio
     'consentimiento_divulgacion_firmado',
     'consentimiento_telesalud_firmado',
   ]);
+  // En el paquete internacional, las firmas de lo aceptado quedan pendientes hasta las hojas.
+  const antesDeFirmar = await familia.api.get(`/solicitudes/${id}`, 200);
+  expect(
+    antesDeFirmar.body.consentimientos.filter((c) => c.firmaPendiente).map((c) => c.tipo),
+  ).toEqual(['divulgacion_informacion_medica', 'telesalud', 'condiciones_atencion']);
   const hojas = await e.capturarPendientes(familia.api, id);
   // Cada hoja firmada se vincula a su consentimiento.
   const consentimientoDe = {
