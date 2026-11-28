@@ -10,4 +10,5 @@ module.exports = {
   [T.PAQUETE_GENERAR]: () => require('./modules/paquetes/jobs/generar'), // agente 11
   [T.NOTIFICACION_PUSH]: () => require('./modules/comunicacion/jobs/push'), // agente 12
   [T.CORREO_ENVIAR]: () => require('./core/correo/job'), // agente 02
+  [T.IDEMPOTENCIA_PURGAR]: () => require('./core/http/purgar-idempotencia'), // agente 14
 };

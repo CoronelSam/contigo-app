@@ -40,6 +40,22 @@ describe('cola con pg-boss', () => {
     expect(trabajo.id).toBe(id);
   });
 
+  test('el trabajador programa los trabajos periódicos', async () => {
+    const { PgBoss } = require('pg-boss');
+    const boss = new PgBoss({ connectionString: url, schema: 'pgboss', supervise: false });
+    await boss.start();
+    try {
+      const programados = await boss.getSchedules();
+      expect(programados.map((p) => [p.name, p.cron, p.options?.tz ?? p.timezone])).toEqual(
+        expect.arrayContaining([
+          [T.IDEMPOTENCIA_PURGAR, T.PROGRAMADOS[T.IDEMPOTENCIA_PURGAR], 'America/Tegucigalpa'],
+        ]),
+      );
+    } finally {
+      await boss.stop({ graceful: false });
+    }
+  });
+
   test('no permite encolar sin iniciar', async () => {
     const sinIniciar = crearCola({ proveedor: 'pgboss', url, log });
     await expect(sinIniciar.enviar(T.CORREO_ENVIAR, {})).rejects.toThrow('no está iniciada');

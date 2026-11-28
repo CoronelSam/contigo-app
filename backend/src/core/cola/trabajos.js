@@ -7,9 +7,15 @@ const TRABAJOS = Object.freeze({
   PAQUETE_GENERAR: 'paquete.generar',
   NOTIFICACION_PUSH: 'notificacion.push',
   CORREO_ENVIAR: 'correo.enviar',
+  IDEMPOTENCIA_PURGAR: 'idempotencia.purgar',
 });
 
 const NOMBRES = Object.freeze(Object.values(TRABAJOS));
+
+/** Trabajos periódicos (cron en America/Tegucigalpa); los programa el worker al arrancar. */
+const PROGRAMADOS = Object.freeze({
+  [TRABAJOS.IDEMPOTENCIA_PURGAR]: '15 3 * * *',
+});
 
 /** Lanza si el nombre no es un trabajo conocido (error de programación). */
 function validarNombre(nombre) {
@@ -20,4 +26,4 @@ function validarNombre(nombre) {
   }
 }
 
-module.exports = { ...TRABAJOS, TRABAJOS, NOMBRES, validarNombre };
+module.exports = { ...TRABAJOS, TRABAJOS, NOMBRES, PROGRAMADOS, validarNombre };

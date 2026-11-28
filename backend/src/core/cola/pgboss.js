@@ -3,7 +3,9 @@
 // Cola sobre PostgreSQL con pg-boss (esquema "pgboss" en la misma base).
 // La API inicia en modo "productor" (solo encola); src/worker.js en modo "trabajador".
 
-const { NOMBRES, validarNombre } = require('./trabajos');
+const { NOMBRES, PROGRAMADOS, validarNombre } = require('./trabajos');
+
+const ZONA_HORARIA = 'America/Tegucigalpa';
 
 /** Reintentos: 3, con espera exponencial desde 30 s. Un trabajo vence a los 15 min. */
 const OPCIONES_COLA = Object.freeze({
@@ -75,6 +77,9 @@ function crearColaPgBoss({ url, log }) {
       iniciada = true;
       if (esTrabajador) {
         for (const [nombre, handler] of handlers) await trabajar(nombre, handler);
+        for (const [nombre, cron] of Object.entries(PROGRAMADOS)) {
+          await boss.schedule(nombre, cron, {}, { tz: ZONA_HORARIA });
+        }
       }
       log.info({ modo }, 'Cola iniciada');
     },

@@ -168,3 +168,40 @@ describe('Idempotency-Key', () => {
     expect(ejecuciones).toBe(2);
   });
 });
+
+describe('trabajo idempotencia.purgar', () => {
+  const purgar = require('../../src/core/http/purgar-idempotencia');
+  const { PROGRAMADOS, IDEMPOTENCIA_PURGAR } = require('../../src/core/cola/trabajos');
+
+  beforeEach(() => limpiarBase());
+
+  test('borra solo las claves vencidas, con sus respuestas guardadas', async () => {
+    const usuario = await f.crearUsuario();
+    const fila = (clave, expiraEn) => ({
+      usuarioId: usuario.id,
+      clave,
+      metodo: 'POST',
+      ruta: '/api/v1/solicitudes/x/mensajes',
+      hashCuerpo: 'a'.repeat(64),
+      estado: 'completada',
+      codigoHttp: 201,
+      respuesta: { cuerpo: 'Mensaje ficticio guardado' },
+      expiraEn,
+    });
+    await db.ClaveIdempotencia.bulkCreate([
+      fila('11111111-1111-4111-8111-111111111111', new Date(Date.now() - 60_000)),
+      fila('22222222-2222-4222-8222-222222222222', new Date(Date.now() + 60_000)),
+    ]);
+    const lineas = [];
+    const logger = { info: (obj, msg) => lineas.push({ obj, msg }) };
+    expect(await purgar({}, { logger })).toBe(1);
+    expect((await db.ClaveIdempotencia.findAll()).map((c) => c.clave)).toEqual([
+      '22222222-2222-4222-8222-222222222222',
+    ]);
+    expect(lineas[0].obj).toEqual({ borradas: 1 });
+  });
+
+  test('está programado una vez al día', () => {
+    expect(PROGRAMADOS[IDEMPOTENCIA_PURGAR]).toMatch(/^\d+ \d+ \* \* \*$/);
+  });
+});
