@@ -152,7 +152,7 @@ describe('estado del expediente', () => {
   test('las firmas pendientes bloquean el paquete solo si la configuración lo pide', async () => {
     const s = await f.crearSolicitud({
       estado: 'EN_REVISION',
-      rutaDecidida: 'MEXICO',
+      rutaDecidida: 'INTERNACIONAL',
       modalidad: 'app',
     });
     expect(s.etapa).toBe('evaluacion');
@@ -163,11 +163,9 @@ describe('estado del expediente', () => {
     for (const tipo of [
       'fotos_condicion',
       'radiografias_informes',
-      'informacion_financiera',
-      'seguros',
-      'consentimiento_ortopedico',
-      'inmunizaciones',
-      'registro_domicilio_croquis',
+      'consentimiento_divulgacion_firmado',
+      'consentimiento_telesalud_firmado',
+      'consentimiento_condiciones_firmado',
     ]) {
       await f.crearDocumento({ solicitud: s, tipo, estado: 'VALIDADO' });
     }
@@ -195,6 +193,44 @@ describe('estado del expediente', () => {
     ]);
   });
 
+  test('con el paquete de México la firma no queda pendiente: ese paquete no pide las hojas', async () => {
+    const s = await f.crearSolicitud({
+      estado: 'EN_REVISION',
+      rutaDecidida: 'MEXICO',
+      modalidad: 'app',
+    });
+    await s.update({ etapa: 'paquete' });
+    await completarSecciones(s);
+    await completarProfesional(s);
+    await decidirConsentimientos(s, 'pendiente');
+    for (const tipo of [
+      'fotos_condicion',
+      'radiografias_informes',
+      'informacion_financiera',
+      'seguros',
+      'consentimiento_ortopedico',
+      'inmunizaciones',
+      'registro_domicilio_croquis',
+    ]) {
+      await f.crearDocumento({ solicitud: s, tipo, estado: 'VALIDADO' });
+    }
+    let e = await estadoExpediente(s.id);
+    expect(e.consentimientos.every((c) => c.firmaPendiente === false)).toBe(true);
+    expect(e.faltantes).toEqual([]);
+    expect(e.listoParaConfirmar).toBe(true);
+
+    // Si el administrador agrega la hoja a los requisitos de México, vuelve a exigirse.
+    await db.RequisitoRuta.create({
+      ruta: 'MEXICO',
+      tipoDocumentoId: await f.idTipoDocumento('consentimiento_divulgacion_firmado'),
+      obligatorio: false,
+    });
+    e = await estadoExpediente(s.id);
+    expect(codigos(e.faltantes, 'consentimiento')).toEqual([
+      'divulgacion_informacion_medica:firma_pendiente',
+    ]);
+    expect(e.listoParaConfirmar).toBe(false);
+  });
   test('con ruta Honduras se agregan los requisitos de Honduras', async () => {
     const s = await f.crearSolicitud({ estado: 'EN_EVALUACION', rutaDecidida: 'HONDURAS' });
     await db.RequisitoRuta.create({

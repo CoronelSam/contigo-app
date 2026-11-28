@@ -21,6 +21,14 @@ const TIPOS_CONSENTIMIENTO = Object.freeze([
   'condiciones_atencion',
 ]);
 
+/** Tipo de documento de la hoja firmada de cada consentimiento. */
+const TIPO_DOCUMENTO_FIRMADO = Object.freeze({
+  divulgacion_informacion_medica: 'consentimiento_divulgacion_firmado',
+  marketing: 'consentimiento_marketing_firmado',
+  telesalud: 'consentimiento_telesalud_firmado',
+  condiciones_atencion: 'consentimiento_condiciones_firmado',
+});
+
 const TIPO_CERTIFICACION = 'certificacion_medica';
 
 /** Estados de extracción que significan "el OCR todavía no está revisado". */
@@ -149,6 +157,12 @@ async function estadoExpediente(solicitudId, { transaction } = {}) {
 
   // Consentimientos (20)
   const requierenFirma = new Set(config['consentimientos.requieren_firma'] ?? TIPOS_CONSENTIMIENTO);
+  // Con el paquete fijado, la firma solo queda pendiente si ese paquete pide la hoja firmada: el
+  // de México no pide las hojas del internacional, y la familia no podría subirlas.
+  const hojasPedidas = new Set(requisitos.map((r) => r.tipoDocumento.codigo));
+  const firmaExigida = (tipo) =>
+    requierenFirma.has(tipo) &&
+    (!solicitud.paquete || hojasPedidas.has(TIPO_DOCUMENTO_FIRMADO[tipo]));
   const porTipo = new Map(consentimientos.map((c) => [c.tipo, c]));
   const listaConsentimientos = TIPOS_CONSENTIMIENTO.map((tipo) => {
     const c = porTipo.get(tipo);
@@ -157,7 +171,7 @@ async function estadoExpediente(solicitudId, { transaction } = {}) {
       tipo,
       decision: c?.decision ?? null,
       estadoFirma: c?.estadoFirma ?? null,
-      firmaPendiente: decidido && requierenFirma.has(tipo) && c.estadoFirma === 'pendiente',
+      firmaPendiente: decidido && firmaExigida(tipo) && c.estadoFirma === 'pendiente',
     };
   });
   const decididos = listaConsentimientos.filter((c) => c.decision).length;
@@ -252,4 +266,4 @@ async function estadoExpediente(solicitudId, { transaction } = {}) {
   };
 }
 
-module.exports = { estadoExpediente, rutasActivas, TIPOS_CONSENTIMIENTO };
+module.exports = { estadoExpediente, rutasActivas, TIPOS_CONSENTIMIENTO, TIPO_DOCUMENTO_FIRMADO };

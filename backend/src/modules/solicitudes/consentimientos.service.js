@@ -8,7 +8,7 @@
 const { Op } = require('sequelize');
 const { obtenerSolicitudConAcceso, exigirEdicion } = require('../../core/acceso');
 const { registrarBitacora, auditarCambio } = require('../../core/auditoria');
-const { TIPOS_CONSENTIMIENTO } = require('../../core/expediente');
+const { TIPOS_CONSENTIMIENTO, TIPO_DOCUMENTO_FIRMADO } = require('../../core/expediente');
 const { ESTADOS_DOCUMENTO: D } = require('../../core/estados/constantes');
 const contexto = require('../../core/contexto');
 const { validacion } = require('../../core/errores');
@@ -16,14 +16,6 @@ const { logger } = require('../../core/logger');
 const errores = require('./solicitudes.errores');
 const { documentoDeLaSolicitud } = require('./profesional.service');
 const { iso, leerConfiguracion, filaBloqueada } = require('./solicitudes.util');
-
-/** Tipo de documento de la hoja firmada de cada consentimiento. */
-const TIPO_DOCUMENTO_FIRMADO = Object.freeze({
-  divulgacion_informacion_medica: 'consentimiento_divulgacion_firmado',
-  marketing: 'consentimiento_marketing_firmado',
-  telesalud: 'consentimiento_telesalud_firmado',
-  condiciones_atencion: 'consentimiento_condiciones_firmado',
-});
 
 const modelos = () => require('../../models');
 

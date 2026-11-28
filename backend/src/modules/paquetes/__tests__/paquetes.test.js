@@ -162,11 +162,12 @@ describe('POST /solicitudes/:id/paquetes y el trabajo paquete.generar', () => {
     });
     expect(paquete.avisos).toEqual(
       expect.arrayContaining([
-        { tipo: 'firma_pendiente', consentimiento: 'divulgacion_informacion_medica' },
         { tipo: 'anexo_faltante', documento: 'fotos_condicion' },
         { tipo: 'anexo_faltante', documento: 'informacion_financiera' },
       ]),
     );
+    // El paquete de México no pide las hojas firmadas del internacional: no hay firma pendiente.
+    expect(paquete.avisos.filter((a) => a.tipo === 'firma_pendiente')).toEqual([]);
     const texto = await textoDelPdf(await bytesDe(paquete.id));
     expect(texto).toContain(`${familia.paciente.nombres} Prueba Ficticia`);
     expect(texto).toContain(DIAGNOSTICO); // cabe al reducir la letra
