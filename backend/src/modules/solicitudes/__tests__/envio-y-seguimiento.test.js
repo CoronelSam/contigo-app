@@ -276,6 +276,73 @@ describe('GET /solicitudes/:id/seguimiento', () => {
     sinFechasFuturas(s.pasos);
   });
 
+  test('al reabrir la evaluación, la ruta cerrada queda en intentosAnteriores', async () => {
+    const rutaHonduras = () =>
+      db.sequelize.transaction(async (transaction) => {
+        const solicitud = await db.Solicitud.findByPk(ctx.solicitud.id, { transaction });
+        await actualizarCamposRuta({
+          solicitud,
+          usuario: { id: coordinador.id, rol: 'coordinador' },
+          campos: { rutaDecidida: 'HONDURAS' },
+          transaction,
+        });
+      });
+    await enviar(ctx.solicitud, ctx.token).expect(200);
+    await avanzar(ctx.solicitud, 'EN_EVALUACION', coordinador);
+    // Primer intento: México, reabierto antes de enviar el paquete.
+    await avanzar(ctx.solicitud, 'PAQUETE_EXTERIOR', coordinador, { rutaDecidida: 'MEXICO' });
+    await avanzar(ctx.solicitud, 'EN_EVALUACION', coordinador);
+    // Segundo intento: internacional, enviado, con información adicional y denegado.
+    await avanzar(ctx.solicitud, 'PAQUETE_EXTERIOR', coordinador, {
+      rutaDecidida: 'INTERNACIONAL',
+    });
+    await enviar(ctx.solicitud, ctx.token).expect(200);
+    await avanzar(ctx.solicitud, 'COMPLETA', coordinador);
+    await avanzar(ctx.solicitud, 'ENVIADA', coordinador);
+    await avanzar(ctx.solicitud, 'INFO_ADICIONAL', coordinador);
+    await enviar(ctx.solicitud, ctx.token).expect(200);
+    await avanzar(ctx.solicitud, 'COMPLETA', coordinador);
+    await avanzar(ctx.solicitud, 'ENVIADA', coordinador);
+    await avanzar(ctx.solicitud, 'DENEGADA', coordinador);
+    await avanzar(ctx.solicitud, 'EN_EVALUACION', coordinador);
+    // Ruta vigente: Honduras.
+    await rutaHonduras();
+    await f.crearDerivacion({ solicitud: ctx.solicitud });
+    await avanzar(ctx.solicitud, 'DERIVADA_HN', coordinador);
+
+    const s = await seguimiento();
+    expect(s.ruta).toBe('HONDURAS');
+    expect(resumen(s.pasos)).toEqual([
+      ['SOLICITUD_CREADA', 'completado'],
+      ['CAPTURA', 'completado'],
+      ['EN_REVISION', 'completado'],
+      ['EVALUACION_RUTA', 'completado'],
+      ['DERIVADA_HN', 'actual'],
+      ['ATENDIDA_HN', 'pendiente'],
+    ]);
+    expect(s.pasos[3].eventos.map((x) => x.codigo)).toEqual(['REAPERTURA', 'REAPERTURA']);
+    expect(s.intentosAnteriores.map((i) => [i.ruta, i.pasos.map((x) => x.codigo)])).toEqual([
+      ['EXTERIOR', ['PAQUETE_EXTERIOR']],
+      ['EXTERIOR', ['PAQUETE_EXTERIOR', 'COMPLETA', 'ENVIADA', 'RESPUESTA']],
+    ]);
+    const [, segundo] = s.intentosAnteriores;
+    expect(segundo.pasos.find((x) => x.codigo === 'ENVIADA').eventos).toEqual([
+      { codigo: 'INFO_ADICIONAL', fecha: expect.any(String) },
+    ]);
+    expect(segundo.pasos.at(-1)).toMatchObject({ codigo: 'RESPUESTA', resultado: 'DENEGADA' });
+    for (const intento of s.intentosAnteriores) {
+      for (const paso of intento.pasos) {
+        expect(new Date(paso.fecha).getTime()).toBeLessThanOrEqual(Date.now());
+      }
+    }
+    sinFechasFuturas(s.pasos);
+  });
+
+  test('sin reaperturas, intentosAnteriores va vacío', async () => {
+    await enviar(ctx.solicitud, ctx.token).expect(200);
+    expect((await seguimiento()).intentosAnteriores).toEqual([]);
+  });
+
   test('solo familia y coordinador', async () => {
     const voluntario = await f.crearUsuario({ rol: 'voluntario' });
     await f.crearAsignacion({ solicitud: ctx.solicitud, voluntario });

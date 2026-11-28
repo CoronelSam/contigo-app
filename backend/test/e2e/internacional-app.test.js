@@ -330,4 +330,21 @@ test('secciones con conflicto → consentimientos → corrección → internacio
     ['ATENDIDA_HN', 'pendiente'],
   ]);
   expect(seguimiento.body.pasos[2].eventos.map((x) => x.codigo)).toEqual(['INFO_ADICIONAL']);
+  // El intento al exterior sigue visible: paquete, envíos con la información adicional y respuesta.
+  expect(seguimiento.body.pasos[3].eventos.map((x) => x.codigo)).toEqual(['REAPERTURA']);
+  expect(seguimiento.body.intentosAnteriores).toEqual([
+    {
+      ruta: 'EXTERIOR',
+      pasos: [
+        { codigo: 'PAQUETE_EXTERIOR', fecha: expect.any(String), eventos: [] },
+        { codigo: 'COMPLETA', fecha: expect.any(String), eventos: [] },
+        {
+          codigo: 'ENVIADA',
+          fecha: expect.any(String),
+          eventos: [{ codigo: 'INFO_ADICIONAL', fecha: expect.any(String) }],
+        },
+        { codigo: 'RESPUESTA', fecha: expect.any(String), eventos: [], resultado: 'DENEGADA' },
+      ],
+    },
+  ]);
 });

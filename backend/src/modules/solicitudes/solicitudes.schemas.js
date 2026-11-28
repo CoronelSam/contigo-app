@@ -294,7 +294,14 @@ const paso = z
     ]),
     estado: z.enum(['completado', 'actual', 'pendiente']),
     fecha: fechaHora.nullable().openapi({ description: 'Solo en pasos completados o actuales' }),
-    eventos: z.array(z.object({ codigo: z.literal('INFO_ADICIONAL'), fecha: fechaHora })),
+    eventos: z.array(
+      z.object({
+        codigo: z.enum(['INFO_ADICIONAL', 'REAPERTURA']).openapi({
+          description: '`REAPERTURA` (en EVALUACION_RUTA): se volvió a evaluar la ruta',
+        }),
+        fecha: fechaHora,
+      }),
+    ),
     cita: z
       .object({ fecha: z.string(), hora: z.string().nullable() })
       .optional()
@@ -310,6 +317,21 @@ const seguimiento = z
     estado: estadoSolicitud,
     ruta: z.enum(['HONDURAS', 'EXTERIOR']).nullable(),
     pasos: z.array(paso),
+    intentosAnteriores: z
+      .array(
+        z.object({
+          ruta: z.enum(['HONDURAS', 'EXTERIOR']),
+          pasos: z.array(
+            paso
+              .pick({ codigo: true, eventos: true, resultado: true })
+              .extend({ fecha: fechaHora }),
+          ),
+        }),
+      )
+      .openapi({
+        description:
+          'Rutas que se cerraron al reabrir la evaluación (por ejemplo, un envío a Shriners que no fue aceptado), en orden. Solo los pasos a los que se llegó',
+      }),
   })
   .openapi('Seguimiento');
 

@@ -24,6 +24,12 @@ const PASOS_COMUNES = Object.freeze([
 const PASOS_HONDURAS = Object.freeze(['DERIVADA_HN', 'ATENDIDA_HN']);
 const PASOS_EXTERIOR = Object.freeze(['PAQUETE_EXTERIOR', 'COMPLETA', 'ENVIADA', 'RESPUESTA']);
 const SIN_RUTA = 'SIGUIENTE_PASO_SEGUN_RUTA';
+const PASOS_DE_RUTA = new Set([...PASOS_HONDURAS, ...PASOS_EXTERIOR]);
+
+/** Estados desde los que se reabre la evaluación (core/estados, `reabrir_evaluacion`). */
+const REABRIBLES = Object.freeze([E.PAQUETE_EXTERIOR, E.DERIVADA_HN, E.DENEGADA]);
+const esReapertura = (h) =>
+  h.estadoNuevo === E.EN_EVALUACION && REABRIBLES.includes(h.estadoAnterior);
 
 const modelos = () => require('../../models');
 
@@ -79,16 +85,37 @@ async function obtenerSeguimiento(usuario, solicitudId) {
     ...(ruta === 'HONDURAS' ? PASOS_HONDURAS : ruta === 'EXTERIOR' ? PASOS_EXTERIOR : [SIN_RUTA]),
   ];
 
+  // Una reapertura de la evaluación cierra la ruta anterior: sus pasos pasan a
+  // `intentosAnteriores` y la línea de tiempo principal muestra la ruta vigente.
+  const reaperturas = historial.filter(esReapertura).length;
+  const intentos = Array.from({ length: reaperturas }, () => new Map());
+
   // Última vez que el caso entró a cada paso, y pedidos de información adicional por paso.
   const entrada = new Map([['SOLICITUD_CREADA', solicitud.createdAt]]);
   const eventos = new Map();
+  let tramo = 0;
   for (const h of historial) {
-    if (h.estadoNuevo === E.INFO_ADICIONAL) {
-      const paso = pasoDeInfoAdicional(h);
+    if (esReapertura(h)) {
+      tramo += 1;
+      if (!eventos.has('EVALUACION_RUTA')) eventos.set('EVALUACION_RUTA', []);
+      eventos.get('EVALUACION_RUTA').push({ codigo: 'REAPERTURA', fecha: iso(h.createdAt) });
+    }
+    const info = h.estadoNuevo === E.INFO_ADICIONAL;
+    const paso = info ? pasoDeInfoAdicional(h) : pasoDeEstado(h.estadoNuevo, h.etapa);
+    const anterior = tramo < reaperturas && PASOS_DE_RUTA.has(paso) ? intentos[tramo] : null;
+    if (anterior) {
+      if (!anterior.has(paso)) anterior.set(paso, { fecha: null, eventos: [] });
+      const registro = anterior.get(paso);
+      if (info) registro.eventos.push({ codigo: 'INFO_ADICIONAL', fecha: iso(h.createdAt) });
+      else {
+        registro.fecha = h.createdAt;
+        if (h.estadoNuevo === E.DENEGADA) registro.resultado = 'DENEGADA';
+      }
+    } else if (info) {
       if (!eventos.has(paso)) eventos.set(paso, []);
       eventos.get(paso).push({ codigo: 'INFO_ADICIONAL', fecha: iso(h.createdAt) });
     } else {
-      entrada.set(pasoDeEstado(h.estadoNuevo, h.etapa), h.createdAt);
+      entrada.set(paso, h.createdAt);
     }
   }
 
@@ -128,12 +155,32 @@ async function obtenerSeguimiento(usuario, solicitudId) {
     return paso;
   });
 
+  const intentosAnteriores = intentos.map((porPaso) => {
+    const honduras = PASOS_HONDURAS.some((c) => porPaso.has(c));
+    const orden = honduras ? PASOS_HONDURAS : PASOS_EXTERIOR;
+    return {
+      ruta: honduras ? 'HONDURAS' : 'EXTERIOR',
+      pasos: orden
+        .filter((c) => porPaso.has(c))
+        .map((c) => {
+          const r = porPaso.get(c);
+          return {
+            codigo: c,
+            fecha: iso(r.fecha),
+            eventos: r.eventos,
+            ...(r.resultado ? { resultado: r.resultado } : {}),
+          };
+        }),
+    };
+  });
+
   return {
     solicitudId: solicitud.id,
     codigo: solicitud.codigo,
     estado: solicitud.estado,
     ruta,
     pasos,
+    intentosAnteriores,
   };
 }
 
