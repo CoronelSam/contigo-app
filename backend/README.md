@@ -19,8 +19,11 @@ pnpm install
 cp .env.example .env
 pnpm db:crear
 pnpm db:migrate
+pnpm db:seed
 pnpm dev
 ```
+
+`pnpm db:seed` carga los datos base: roles y permisos, municipios, catálogos, tipos de documento y requisitos, textos de consentimiento, configuración y reglas de ruta de ejemplo. Para tener cuentas y casos ficticios con los que probar la app: `pnpm db:seed:demo`.
 
 `curl localhost:3000/health` debe responder `200` con `"estado": "operativo"`. En otra terminal, `pnpm worker` procesa los trabajos en cola.
 
@@ -52,12 +55,95 @@ Para probar desde un teléfono o emulador, ajusta `API_URL_PUBLICA` (por ejemplo
 | `pnpm db:reset`                                                         | Borra la base local, migra y siembra (se niega en producción y con bases remotas)                                     |
 | `pnpm openapi`                                                          | Genera `docs/openapi.json`                                                                                            |
 
+## Variables de entorno
+
+La lista completa, con comentarios, está en `.env.example`. `src/config/env.js` las valida al arrancar y se niega a arrancar con una combinación insegura.
+
+| Variable                                    | Desarrollo                             | Producción                                                                                       |
+| ------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`                                  | `development`                          | `production`                                                                                     |
+| `DATABASE_URL`                              | PostgreSQL local                       | PostgreSQL 17 o superior                                                                         |
+| `JWT_SECRET`                                | Cualquier texto de 32 caracteres o más | Secreto aleatorio y propio de cada servidor                                                      |
+| `ALMACENAMIENTO_PROVEEDOR`                  | `disco`                                | `s3`, con `S3_ENDPOINT` (https), `S3_BUCKET`, `S3_ACCESS_KEY` y `S3_SECRET_KEY` de Cloudflare R2 |
+| `COLA_PROVEEDOR`                            | `pgboss`                               | `pgboss`                                                                                         |
+| `CORREO_PROVEEDOR`                          | `simulado`                             | `smtp`, con `SMTP_HOST` y sus credenciales                                                       |
+| `PUSH_PROVEEDOR`                            | `simulado`                             | `fcm`, con `FCM_CREDENCIALES_JSON_BASE64`                                                        |
+| `OCR_PROVEEDOR`                             | `simulado`                             | `tesseract` (o `nube` cuando se apruebe), con `OCR_TESSERACT_DATOS` apuntando a archivos locales |
+| `CORS_ORIGENES`                             | vacío                                  | Solo los orígenes web que lo necesiten; la app móvil no usa CORS                                 |
+| `TRUST_PROXY`                               | `0`                                    | Número de proxies delante de la API, para la IP real en los límites y la auditoría               |
+| `DOCS_HABILITADAS`                          | `true`                                 | `false`, salvo en un ambiente de pruebas                                                         |
+| `URL_FIRMADA_SEGUNDOS`                      | `300`                                  | `300` (5 minutos)                                                                                |
+| `PAQUETE_ENLACE_MINUTOS` / `PAQUETE_MAX_MB` | `60` / `50`                            | Igual, salvo que la organización decida otra cosa                                                |
+
+En producción no se aceptan el almacenamiento en disco, la cola en memoria ni el correo, el push o el OCR simulados: un servidor así no enviaría avisos ni invitaciones, o inventaría valores de OCR, sin dar ningún error.
+
 ## Procesos
 
 - **API** (`src/server.js`): Express en `/api/v1`, más `/health`, `/openapi.json` y `/docs` (estos dos solo con `DOCS_HABILITADAS=true`). Encola trabajos con pg-boss en modo productor.
 - **Worker** (`src/worker.js`): ejecuta los trabajos de `src/jobs.js` con 3 reintentos y espera exponencial.
 
-Ambos comparten la base de datos; pg-boss usa el esquema `pgboss`.
+Ambos comparten la base de datos; pg-boss usa el esquema `pgboss`. El worker también programa los trabajos periódicos (`PROGRAMADOS` en `src/core/cola/trabajos.js`): hoy, `idempotencia.purgar` borra cada día a las 3:15 (hora de Honduras) las claves de idempotencia vencidas.
+
+### En un servidor
+
+1. `pnpm install --frozen-lockfile` y las variables de producción de la tabla anterior.
+2. `pnpm db:migrate` en cada despliegue, antes de levantar la versión nueva. `pnpm db:seed` solo la primera vez: los seeders no pisan lo que el administrador ya cambió.
+3. Dos procesos supervisados (systemd, PM2 o lo que use el servidor): `pnpm start` para la API y `pnpm worker`. Se pueden levantar varias copias de cada uno; los límites de intentos de `/auth` se cuentan por proceso.
+4. HTTPS en el proxy inverso (Nginx, Caddy o el balanceador) y `TRUST_PROXY` con el número de proxies.
+5. `GET /health` para el monitoreo: responde 503 si la base, la cola, el almacenamiento o el OCR no responden.
+
+### Cargar las plantillas y los requisitos reales
+
+Todo se carga con la API de administración (rol administrador). Los cambios quedan en la bitácora.
+
+1. **Tipos de documento** (`POST` y `PATCH /admin/tipos-documento`): nombres y textos de ayuda en español e inglés, categoría y páginas esperadas.
+2. **Requisitos por ruta** (`POST` y `PATCH /admin/requisitos-ruta`): qué documentos pide la evaluación, Honduras, México y el programa internacional, en orden y con `obligatorio`. Un requisito se desactiva; nada se borra. La firma de un consentimiento solo se exige si el paquete del caso pide su hoja firmada.
+3. **Plantillas oficiales** (`POST /admin/plantillas`, multipart): el PDF oficial, el mapa de campos (`metodo: campo` para PDF rellenables o `coordenadas` para escaneados) y las zonas de OCR. Una versión nueva desactiva la anterior del mismo código sin cambiar los paquetes ya generados. Después, vincula la plantilla a su tipo de documento con `PATCH /admin/tipos-documento/:id` (`plantillaId`).
+4. **Catálogos, configuración, reglas y proveedores**: `/admin/catalogos`, `/admin/configuracion` (contactos oficiales, artículos de ayuda y las decisiones de la tabla de pendientes), `/admin/reglas-ruta` (criterios versionados; se activa una versión completa) y `/admin/proveedores-locales`.
+5. **Municipios**: viven en `src/db/seeders/data/municipios.csv`. Corregirlos exige un seeder o una migración nueva.
+
+### Copias de seguridad diarias
+
+Se respaldan juntas la base y el bucket: la base guarda qué archivo es de quién y el bucket guarda los archivos.
+
+- **Base de datos**: un `pg_dump --format=custom --no-owner "$DATABASE_URL"` por día, programado en otra máquina, que incluye el esquema `pgboss`. Cifra el archivo antes de sacarlo del servidor, con `age` o `gpg`. Conserva 30 copias diarias y 12 mensuales. Una vez al mes, restaura una copia en una base aparte con `pg_restore --no-owner -d vanguardia_restauracion` y revisa que la API arranque contra ella.
+- **Bucket de Cloudflare R2**: una copia diaria a un bucket de otra cuenta de Cloudflare, con `rclone copy` (nunca `sync`, para que un borrado no se propague). Usa un token aparte, de solo lectura en el bucket de la API y de escritura en el de respaldo. El token de la API no debe poder tocar el respaldo.
+- Prueba al menos una restauración completa (base más archivos) antes de recibir casos reales.
+
+## Pruebas
+
+- `pnpm test` corre todo contra PostgreSQL real (`vanguardia_test`), con la cola en modo síncrono y el OCR, el push y el correo simulados.
+- `src/modules/*/__tests__`: cada módulo.
+- `test/e2e`: los recorridos de punta a punta por la API. Son 5: Honduras con fotos, internacional en la app, México, nueva captura del voluntario y sincronización sin conexión. Además hay uno que revisa que los logs no lleven datos del caso.
+- `test/integracion`: rutas contra la propiedad de endpoints y OpenAPI, la matriz de seguridad (cada ruta sin token, con cada rol, con una familia ajena y con un voluntario no asignado), las cabeceras de seguridad y las reglas de los textos a la familia.
+- `node scripts/listar-rutas.js` lista las rutas por módulo con el permiso que exige cada una. Con `--comparar` las compara con `test/integracion/endpoints.json`.
+- `node test/carga/explain.js` siembra 10 000 solicitudes ficticias en la base de pruebas, corre `EXPLAIN ANALYZE` del tablero, la búsqueda, la bandeja y los reportes, y deja la base limpia.
+- `test/almacenamiento-r2.test.js` prueba el adaptador contra un bucket de R2 de pruebas; solo corre con las variables `R2_PRUEBA_*`.
+
+## Pendientes de la organización
+
+Cada decisión quedó con el valor más seguro y se cambia sin tocar código, salvo donde se indica.
+
+| Decisión                                                                       | Valor actual                                                        | Dónde se cambia                                                                                   |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Quién decide la ruta: médico evaluador o comité, y si hace falta un quinto rol | El coordinador registra el dictamen (`solicitud.confirmar_destino`) | Permisos en `src/db/seeders/data/permisos.json`; un rol nuevo exige una migración                 |
+| Criterios entre Honduras y el exterior, y entre México y Tampa                 | 2 reglas de ejemplo; lo normal es `POR_EVALUAR`                     | `/admin/reglas-ruta`                                                                              |
+| Proveedores en Honduras y requisitos de Honduras                               | Ninguno                                                             | `/admin/proveedores-locales` y `/admin/requisitos-ruta`                                           |
+| Requisitos exactos del paquete internacional y del de México                   | Los del seed, por confirmar                                         | `/admin/requisitos-ruta` y `/admin/tipos-documento`                                               |
+| Varias solicitudes abiertas por niño                                           | No                                                                  | `solicitudes.permitir_multiples_abiertas`                                                         |
+| Exigir el correo verificado para entrar                                        | No                                                                  | `auth.exigir_correo_verificado`                                                                   |
+| Varios voluntarios en un caso                                                  | Sí                                                                  | `asignaciones.varios_voluntarios`                                                                 |
+| El voluntario en el chat                                                       | No participa                                                        | `PARTICIPANTES_CHAT` en `src/modules/comunicacion/chat.js` y el permiso `mensaje.enviar` (código) |
+| Consentimientos con firma y si la firma pendiente bloquea el paquete           | Los 4; bloquea                                                      | `consentimientos.requieren_firma` y `paquete.bloquear_firmas_pendientes`                          |
+| Consentimiento que exige cada sección y cada anexo del paquete                 | Divulgación de información médica para lo médico                    | `paquete.consentimiento_secciones` y `paquete.consentimiento_anexos`                              |
+| Umbral de confianza del OCR                                                    | 0,80                                                                | `ocr.umbral_confianza`                                                                            |
+| Proveedor de OCR en la nube y aprobación para enviarle datos de menores        | Ninguno; Tesseract en el servidor                                   | `OCR_PROVEEDOR`                                                                                   |
+| Estados que el tablero oculta sin filtro                                       | Borradores y casos terminados                                       | `tablero.estados_ocultos`                                                                         |
+| Si el niño no asiste a la cita                                                 | El caso queda derivado para reprogramar                             | `PATCH /derivaciones-locales/:id` con `volverAEvaluacion`                                         |
+| La familia edita los datos del niño después del envío                          | No                                                                  | `ESTADOS_EDITABLES` en `src/modules/familias/familias.util.js` (código)                           |
+| Política de conservación de casos cerrados o denegados                         | Sin implementar: nada se borra                                      | Por definir                                                                                       |
+
+**Materiales que faltan**: el manual de usuario; los PDF oficiales (solicitud internacional de 20 páginas y paquete de México de 11), con sus mapas de campos y zonas de OCR; la lista exacta de requisitos de cada paquete; el catálogo oficial de municipios para verificar el CSV; los textos legales de los 4 consentimientos en español e inglés; los contactos oficiales y los artículos de ayuda; las credenciales de FCM y SMTP; y un bucket de R2 de pruebas con su token para la prueba de integración.
 
 ## Estructura
 
