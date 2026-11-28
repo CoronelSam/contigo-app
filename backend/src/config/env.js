@@ -110,6 +110,22 @@ const esquema = z
           message: 'memoria no se permite en producción',
         });
       }
+      // Un proveedor simulado en un servidor no envía correos ni push, o inventa valores de OCR,
+      // sin dar ningún error.
+      const reales = {
+        CORREO_PROVEEDOR: 'smtp',
+        PUSH_PROVEEDOR: 'fcm',
+        OCR_PROVEEDOR: 'tesseract o nube',
+      };
+      for (const [campo, usar] of Object.entries(reales)) {
+        if (e[campo] === 'simulado') {
+          ctx.addIssue({
+            code: 'custom',
+            path: [campo],
+            message: `simulado no se permite en producción (usa ${usar})`,
+          });
+        }
+      }
     }
   });
 

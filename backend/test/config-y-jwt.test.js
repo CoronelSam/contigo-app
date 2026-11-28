@@ -110,6 +110,31 @@ describe('config/env', () => {
     ).toThrow(/ALMACENAMIENTO_PROVEEDOR[\s\S]*COLA_PROVEEDOR/);
   });
 
+  test('en producción no permite correo, push ni OCR simulados', () => {
+    const base = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://l/db',
+      JWT_SECRET: SECRETO,
+      ALMACENAMIENTO_PROVEEDOR: 's3',
+      S3_BUCKET: 'vanguardia-archivos',
+      S3_ACCESS_KEY: 'clave',
+      S3_SECRET_KEY: 'secreto',
+      S3_ENDPOINT: 'https://cuenta-ficticia.r2.cloudflarestorage.com',
+    };
+    expect(() => cargarConfig(base)).toThrow(
+      /CORREO_PROVEEDOR: simulado no se permite[\s\S]*PUSH_PROVEEDOR: simulado no se permite[\s\S]*OCR_PROVEEDOR: simulado no se permite/,
+    );
+    const cfg = cargarConfig({
+      ...base,
+      CORREO_PROVEEDOR: 'smtp',
+      SMTP_HOST: 'smtp.ejemplo.test',
+      PUSH_PROVEEDOR: 'fcm',
+      FCM_CREDENCIALES_JSON_BASE64: Buffer.from('{}').toString('base64'),
+      OCR_PROVEEDOR: 'tesseract',
+    });
+    expect(cfg.entorno).toBe('production');
+  });
+
   test('en pruebas usa DATABASE_URL_TEST y la cola en memoria', () => {
     const cfg = cargarConfig({
       NODE_ENV: 'test',
