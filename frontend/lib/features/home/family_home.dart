@@ -5,6 +5,7 @@ import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
 import '../pacientes/patients_page.dart';
 import '../perfil/profile_page.dart';
+import '../seguimiento/family_followup.dart';
 
 class FamilyHome extends StatefulWidget {
   final Session session;
@@ -86,12 +87,13 @@ class _FamilyHomeState extends State<FamilyHome> {
             _shortcut('Mis niños', 'Consulta o registra a tus niños',
                 Icons.people_outline_rounded, ContigoColors.azul,
                 () => _openPatients()),
-            _shortcut('Documentos', 'Disponible en la etapa 4',
+            _shortcut('Documentos', 'Consulta los documentos desde tu solicitud',
                 Icons.folder_outlined, ContigoColors.amarillo,
-                () => showMessage(context, 'La gestión de documentos se integrará en la etapa 4.')),
-            _shortcut('Seguimiento', 'Disponible en la etapa 5',
+                () => showMessage(context, 'Abre tu solicitud para consultar y completar los documentos.')),
+            _shortcut('Seguimiento', 'Consulta el estado de tus solicitudes',
                 Icons.timeline_rounded, ContigoColors.lila,
-                () => showMessage(context, 'El seguimiento se integrará en la etapa 5.')),
+                () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => FamilyCasesPage(session: widget.session)))),
           ],
         ),
       ),
