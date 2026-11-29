@@ -3,6 +3,7 @@ import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+import '../documentos/documents_flow.dart';
 
 Map<String, dynamic> followupMap(dynamic value) => value is Map
     ? Map<String, dynamic>.from(value)
@@ -152,18 +153,24 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
           )));
         }),
         const SizedBox(height: 14),
-        _action('31 · Mensajes y notificaciones', Icons.notifications_outlined,
+        _action('31 · Mensajes', Icons.chat_bubble_outline,
           () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
             FamilyCommunicationsPage(session: widget.session, requestId: widget.requestId, caseCode: widget.caseCode)))),
-        _action('32 · Detalle del caso', Icons.assignment_outlined,
+        _action('32 · Notificaciones', Icons.notifications_outlined,
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
+            FamilyNotificationsPage(caseCode: widget.caseCode)))),
+        _action('33 · Ayuda y recursos', Icons.help_outline,
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
+            FamilyHelpPage(session: widget.session)))),
+        _action('34 · Corrección de documento', Icons.camera_alt_outlined,
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
+            FamilyDocumentCorrectionPage(session: widget.session, requestId: widget.requestId)))),
+        _action('Detalle del caso', Icons.assignment_outlined,
           () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
             FamilyCaseDetailPage(session: widget.session, requestId: widget.requestId)))),
-        _action('33 · Citas y observaciones', Icons.event_note_outlined,
+        _action('Citas y observaciones', Icons.event_note_outlined,
           () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
             CaseAppointmentsPage(steps: steps)))),
-        _action('34 · Estado de cierre', Icons.task_alt_outlined,
-          () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
-            CaseClosurePage(caseCode: widget.caseCode, state: info['estado']?.toString() ?? 'Sin estado')))),
       ]));
     }),
   );
@@ -182,7 +189,7 @@ class FamilyCommunicationsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ContigoScaffold(title: 'Mensajes', child: ListView(
     padding: const EdgeInsets.all(18), children: [
-      const FamilyStepHeader(screen: 31, title: 'Mensajes y notificaciones',
+      const FamilyStepHeader(screen: 31, title: 'Mensajes',
         subtitle: 'Aquí aparecerán los avisos y mensajes relacionados con tu solicitud.',
         icon: Icons.chat_bubble_outline),
       const SizedBox(height: 16),
@@ -215,7 +222,7 @@ class _FamilyCaseDetailPageState extends State<FamilyCaseDetailPage> {
       final documents = (info['documentos'] as List? ?? []).whereType<Map>().toList();
       final missing = (info['faltantes'] as List? ?? []).whereType<Map>().toList();
       return ListView(padding: const EdgeInsets.all(18), children: [
-        const FamilyStepHeader(screen: 32, title: 'Detalle del caso',
+        const FamilyStepHeader(screen: 30, title: 'Detalle del caso',
           subtitle: 'Información registrada y requisitos pendientes.', icon: Icons.description_outlined),
         const SizedBox(height: 12),
         ContigoPanel(color: ContigoColors.rosa, child: Column(crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,7 +258,7 @@ class CaseAppointmentsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final appointments = steps.where((p) => p['cita'] is Map).toList();
     return ContigoScaffold(title: 'Citas', child: ListView(padding: const EdgeInsets.all(18), children: [
-      const FamilyStepHeader(screen: 33, title: 'Citas y observaciones',
+      const FamilyStepHeader(screen: 30, title: 'Citas y observaciones',
         subtitle: 'Únicamente se muestran citas registradas oficialmente.', icon: Icons.calendar_month_outlined),
       const SizedBox(height: 16),
       if (appointments.isEmpty) const ContigoPanel(color: ContigoColors.amarillo,
@@ -274,7 +281,7 @@ class CaseClosurePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ContigoScaffold(title: 'Cierre del caso', child: ListView(
     padding: const EdgeInsets.all(18), children: [
-      const FamilyStepHeader(screen: 34, title: 'Estado final del caso',
+      const FamilyStepHeader(screen: 30, title: 'Estado final del caso',
         subtitle: 'Consulta si el proceso ha terminado.', icon: Icons.fact_check_outlined),
       const SizedBox(height: 14),
       ContigoPanel(color: ContigoColors.rosa, child: Column(crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,4 +292,99 @@ class CaseClosurePage extends StatelessWidget {
         child: Text('El cierre del caso lo gestiona el equipo autorizado conforme al proceso de atención. Esta pantalla solo informa: no permite cambiar el estado desde la cuenta familiar.')),
     ],
   ));
+}
+
+// Las pantallas 31 a 34 siguen la numeración de los prototipos originales.
+// Mensajes y notificaciones quedan informativos hasta que exista una API pública.
+class FamilyNotificationsPage extends StatelessWidget {
+  final String caseCode;
+  const FamilyNotificationsPage({super.key, required this.caseCode});
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(title: 'Notificaciones',
+    child: ListView(padding: const EdgeInsets.all(18), children: [
+      const FamilyStepHeader(screen: 32, title: 'Notificaciones',
+        subtitle: 'Aquí consultarás los avisos de tu expediente.',
+        icon: Icons.notifications_active_outlined),
+      const SizedBox(height: 14),
+      ContigoPanel(color: ContigoColors.azul,
+        child: Text('Caso $caseCode. Por ahora las notificaciones no cuentan con una API de consulta. '
+          'Revisa la línea de tiempo para ver el estado confirmado de la solicitud.')),
+    ]));
+}
+
+class FamilyHelpPage extends StatelessWidget {
+  final Session session;
+  const FamilyHelpPage({super.key, required this.session});
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(title: 'Ayuda',
+    child: FutureBuilder<dynamic>(
+      future: session.api.get('/ayuda/articulos'),
+      builder: (context, snapshot) {
+        final source = snapshot.data is List
+            ? snapshot.data as List
+            : (followupMap(snapshot.data)['datos'] as List? ?? []);
+        final articles = source.whereType<Map>().toList();
+        return ListView(padding: const EdgeInsets.all(18), children: [
+          const FamilyStepHeader(screen: 33, title: 'Ayuda y recursos',
+            subtitle: 'Encuentra respuestas sobre tu solicitud.', icon: Icons.help_center_outlined),
+          const SizedBox(height: 14),
+          if (snapshot.connectionState != ConnectionState.done) const LinearProgressIndicator(),
+          if (snapshot.hasError) ErrorNotice(snapshot.error.toString()),
+          if (snapshot.connectionState == ConnectionState.done &&
+              articles.isEmpty && !snapshot.hasError)
+            const ContigoPanel(color: ContigoColors.azul,
+              child: Text('Todavía no hay artículos de ayuda disponibles.')),
+          ...articles.map((article) => Card(child: ExpansionTile(
+            title: Text((article['titulo'] ?? article['nombre'] ?? 'Ayuda').toString()),
+            children: [Padding(padding: const EdgeInsets.all(14),
+              child: Text((article['contenido'] ?? article['resumen'] ?? '').toString()))],
+          ))),
+        ]);
+      }));
+}
+
+class FamilyDocumentCorrectionPage extends StatelessWidget {
+  final Session session;
+  final String requestId;
+  const FamilyDocumentCorrectionPage({super.key, required this.session, required this.requestId});
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(title: 'Corregir documento',
+    child: FutureBuilder<dynamic>(future: session.api.get('/solicitudes/$requestId/documentos'),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) return Center(child: ErrorNotice(snapshot.error.toString()));
+        final info = followupMap(snapshot.data);
+        final docs = (info['requisitos'] as List? ?? []).whereType<Map>()
+            .map(followupMap).where((r) => r['correccion'] != null ||
+              r['estado'] == 'RECHAZADO').toList();
+        return ListView(padding: const EdgeInsets.all(18), children: [
+          const FamilyStepHeader(screen: 34, title: 'Corrección de documento',
+            subtitle: 'Consulta los documentos que requieren una nueva fotografía.',
+            icon: Icons.camera_alt_outlined),
+          const SizedBox(height: 14),
+          if (docs.isEmpty) const ContigoPanel(color: ContigoColors.verde,
+            child: Text('No hay solicitudes de nueva captura registradas.')),
+          ...docs.map((doc) {
+            final type = followupMap(doc['tipoDocumento']);
+            final correction = followupMap(doc['correccion']);
+            return Card(child: ListTile(
+              title: Text((type['nombre'] ?? type['codigo'] ?? 'Documento').toString()),
+              subtitle: Text((correction['motivo'] ?? correction['detalle'] ??
+                'Se requiere reemplazar la captura.').toString()),
+              trailing: const Icon(Icons.info_outline),
+            ));
+          }),
+          const SizedBox(height: 10),
+          const ContigoPanel(color: ContigoColors.azul,
+            child: Text('Para reemplazar las páginas, entra al módulo Documentos y captura una nueva versión.')),
+          const SizedBox(height: 12),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
+              DocumentsFlowPage(session: session, requestId: requestId, caseCode: ''))),
+            icon: const Icon(Icons.camera_alt_outlined),
+            label: const Text('Ir a documentos')), 
+        ]);
+      }));
 }

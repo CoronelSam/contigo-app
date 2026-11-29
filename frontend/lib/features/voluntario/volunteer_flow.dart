@@ -197,7 +197,10 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
           ]);
         }),
         const SizedBox(height: 16),
-        Text('40 · Historial de correcciones', style: Theme.of(context).textTheme.titleMedium),
+        OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(
+          builder: (_) => VolunteerCorrectionsHistoryPage(session: widget.session, requestId: requestId))),
+          icon: const Icon(Icons.history), label: const Text('40 · Abrir historial de acciones')),
+        Text('Correcciones recientes', style: Theme.of(context).textTheme.titleMedium),
         FutureBuilder<dynamic>(future: corrections, builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const LinearProgressIndicator();
           if (snap.hasError) return ErrorNotice(snap.error.toString());
@@ -352,6 +355,19 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
       {'valor': typed}), 'Campo corregido');
   }
 
+  Future<void> _finishReview(int fieldsCount) async {
+    if (saving) return;
+    setState(() { saving = true; error = null; });
+    try {
+      await widget.session.api.post('/extracciones/${widget.extractionId}/confirmar', {});
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) =>
+        VolunteerReviewConfirmationPage(fieldsCount: fieldsCount)));
+      if (mounted) _reload();
+    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+    finally { if (mounted) setState(() => saving = false); }
+  }
+
   @override
   Widget build(BuildContext context) => ContigoScaffold(title: 'Revisar OCR', child:
     FutureBuilder<dynamic>(future: data, builder: (context, snap) {
@@ -393,10 +409,12 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
         }),
         const SizedBox(height: 12),
         if (!finished && fields.isNotEmpty) ElevatedButton.icon(
-          onPressed: saving ? null : () => _act(() =>
-            widget.session.api.post('/extracciones/${widget.extractionId}/confirmar', {}),
-            'Revisión de OCR confirmada'),
+          onPressed: saving ? null : () => _finishReview(fields.length),
           icon: const Icon(Icons.verified_outlined), label: const Text('39 · Confirmar revisión completa')),
+        if (finished) OutlinedButton.icon(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
+            VolunteerReviewConfirmationPage(fieldsCount: fields.length))),
+          icon: const Icon(Icons.check_circle_outline), label: const Text('39 · Ver confirmación')),
         const SizedBox(height: 10),
         const ContigoPanel(color: ContigoColors.amarillo,
           child: Text('La confianza automática no equivale a verificación humana. Cada campo debe revisarse.')),
@@ -473,4 +491,51 @@ class _RequestRecapturePageState extends State<RequestRecapturePage> {
         child: Text('Solicitar una nueva captura no significa rechazar la atención médica.')),
     ],
   ));
+}
+
+class VolunteerReviewConfirmationPage extends StatelessWidget {
+  final int fieldsCount;
+  const VolunteerReviewConfirmationPage({super.key, required this.fieldsCount});
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(title: 'Revisión confirmada',
+    child: ListView(padding: const EdgeInsets.all(18), children: [
+      const FamilyStepHeader(screen: 39, title: 'Confirmar revisión',
+        subtitle: 'Los campos OCR revisados quedaron registrados.',
+        icon: Icons.verified_outlined),
+      const SizedBox(height: 16),
+      ContigoPanel(color: ContigoColors.verde,
+        child: Text('Revisión confirmada. Campos del resultado: $fieldsCount.')),
+      const SizedBox(height: 14),
+      const Text('La confirmación de OCR no valida el documento. La validación final corresponde al coordinador.'),
+      const SizedBox(height: 14),
+      ElevatedButton(onPressed: () => Navigator.pop(context), child: const Text('Volver al expediente')),
+    ]));
+}
+
+class VolunteerCorrectionsHistoryPage extends StatelessWidget {
+  final Session session;
+  final String requestId;
+  const VolunteerCorrectionsHistoryPage({super.key, required this.session, required this.requestId});
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(title: 'Historial de acciones',
+    child: FutureBuilder<dynamic>(
+      future: session.api.get('/solicitudes/$requestId/correcciones'),
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snap.hasError) return Center(child: ErrorNotice(snap.error.toString()));
+        final history = _maps(snap.data);
+        return ListView(padding: const EdgeInsets.all(18), children: [
+          const FamilyStepHeader(screen: 40, title: 'Historial de acciones',
+            subtitle: 'Revisa las correcciones solicitadas.', icon: Icons.history_outlined),
+          const SizedBox(height: 14),
+          if (history.isEmpty) const ContigoPanel(color: ContigoColors.azul,
+            child: Text('No hay correcciones registradas para este expediente.')),
+          ...history.map((c) => Card(child: ListTile(
+            leading: const Icon(Icons.checklist_outlined, color: ContigoColors.vino),
+            title: Text('${c['tipo'] ?? 'Corrección'} · ${c['estado'] ?? ''}'),
+            subtitle: Text('${c['motivo'] ?? ''}\n${_date(c['creadaEn'])}')))),
+        ]);
+      }));
 }
