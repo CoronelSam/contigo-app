@@ -1,0 +1,460 @@
+import 'admin_helpers.dart';
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/api/api_client.dart';
+import '../../core/auth/session.dart';
+import '../../core/theme/contigo_theme.dart';
+import '../../core/widgets/ui.dart';
+import '../familia/widgets/step_header.dart';
+
+/// Pantalla 55. El PDF y el mapa son oficiales: no se generan datos de ejemplo.
+class AdminTemplatesPage extends StatefulWidget {
+  final Session session;
+  const AdminTemplatesPage({super.key, required this.session});
+  @override
+  State<AdminTemplatesPage> createState() => _AdminTemplatesPageState();
+}
+
+class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
+  late Future<dynamic> _future;
+  String filter = 'todos';
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    _future = widget.session.api
+        .get('/admin/plantillas${filter == 'todos' ? '' : '?paquete=$filter'}');
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openPdf(Map<String, dynamic> row) async {
+    try {
+      final id = row['archivoPdfId']?.toString();
+      if (id == null || id.isEmpty)
+        throw StateError('La plantilla no tiene un archivo PDF.');
+      final payload = await widget.session.api.get('/archivos/$id/url');
+      final data = payload is Map
+          ? Map<String, dynamic>.from(payload)
+          : <String, dynamic>{};
+      final url = data['url']?.toString() ?? '';
+      if (url.isEmpty ||
+          !await launchUrl(Uri.parse(url),
+              mode: LaunchMode.externalApplication)) {
+        throw StateError('No se pudo abrir el documento.');
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString());
+    }
+  }
+
+  Future<void> _edit(Map<String, dynamic> row) async {
+    final id = row['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    final name = TextEditingController(text: row['nombre']?.toString() ?? '');
+    final order = TextEditingController(text: '${row['orden'] ?? 0}');
+    var active = row['activa'] == true;
+    try {
+      final changed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => StatefulBuilder(
+                builder: (context, change) => AlertDialog(
+                  title: const Text('Editar plantilla oficial'),
+                  content: SingleChildScrollView(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('${row['codigo']} · Versión ${row['version']}'),
+                    const SizedBox(height: 12),
+                    TextField(
+                        controller: name,
+                        decoration: const InputDecoration(labelText: 'Nombre')),
+                    const SizedBox(height: 10),
+                    TextField(
+                        controller: order,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Orden')),
+                    SwitchListTile(
+                        title: const Text('Versión activa'),
+                        value: active,
+                        onChanged: (value) => change(() => active = value)),
+                  ])),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialog, false),
+                        child: const Text('Cancelar')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(dialog, true),
+                        child: const Text('Guardar')),
+                  ],
+                ),
+              ));
+      if (changed != true) return;
+      final parsed = int.tryParse(order.text.trim());
+      if (name.text.trim().length < 2 ||
+          parsed == null ||
+          parsed < 0 ||
+          parsed > 1000) {
+        if (mounted)
+          showMessage(context, 'Revisa el nombre y el orden (0–1000).');
+        return;
+      }
+      setState(() => busy = true);
+      await widget.session.api.patch('/admin/plantillas/$id', {
+        'nombre': name.text.trim(),
+        'orden': parsed,
+        'activa': active,
+      });
+      if (mounted) {
+        showMessage(context, 'Plantilla actualizada.');
+        _reload();
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString());
+    } finally {
+      name.dispose();
+      order.dispose();
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _upload() async {
+    final code = TextEditingController();
+    final name = TextEditingController();
+    final version = TextEditingController(text: '1');
+    final order = TextEditingController(text: '0');
+    final mappings = TextEditingController();
+    final zones = TextEditingController();
+    String packageType = 'INTERNACIONAL';
+    String method = 'campo';
+    PlatformFile? pdf;
+    bool sending = false;
+    try {
+      await showDialog<void>(
+          context: context,
+          builder: (dialog) => StatefulBuilder(
+              builder: (context, update) => AlertDialog(
+                    title: const Text('Registrar versión oficial'),
+                    content: SizedBox(
+                        width: 430,
+                        child: SingleChildScrollView(
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                              const Text(
+                                  'Selecciona el PDF aprobado y su mapa de campos oficial. Una nueva versión activa reemplaza a la anterior.'),
+                              const SizedBox(height: 12),
+                              TextField(
+                                  controller: code,
+                                  decoration: const InputDecoration(
+                                      labelText:
+                                          'Código (ej. solicitud_internacional)')),
+                              TextField(
+                                  controller: name,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Nombre oficial')),
+                              TextField(
+                                  controller: version,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Versión')),
+                              TextField(
+                                  controller: order,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Orden')),
+                              DropdownButtonFormField<String>(
+                                  initialValue: packageType,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Paquete'),
+                                  items: const [
+                                    DropdownMenuItem(
+                                        value: 'INTERNACIONAL',
+                                        child: Text('Internacional')),
+                                    DropdownMenuItem(
+                                        value: 'MEXICO', child: Text('México')),
+                                  ],
+                                  onChanged: sending
+                                      ? null
+                                      : (v) => update(() =>
+                                          packageType = v ?? packageType)),
+                              DropdownButtonFormField<String>(
+                                  initialValue: method,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Método del PDF'),
+                                  items: const [
+                                    DropdownMenuItem(
+                                        value: 'campo',
+                                        child: Text('Campos del formulario')),
+                                    DropdownMenuItem(
+                                        value: 'coordenadas',
+                                        child: Text('Coordenadas')),
+                                  ],
+                                  onChanged: sending
+                                      ? null
+                                      : (v) =>
+                                          update(() => method = v ?? method)),
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                  onPressed: sending
+                                      ? null
+                                      : () async {
+                                          final result = await FilePicker
+                                              .platform
+                                              .pickFiles(
+                                                  type: FileType.custom,
+                                                  allowedExtensions: ['pdf'],
+                                                  withData: true);
+                                          if (result != null &&
+                                              result.files.isNotEmpty)
+                                            update(
+                                                () => pdf = result.files.first);
+                                        },
+                                  icon: const Icon(Icons.attach_file),
+                                  label: Text(
+                                      pdf?.name ?? 'Seleccionar PDF oficial')),
+                              TextField(
+                                  controller: mappings,
+                                  maxLines: 5,
+                                  decoration: const InputDecoration(
+                                      labelText:
+                                          'Mapa de campos (JSON, lista de objetos)',
+                                      hintText:
+                                          '[{"origen":"paciente.nombres","tipo":"texto","destino":{"campoPdf":"Nombre"}}]')),
+                              TextField(
+                                  controller: zones,
+                                  maxLines: 2,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Zonas OCR (JSON opcional)')),
+                              if (sending) const LinearProgressIndicator(),
+                            ]))),
+                    actions: [
+                      TextButton(
+                          onPressed:
+                              sending ? null : () => Navigator.pop(dialog),
+                          child: const Text('Cancelar')),
+                      FilledButton(
+                          onPressed: sending
+                              ? null
+                              : () async {
+                                  try {
+                                    final v = int.parse(version.text.trim());
+                                    final o = int.parse(order.text.trim());
+                                    if (!RegExp(r'^[a-z][a-z0-9_]{1,59}$')
+                                            .hasMatch(code.text.trim()) ||
+                                        name.text.trim().length < 2 ||
+                                        v < 1 ||
+                                        v > 10000 ||
+                                        o < 0 ||
+                                        o > 1000) {
+                                      throw const FormatException(
+                                          'Revisa código, nombre, versión y orden.');
+                                    }
+                                    final map = jsonDecode(mappings.text);
+                                    if (!adminHasTemplateMap(mappings.text))
+                                      throw const FormatException(
+                                          'El mapa debe contener campos con origen, tipo y destino válidos.');
+                                    if (zones.text.trim().isNotEmpty &&
+                                        jsonDecode(zones.text) is! List)
+                                      throw const FormatException(
+                                          'Las zonas OCR deben ser una lista JSON.');
+                                    if (pdf?.bytes == null ||
+                                        pdf!.bytes!.isEmpty)
+                                      throw const FormatException(
+                                          'Selecciona un PDF válido.');
+                                    if (!pdf!.name
+                                        .toLowerCase()
+                                        .endsWith('.pdf'))
+                                      throw const FormatException(
+                                          'El archivo debe ser PDF.');
+                                    update(() => sending = true);
+                                    await _sendTemplate(pdf!, {
+                                      'codigo': code.text.trim(),
+                                      'nombre': name.text.trim(),
+                                      'version': '$v',
+                                      'orden': '$o',
+                                      'paquete': packageType,
+                                      'metodo': method,
+                                      'mapaCampos': jsonEncode(map),
+                                      if (zones.text.trim().isNotEmpty)
+                                        'zonasOcr': zones.text.trim(),
+                                    });
+                                    if (!dialog.mounted) return;
+                                    Navigator.pop(dialog);
+                                    if (mounted) {
+                                      showMessage(context,
+                                          'Plantilla oficial registrada.');
+                                      _reload();
+                                    }
+                                  } catch (e) {
+                                    if (dialog.mounted) {
+                                      update(() => sending = false);
+                                      ScaffoldMessenger.of(dialog).showSnackBar(
+                                          SnackBar(
+                                              content: Text(e.toString())));
+                                    }
+                                  }
+                                },
+                          child: const Text('Registrar')),
+                    ],
+                  )));
+    } finally {
+      for (final c in [code, name, version, order, mappings, zones]) {
+        c.dispose();
+      }
+    }
+  }
+
+  Future<void> _sendTemplate(PlatformFile pdf, Map<String, String> fields,
+      {bool retry = true}) async {
+    final request = http.MultipartRequest(
+        'POST', Uri.parse('${ApiClient.root}/admin/plantillas'));
+    request.headers['Accept'] = 'application/json';
+    if (widget.session.api.accessToken != null)
+      request.headers['Authorization'] =
+          'Bearer ${widget.session.api.accessToken}';
+    request.fields.addAll(fields);
+    request.files.add(http.MultipartFile.fromBytes('archivo', pdf.bytes!,
+        filename: pdf.name, contentType: MediaType('application', 'pdf')));
+    late http.Response response;
+    try {
+      response = await http.Response.fromStream(
+          await request.send().timeout(const Duration(seconds: 90)));
+    } catch (_) {
+      throw const ApiException('No se pudo subir el PDF oficial.', 0);
+    }
+    if (response.statusCode == 401 &&
+        retry &&
+        await widget.session.refreshSession()) {
+      await _sendTemplate(pdf, fields, retry: false);
+      return;
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      dynamic obj;
+      try {
+        obj = jsonDecode(response.body);
+      } catch (_) {
+        obj = null;
+      }
+      final m = obj is Map ? obj : <String, dynamic>{};
+      throw ApiException(
+          m['mensaje']?.toString() ??
+              'El servidor rechazó la plantilla (${response.statusCode})',
+          response.statusCode,
+          m['codigo']?.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(
+      title: 'Plantillas oficiales',
+      child: Column(children: [
+        Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(children: [
+              const FamilyStepHeader(
+                  screen: 55,
+                  title: 'Plantillas oficiales',
+                  subtitle:
+                      'Plantillas de formularios oficiales cargadas mediante la API.',
+                  icon: Icons.picture_as_pdf_outlined),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                    child: DropdownButtonFormField<String>(
+                        initialValue: filter,
+                        decoration: const InputDecoration(labelText: 'Paquete'),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'todos', child: Text('Todos')),
+                          DropdownMenuItem(
+                              value: 'INTERNACIONAL',
+                              child: Text('Internacional')),
+                          DropdownMenuItem(
+                              value: 'MEXICO', child: Text('México')),
+                        ],
+                        onChanged: (v) {
+                          filter = v ?? 'todos';
+                          _reload();
+                        })),
+                const SizedBox(width: 8),
+                IconButton(
+                    onPressed: _reload,
+                    icon: const Icon(Icons.refresh),
+                    tooltip: 'Actualizar')
+              ]),
+              FilledButton.icon(
+                  onPressed: busy ? null : _upload,
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text('Registrar nueva versión')),
+            ])),
+        Expanded(
+            child: FutureBuilder<dynamic>(
+                future: _future,
+                builder: (context, snap) {
+                  if (snap.connectionState != ConnectionState.done)
+                    return const Center(child: CircularProgressIndicator());
+                  if (snap.hasError)
+                    return Center(
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                      ErrorNotice(snap.error.toString()),
+                      TextButton(
+                          onPressed: _reload, child: const Text('Reintentar'))
+                    ]));
+                  final rows = snap.data is List
+                      ? (snap.data as List)
+                          .whereType<Map>()
+                          .map((v) => Map<String, dynamic>.from(v))
+                          .toList()
+                      : <Map<String, dynamic>>[];
+                  return RefreshIndicator(
+                      onRefresh: () async {
+                        _reload();
+                        await _future;
+                      },
+                      child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(16),
+                          children: [
+                            if (rows.isEmpty)
+                              const Padding(
+                                  padding: EdgeInsets.all(20),
+                                  child: Text(
+                                      'No hay plantillas para este filtro.')),
+                            ...rows.map((row) => Card(
+                                    child: ListTile(
+                                  leading: const Icon(
+                                      Icons.picture_as_pdf_outlined,
+                                      color: ContigoColors.vino),
+                                  title: Text(row['nombre']?.toString() ??
+                                      row['codigo']?.toString() ??
+                                      'Plantilla'),
+                                  subtitle: Text(
+                                      'Versión ${row['version']} · ${row['paquete'] ?? 'Sin paquete'} · ${row['activa'] == true ? 'Activa' : 'Inactiva'}'),
+                                  trailing: PopupMenuButton<String>(
+                                      onSelected: (choice) {
+                                        if (choice == 'abrir') _openPdf(row);
+                                        if (choice == 'editar') _edit(row);
+                                      },
+                                      itemBuilder: (_) => const [
+                                            PopupMenuItem(
+                                                value: 'abrir',
+                                                child: Text('Ver PDF oficial')),
+                                            PopupMenuItem(
+                                                value: 'editar',
+                                                child:
+                                                    Text('Editar / activar')),
+                                          ]),
+                                  onTap: () => _openPdf(row),
+                                ))),
+                          ]));
+                })),
+      ]));
+}

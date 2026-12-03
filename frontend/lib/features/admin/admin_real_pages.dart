@@ -1,3 +1,4 @@
+import 'admin_helpers.dart';
 import 'package:flutter/material.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
@@ -21,6 +22,10 @@ class RealAdminUsersPage extends StatefulWidget {
 class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
   late Future<dynamic> _future;
   final _query = TextEditingController();
+  String _role = 'todos';
+  String _status = 'todos';
+  int _page = 1;
+  static const _limit = 20;
   @override
   void initState() {
     super.initState();
@@ -28,10 +33,50 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
   }
 
   void _load() {
+    final query = <String, String>{'page': '$_page', 'limit': '$_limit'};
     final q = _query.text.trim();
-    _future = widget.session.api.get(
-        '/admin/usuarios${q.isEmpty ? '' : '?q=${Uri.encodeQueryComponent(q)}'}');
+    if (q.isNotEmpty) query['q'] = q;
+    if (_role != 'todos') query['rol'] = _role;
+    if (_status != 'todos') query['estado'] = _status;
+    _future = widget.session.api
+        .get('/admin/usuarios?${Uri(queryParameters: query).query}');
     if (mounted) setState(() {});
+  }
+
+  void _applyFilters() {
+    _page = 1;
+    _load();
+  }
+
+  Future<void> _resend(Map<String, dynamic> user) async {
+    final id = user['id']?.toString();
+    if (id == null || user['estado'] != 'invitado') return;
+    final yes = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: const Text('Reenviar invitación'),
+              content: Text(
+                  '¿Enviar un enlace nuevo a ${user['correo']}? El anterior quedará invalidado.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: const Text('Cancelar')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: const Text('Reenviar'))
+              ],
+            ));
+    if (yes != true) return;
+    try {
+      await widget.session.api
+          .patch('/admin/usuarios/$id', {'reenviarInvitacion': true});
+      if (mounted) {
+        showMessage(context, 'Invitación solicitada.');
+        _load();
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString());
+    }
   }
 
   @override
@@ -302,11 +347,55 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                   decoration: const InputDecoration(
                       labelText: 'Buscar por nombre o correo',
                       prefixIcon: Icon(Icons.search)),
-                  onSubmitted: (_) => _load()),
+                  onSubmitted: (_) => _applyFilters()),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                    child: DropdownButtonFormField<String>(
+                        initialValue: _role,
+                        decoration: const InputDecoration(labelText: 'Rol'),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'todos', child: Text('Todos')),
+                          DropdownMenuItem(
+                              value: 'familia', child: Text('Familia')),
+                          DropdownMenuItem(
+                              value: 'voluntario', child: Text('Voluntario')),
+                          DropdownMenuItem(
+                              value: 'coordinador', child: Text('Coordinador')),
+                          DropdownMenuItem(
+                              value: 'administrador',
+                              child: Text('Administrador')),
+                        ],
+                        onChanged: (value) {
+                          _role = value ?? 'todos';
+                          _applyFilters();
+                        })),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: DropdownButtonFormField<String>(
+                        initialValue: _status,
+                        decoration: const InputDecoration(labelText: 'Estado'),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'todos', child: Text('Todos')),
+                          DropdownMenuItem(
+                              value: 'activo', child: Text('Activo')),
+                          DropdownMenuItem(
+                              value: 'invitado', child: Text('Invitado')),
+                          DropdownMenuItem(
+                              value: 'inactivo', child: Text('Inactivo')),
+                        ],
+                        onChanged: (value) {
+                          _status = value ?? 'todos';
+                          _applyFilters();
+                        })),
+              ]),
+              const SizedBox(height: 8),
               Row(children: [
                 Expanded(
                     child: OutlinedButton(
-                        onPressed: _load, child: const Text('Buscar'))),
+                        onPressed: _applyFilters, child: const Text('Buscar'))),
                 const SizedBox(width: 8),
                 Expanded(
                     child: ElevatedButton.icon(
@@ -323,7 +412,12 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                     return const Center(child: CircularProgressIndicator());
                   if (snap.hasError)
                     return Center(child: ErrorNotice(snap.error.toString()));
-                  final items = _asList(_asMap(snap.data)['datos']);
+                  final result = _asMap(snap.data);
+                  final items = _asList(result['datos']);
+                  final paging = _asMap(result['paginacion']);
+                  final total =
+                      (paging['total'] as num?)?.toInt() ?? items.length;
+                  final totalPages = adminPageCount(total, _limit);
                   return RefreshIndicator(
                       onRefresh: () async {
                         _load();
@@ -337,16 +431,57 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                               const Text('Sin usuarios con estos filtros.'),
                             ...items.map((u) => Card(
                                     child: ListTile(
-                                  leading: const Icon(Icons.person_outline,
-                                      color: ContigoColors.vino),
+                                  leading: const CircleAvatar(
+                                      backgroundColor: ContigoColors.rosa,
+                                      child: Icon(Icons.person_outline,
+                                          color: ContigoColors.vino)),
                                   title: Text(
                                       '${_display(u['nombres'])} ${_display(u['apellidos'])}'),
                                   subtitle: Text(
                                       '${_display(u['correo'])}\n${_display(u['rol'])} · ${_display(u['estado'])}'),
                                   isThreeLine: true,
-                                  trailing: const Icon(Icons.edit_outlined),
+                                  trailing: PopupMenuButton<String>(
+                                      onSelected: (action) {
+                                        if (action == 'edit') _editAccount(u);
+                                        if (action == 'resend') _resend(u);
+                                      },
+                                      itemBuilder: (_) => [
+                                            const PopupMenuItem(
+                                                value: 'edit',
+                                                child: Text('Editar usuario')),
+                                            if (u['estado'] == 'invitado')
+                                              const PopupMenuItem(
+                                                  value: 'resend',
+                                                  child: Text(
+                                                      'Reenviar invitación')),
+                                          ]),
                                   onTap: () => _editAccount(u),
                                 ))),
+                            const SizedBox(height: 12),
+                            Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  IconButton(
+                                      onPressed: _page > 1
+                                          ? () {
+                                              _page--;
+                                              _load();
+                                            }
+                                          : null,
+                                      icon: const Icon(Icons.chevron_left),
+                                      tooltip: 'Página anterior'),
+                                  Text(
+                                      'Página $_page de $totalPages · $total usuarios'),
+                                  IconButton(
+                                      onPressed: _page < totalPages
+                                          ? () {
+                                              _page++;
+                                              _load();
+                                            }
+                                          : null,
+                                      icon: const Icon(Icons.chevron_right),
+                                      tooltip: 'Página siguiente'),
+                                ]),
                           ]));
                 })),
       ]));
@@ -364,89 +499,318 @@ class RealAdminRolesPage extends StatelessWidget {
             if (snap.connectionState != ConnectionState.done)
               return const Center(child: CircularProgressIndicator());
             if (snap.hasError)
-              return Center(child: ErrorNotice(snap.error.toString()));
+              return Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ErrorNotice(snap.error.toString()),
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Regresar'))
+              ]));
             final roles = _asList(snap.data);
-            return ListView(padding: const EdgeInsets.all(18), children: [
+            const styles = <String, (Color, IconData)>{
+              'familia': (ContigoColors.rosa, Icons.groups_outlined),
+              'voluntario': (ContigoColors.azul, Icons.camera_alt_outlined),
+              'coordinador': (
+                ContigoColors.amarillo,
+                Icons.fact_check_outlined
+              ),
+              'administrador': (ContigoColors.lila, Icons.settings_outlined),
+            };
+            const descriptions = <String, String>{
+              'familia':
+                  'Registra al niño, llena formularios y da seguimiento.',
+              'voluntario': 'Captura información y revisa el OCR.',
+              'coordinador':
+                  'Valida expedientes, confirma destino y gestiona respuestas.',
+              'administrador':
+                  'Administra usuarios, catálogos, plantillas y reportes.',
+            };
+            return ListView(padding: const EdgeInsets.all(16), children: [
               const FamilyStepHeader(
                   screen: 53,
                   title: 'Roles y permisos',
-                  subtitle: 'Información de permisos, solo lectura.',
+                  subtitle:
+                      'Consulta los roles del sistema y sus principales permisos.',
                   icon: Icons.security_outlined),
-              const SizedBox(height: 12),
+              const SizedBox(height: 15),
+              if (roles.isEmpty)
+                const Text('No se encontraron roles registrados.'),
               ...roles.map((role) {
+                final code = role['codigo']?.toString() ?? '';
+                final style =
+                    styles[code] ?? (ContigoColors.rosa, Icons.shield_outlined);
+                final perms = _asList(role['permisos']);
                 final users = _asMap(role['usuarios']);
-                final permissions = _asList(role['permisos']);
                 return Card(
+                    color: style.$1,
                     child: ExpansionTile(
-                  title: Text(_display(role['nombreEs'])),
-                  subtitle: Text(
-                      'Activos: ${users['activo'] ?? 0} · Invitados: ${users['invitado'] ?? 0}'),
-                  children: permissions
-                      .map((p) => ListTile(
-                          dense: true,
-                          title: Text(_display(p['codigo'])),
-                          subtitle: p['descripcion'] == null
-                              ? null
-                              : Text(_display(p['descripcion']))))
-                      .toList(),
-                ));
+                      leading:
+                          Icon(style.$2, color: ContigoColors.vino, size: 30),
+                      title: Text(_display(role['nombreEs']),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: ContigoColors.vino)),
+                      subtitle: Text(
+                          '${descriptions[code] ?? ''}\n${users['activo'] ?? 0} usuarios activos'),
+                      children: [
+                        ...perms.map((permission) => ListTile(
+                            dense: true,
+                            title: Text(_display(permission['codigo'])),
+                            subtitle: permission['descripcion'] == null
+                                ? null
+                                : Text(_display(permission['descripcion'])))),
+                      ],
+                    ));
               }),
+              const ContigoPanel(
+                  color: ContigoColors.azul,
+                  child: Text(
+                      'Los cambios de rol se gestionan desde Administración de usuarios y requieren autorización administrativa.')),
             ]);
           }));
 }
 
-class RealAdminReportsPage extends StatelessWidget {
+class RealAdminReportsPage extends StatefulWidget {
   final Session session;
   const RealAdminReportsPage({super.key, required this.session});
   @override
+  State<RealAdminReportsPage> createState() => _RealAdminReportsPageState();
+}
+
+class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
+  late Future<dynamic> future;
+  DateTime? from;
+  DateTime? to;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  static String _date(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  void _load() {
+    final params = <String, String>{};
+    if (from != null) params['desde'] = _date(from!);
+    if (to != null) params['hasta'] = _date(to!);
+    future = widget.session.api.get(
+        '/admin/reportes${params.isEmpty ? '' : '?${Uri(queryParameters: params).query}'}');
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _selectDate(bool start) async {
+    final now = DateTime.now();
+    final value = await showDatePicker(
+        context: context,
+        firstDate: DateTime(now.year - 5, 1, 1),
+        lastDate: now,
+        initialDate: start ? (from ?? DateTime(now.year, 1, 1)) : (to ?? now));
+    if (value == null) return;
+    setState(() {
+      if (start) {
+        from = value;
+      } else {
+        to = value;
+      }
+    });
+    if (from != null && to != null && from!.isAfter(to!)) {
+      showMessage(context, 'La fecha inicial no puede superar la final.');
+      return;
+    }
+    _load();
+  }
+
+  Widget _metric(String title, String value, IconData icon, Color background) =>
+      Expanded(
+          child: Card(
+              color: background,
+              child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+                  child: Column(children: [
+                    Icon(icon, color: ContigoColors.vino),
+                    const SizedBox(height: 7),
+                    Text(title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 12)),
+                    const SizedBox(height: 4),
+                    Text(value,
+                        style: const TextStyle(
+                            fontSize: 23,
+                            color: ContigoColors.vino,
+                            fontWeight: FontWeight.bold)),
+                  ]))));
+
+  @override
   Widget build(BuildContext context) => ContigoScaffold(
       title: 'Reportes',
-      child: FutureBuilder<dynamic>(
-          future: session.api.get('/admin/reportes'),
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done)
-              return const Center(child: CircularProgressIndicator());
-            if (snap.hasError)
-              return Center(child: ErrorNotice(snap.error.toString()));
-            final report = _asMap(snap.data);
-            final months = _asList(report['casosPorMes']);
-            final ocr = _asMap(report['precisionOcr']);
-            final routes = _asMap(report['rutas']);
-            final precision = ocr['precision'] is num
-                ? '${((ocr['precision'] as num) * 100).toStringAsFixed(1)}%'
-                : 'Sin datos';
-            return ListView(padding: const EdgeInsets.all(18), children: [
+      child: Column(children: [
+        Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(children: [
               const FamilyStepHeader(
                   screen: 56,
                   title: 'Reportes y estadísticas',
-                  subtitle:
-                      'Indicadores agregados, sin información clínica personal.',
+                  subtitle: 'Indicadores generales del sistema.',
                   icon: Icons.bar_chart_outlined),
-              const SizedBox(height: 12),
-              Text(
-                  'Periodo: ${_display(report['desde'])} – ${_display(report['hasta'])}'),
-              const SizedBox(height: 12),
-              Card(
-                  child: ListTile(
-                      leading: const Icon(Icons.document_scanner_outlined),
-                      title: const Text('Precisión OCR'),
-                      subtitle: Text(precision))),
-              Card(
-                  child: ListTile(
-                      leading: const Icon(Icons.alt_route),
-                      title: const Text('Rutas registradas'),
-                      subtitle: Text(
-                          'Honduras: ${routes['honduras'] ?? 0} · México: ${routes['mexico'] ?? 0} · Internacional: ${routes['internacional'] ?? 0}'))),
-              const SizedBox(height: 16),
-              Text('Solicitudes por mes',
-                  style: Theme.of(context).textTheme.titleMedium),
-              if (months.isEmpty) const Text('No hay datos en este periodo.'),
-              ...months.map((m) => Card(
-                      child: ListTile(
-                    title: Text(_display(m['mes'])),
-                    subtitle: Text(
-                        'Creados: ${m['creados'] ?? 0} · Cerrados: ${m['cerrados'] ?? 0}'),
-                  ))),
-            ]);
-          }));
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                    child: OutlinedButton(
+                        onPressed: () => _selectDate(true),
+                        child: Text(
+                            'Desde: ${from == null ? 'Por defecto' : _date(from!)}'))),
+                const SizedBox(width: 6),
+                Expanded(
+                    child: OutlinedButton(
+                        onPressed: () => _selectDate(false),
+                        child:
+                            Text('Hasta: ${to == null ? 'Hoy' : _date(to!)}'))),
+                IconButton(
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh),
+                    tooltip: 'Actualizar'),
+              ]),
+            ])),
+        Expanded(
+            child: FutureBuilder<dynamic>(
+                future: future,
+                builder: (context, snap) {
+                  if (snap.connectionState != ConnectionState.done)
+                    return const Center(child: CircularProgressIndicator());
+                  if (snap.hasError)
+                    return Center(
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                      ErrorNotice(snap.error.toString()),
+                      TextButton(
+                          onPressed: _load, child: const Text('Reintentar'))
+                    ]));
+                  final report = _asMap(snap.data);
+                  final months = _asList(report['casosPorMes']);
+                  final ocr = _asMap(report['precisionOcr']);
+                  final decision = _asMap(report['tiempoHastaDecision']);
+                  final routes = _asMap(report['rutas']);
+                  final created = months.fold<int>(
+                      0,
+                      (sum, row) =>
+                          sum + ((row['creados'] as num?)?.toInt() ?? 0));
+                  final closed = months.fold<int>(
+                      0,
+                      (sum, row) =>
+                          sum + ((row['cerrados'] as num?)?.toInt() ?? 0));
+                  final precision = adminOcrPrecision(ocr['precision']);
+                  final maxValue = months.fold<int>(1, (best, row) {
+                    final v = (row['creados'] as num?)?.toInt() ?? 0;
+                    return v > best ? v : best;
+                  });
+                  return RefreshIndicator(
+                      onRefresh: () async {
+                        _load();
+                        await future;
+                      },
+                      child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(14),
+                          children: [
+                            Text(
+                                'Periodo: ${report['desde']} – ${report['hasta']}',
+                                style: const TextStyle(fontSize: 12)),
+                            const SizedBox(height: 10),
+                            Row(children: [
+                              _metric(
+                                  'Casos del periodo',
+                                  '$created',
+                                  Icons.assignment_outlined,
+                                  ContigoColors.rosa),
+                              _metric(
+                                  'Completados',
+                                  '$closed',
+                                  Icons.check_circle_outline,
+                                  const Color(0xFFE7F5E8))
+                            ]),
+                            Row(children: [
+                              _metric(
+                                  'Tiempo hasta decisión',
+                                  decision['promedioDias'] == null
+                                      ? '—'
+                                      : '${decision['promedioDias']} días',
+                                  Icons.schedule,
+                                  ContigoColors.azul),
+                              _metric('Precisión del OCR', precision,
+                                  Icons.track_changes, ContigoColors.amarillo)
+                            ]),
+                            const SizedBox(height: 10),
+                            Text('Casos por mes',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 8),
+                            if (months.isEmpty)
+                              const Text('No hay casos para este periodo.'),
+                            if (months.isNotEmpty)
+                              Card(
+                                  child: Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.end,
+                                              children: months.map((row) {
+                                                final value =
+                                                    (row['creados'] as num?)
+                                                            ?.toInt() ??
+                                                        0;
+                                                return SizedBox(
+                                                    width: 55,
+                                                    child: Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          Text('$value',
+                                                              style:
+                                                                  const TextStyle(
+                                                                      fontSize:
+                                                                          12)),
+                                                          const SizedBox(
+                                                              height: 4),
+                                                          Container(
+                                                              width: 31,
+                                                              height: 8 +
+                                                                  125 *
+                                                                      (value /
+                                                                          maxValue),
+                                                              decoration: BoxDecoration(
+                                                                  color: const Color(
+                                                                      0xFFE5A2B0),
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              5))),
+                                                          const SizedBox(
+                                                              height: 8),
+                                                          Text(
+                                                              row['mes']
+                                                                      ?.toString()
+                                                                      .substring(
+                                                                          5) ??
+                                                                  '',
+                                                              style:
+                                                                  const TextStyle(
+                                                                      fontSize:
+                                                                          12)),
+                                                        ]));
+                                              }).toList())))),
+                            Card(
+                                child: ListTile(
+                                    title: const Text('Rutas decididas'),
+                                    subtitle: Text(
+                                        'Honduras: ${routes['honduras'] ?? 0} · México: ${routes['mexico'] ?? 0} · Internacional: ${routes['internacional'] ?? 0}'))),
+                            const Text(
+                                'Los resultados provienen del servidor. Cuando no existen datos suficientes se muestra —; no se simulan estadísticas.'),
+                          ]));
+                })),
+      ]));
 }
