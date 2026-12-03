@@ -4,6 +4,11 @@
 // registra. Se guardan la decisión, el texto (versión e idioma), quién, cuándo, IP y dispositivo.
 // La app nunca firma: si el tipo requiere firma, queda pendiente hasta que la hoja firmada se
 // valida como documento.
+//
+// La hoja firmada se vincula sola por tipo de documento (`TIPO_DOCUMENTO_FIRMADO`): al decidir
+// sin `documentoFirmadoId`, y cada vez que la hoja vigente de la solicitud se captura o cambia de
+// estado (la suba la familia o el voluntario en jornada). Así un caso nunca queda con la firma
+// pendiente por una hoja que nadie vinculó.
 
 const { Op } = require('sequelize');
 const { obtenerSolicitudConAcceso, exigirEdicion } = require('../../core/acceso');
@@ -39,6 +44,88 @@ async function tiposConFirma(transaction) {
 function estadoFirmaDe({ tipo, decision, documento }, conFirma) {
   if (decision !== 'acepta' || !conFirma.has(tipo)) return 'no_aplica';
   return documento?.estado === D.VALIDADO ? 'firmado' : 'pendiente';
+}
+
+/** Tipo de consentimiento de cada tipo de documento de hoja firmada (el inverso del mapa). */
+const CONSENTIMIENTO_DE_HOJA = Object.freeze(
+  Object.fromEntries(Object.entries(TIPO_DOCUMENTO_FIRMADO).map(([c, d]) => [d, c])),
+);
+
+const conTipo = { association: 'tipoDocumento', attributes: ['codigo'] };
+
+/**
+ * ¿El documento es la hoja vigente de ese consentimiento en esa solicitud? (Hay a lo sumo una por
+ * tipo: el índice `documentos_vigente_unico` solo admite un vigente por solicitud y tipo.)
+ * @param {object | null} documento Documento con `tipoDocumento` incluido.
+ */
+function esHojaVigente(documento, solicitudId, tipo) {
+  return Boolean(
+    documento?.vigente &&
+    documento.solicitudId === solicitudId &&
+    documento.tipoDocumento?.codigo === TIPO_DOCUMENTO_FIRMADO[tipo],
+  );
+}
+
+/**
+ * Hoja firmada vigente de ese consentimiento en la solicitud, si ya se capturó (no en FALTA).
+ * Solo busca en la misma solicitud: nunca se vincula el documento de otro caso.
+ */
+async function hojaVigente(solicitudId, tipo, transaction) {
+  const { Documento } = modelos();
+  return Documento.findOne({
+    where: { solicitudId, vigente: true, estado: { [Op.ne]: D.FALTA } },
+    include: [{ ...conTipo, where: { codigo: TIPO_DOCUMENTO_FIRMADO[tipo] } }],
+    transaction,
+  });
+}
+
+/**
+ * Vínculo automático de la hoja firmada a un consentimiento aceptado, con su firma recalculada.
+ * Queda en la bitácora como `consentimientos.vincular_hoja_firmada`.
+ */
+async function vincularHoja(fila, hoja, conFirma, transaction) {
+  await auditarCambio(
+    fila,
+    {
+      documentoFirmadoId: hoja.id,
+      estadoFirma: estadoFirmaDe(
+        { tipo: fila.tipo, decision: fila.decision, documento: hoja },
+        conFirma,
+      ),
+    },
+    { transaction, accion: 'consentimientos.vincular_hoja_firmada' },
+  );
+}
+
+/**
+ * Vincula el documento a su consentimiento si es la hoja firmada vigente de un consentimiento
+ * aceptado de la misma solicitud. No toca un consentimiento no aceptado ni el que ya apunta a otra
+ * hoja vigente de su tipo; sí mueve el vínculo que apunta a una hoja que dejó de ser vigente.
+ */
+async function vincularPorTipo(documento, conFirma, transaction) {
+  const { TipoDocumento, Consentimiento, Documento } = modelos();
+  if (!documento.vigente || documento.estado === D.FALTA) return;
+  const tipoDocumento = await TipoDocumento.findByPk(documento.tipoDocumentoId, {
+    attributes: ['codigo'],
+    transaction,
+  });
+  const tipo = CONSENTIMIENTO_DE_HOJA[tipoDocumento?.codigo];
+  if (!tipo) return;
+
+  const fila = await Consentimiento.findOne({
+    where: { solicitudId: documento.solicitudId, tipo },
+    lock: transaction.LOCK.UPDATE,
+    transaction,
+  });
+  if (fila?.decision !== 'acepta' || fila.documentoFirmadoId === documento.id) return;
+  if (fila.documentoFirmadoId) {
+    const actual = await Documento.findByPk(fila.documentoFirmadoId, {
+      include: [conTipo],
+      transaction,
+    });
+    if (esHojaVigente(actual, fila.solicitudId, tipo)) return;
+  }
+  await vincularHoja(fila, documento, conFirma, transaction);
 }
 
 /** Última versión de cada tipo en ese idioma, ya vigente. */
@@ -156,6 +243,10 @@ async function registrarApertura(usuario, textoId, { solicitudId }) {
 
 /**
  * PUT /solicitudes/:id/consentimientos/:tipo: decisión de la familia.
+ *
+ * `documentoFirmadoId` vincula esa hoja (vigente, de esta solicitud y del tipo que corresponde).
+ * Si no viene (o viene `null`) y no hay una hoja vigente vinculada, al aceptar se vincula la hoja
+ * firmada vigente de ese tipo, si ya se subió.
  * @param {{ id: string, rol: string }} usuario
  * @param {string} solicitudId
  * @param {string} tipo
@@ -188,8 +279,18 @@ async function decidir(usuario, solicitudId, tipo, { decision, textoId, document
         transaction,
       );
     } else if (documentoFirmadoId === undefined && fila.documentoFirmadoId) {
-      documento = await Documento.findByPk(fila.documentoFirmadoId, { transaction });
+      documento = await Documento.findByPk(fila.documentoFirmadoId, {
+        include: [conTipo],
+        transaction,
+      });
     }
+    // Sin hoja indicada y sin una hoja vigente ya vinculada, se toma la hoja firmada vigente de
+    // ese tipo si la familia o el voluntario ya la subieron (orden "sube la hoja y luego decide").
+    // Solo para lo aceptado: lo que no se acepta no necesita firma.
+    const hoja =
+      !documentoFirmadoId && decision === 'acepta' && !esHojaVigente(documento, solicitud.id, tipo)
+        ? await hojaVigente(solicitud.id, tipo, transaction)
+        : null;
 
     const conFirma = await tiposConFirma(transaction);
     const ctx = contexto.actual();
@@ -206,6 +307,7 @@ async function decidir(usuario, solicitudId, tipo, { decision, textoId, document
       },
       { transaction, accion: 'consentimientos.decidir', solicitudId: solicitud.id },
     );
+    if (hoja) await vincularHoja(fila, hoja, conFirma, transaction);
     // La firma que se muestra sale del expediente, que sabe si el paquete fijado pide la hoja.
     const { consentimientos } = await estadoExpediente(solicitud.id, { transaction });
     const vista = consentimientos.find((c) => c.tipo === tipo);
@@ -239,6 +341,9 @@ function formatearConsentimiento(fila, texto, conFirma) {
  *
  * - Si el documento es una versión nueva (`reemplaza_a`), las hojas firmadas y la certificación
  *   que apuntaban a la versión anterior pasan a apuntar a la nueva.
+ * - Si es la hoja firmada vigente de un consentimiento aceptado de su solicitud que no tiene hoja
+ *   vigente vinculada, se vincula a él (`consentimientos.vincular_hoja_firmada`), venga de la
+ *   familia o del voluntario en jornada.
  * - La firma de cada consentimiento que apunta al documento queda `firmado` si el documento está
  *   VALIDADO y `pendiente` si no.
  *
@@ -279,6 +384,7 @@ async function recalcularPorDocumento(datos) {
     }
 
     const conFirma = await tiposConFirma(transaction);
+    await vincularPorTipo(documento, conFirma, transaction);
     const consentimientos = await Consentimiento.findAll({
       where: { documentoFirmadoId: documento.id },
       transaction,

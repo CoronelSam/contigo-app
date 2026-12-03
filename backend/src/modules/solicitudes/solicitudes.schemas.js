@@ -110,9 +110,15 @@ const decidirConsentimiento = z
   .strictObject({
     decision: z.enum(['acepta', 'no_acepta']),
     textoId: uuid,
-    documentoFirmadoId: uuid.nullable().optional().openapi({
-      description: 'Hoja firmada (documento de esta solicitud del tipo firmado que corresponde)',
-    }),
+    documentoFirmadoId: uuid
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          'Hoja firmada (documento vigente de esta solicitud del tipo firmado que corresponde). ' +
+          'Opcional: si no viene y se acepta, se vincula sola la hoja firmada vigente de ese tipo, ' +
+          'ya sea al decidir o cuando se capture después.',
+      }),
   })
   .openapi('ConsentimientoDecision');
 

@@ -67,8 +67,9 @@ registrarRuta({
   descripcion:
     'Hay que abrir antes ese mismo texto (409 `CONSENTIMIENTO_TEXTO_NO_ABIERTO`). Se guardan la ' +
     'decisión, el texto, quién, cuándo, la IP y el dispositivo. Si se acepta un tipo que requiere ' +
-    'firma, queda con firma pendiente hasta que la hoja firmada (`documentoFirmadoId`) se valide. ' +
-    'La app nunca firma.',
+    'firma, queda con firma pendiente hasta que la hoja firmada se valide. La hoja se vincula con ' +
+    '`documentoFirmadoId` o, si no viene, sola por tipo de documento: la hoja firmada vigente de ' +
+    'esa solicitud, al decidir o cuando la familia o el voluntario la capturen. La app nunca firma.',
   params: entrada.paramsConsentimiento,
   body: entrada.decidirConsentimiento,
   respuestas: { 200: { descripcion: 'Consentimiento', esquema: salida.consentimiento } },
