@@ -17,7 +17,7 @@ Extrae el ZIP recibido y coloca **solo la carpeta `frontend/`** junto a `backend
 
 ## 2. Requisitos
 
-- macOS o Windows, Flutter SDK estable, Android Studio y su Android SDK; para iOS en Mac, Xcode.
+- macOS o Windows, Flutter 3.38 o posterior (Dart 3.10+), Android Studio y su Android SDK; para iOS en Mac, Xcode.
 - Un emulador Android o teléfono real; conexión al backend en ejecución.
 - Backend configurado previamente por el compañero. **No ejecutes migraciones ni `db:reset` para probar el frontend**.
 
@@ -35,7 +35,7 @@ flutter devices
 
 ### Android y backend HTTP en desarrollo
 
-El backend local de tu compañero usa `http://...:3000`. Android puede bloquear tráfico HTTP no cifrado. Solo para el **emulador de desarrollo**, en `frontend/android/app/src/main/AndroidManifest.xml`, coloca `android:usesCleartextTraffic="true"` dentro de `<application ...>` y asegúrate de tener:
+El backend local de tu compañero usa `http://...:3000`. Android puede bloquear tráfico HTTP no cifrado. Solo para builds de **desarrollo** que conecten al backend HTTP (emulador o teléfono), en `frontend/android/app/src/main/AndroidManifest.xml`, coloca `android:usesCleartextTraffic="true"` dentro de `<application ...>` y asegúrate de tener:
 
 ```xml
 <uses-permission android:name="android.permission.INTERNET" />
@@ -57,7 +57,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1
 flutter run --dart-define=API_BASE_URL=http://IP_DE_TU_COMPUTADORA:3000/api/v1
 ```
 
-El equipo y el teléfono deben estar en la misma red; asegúrate de que la API escucha en una interfaz accesible, que el firewall permite el puerto y de que el backend está levantado. No cambies archivos del backend sin coordinarlo.
+El equipo y el teléfono deben estar en la misma red; asegúrate de que la API escucha en una interfaz accesible, que el firewall permite el puerto y de que el backend está levantado. HTTP remoto se permite solo en modo debug para estas pruebas; los builds de producción requieren HTTPS. No cambies archivos del backend sin coordinarlo.
 
 **Teléfono Android por USB (cuando `adb reverse` está configurado):**
 

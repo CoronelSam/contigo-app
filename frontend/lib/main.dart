@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/i18n/contigo_language.dart';
 import 'package:flutter/material.dart';
@@ -10,9 +12,8 @@ import 'features/voluntario/volunteer_flow.dart';
 import 'features/coordinador/coordinator_flow.dart';
 import 'features/admin/admin_flow.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await ContigoLanguage.initialize();
   runApp(const ContigoApp());
 }
 
@@ -27,7 +28,17 @@ class _ContigoAppState extends State<ContigoApp> {
   @override
   void initState() {
     super.initState();
-    session.initialize();
+    unawaited(_initialize());
+  }
+
+  Future<void> _initialize() async {
+    try {
+      await ContigoLanguage.initialize();
+    } catch (error, stackTrace) {
+      debugPrint(
+          'Language preference initialization failed: $error\n$stackTrace');
+    }
+    await session.initialize();
   }
 
   @override

@@ -472,20 +472,15 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
   Future<void> _chooseFile() async {
     if (_working || _finished) return;
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final file = await FilePicker.pickFile(
           type: FileType.custom,
-          allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
-          withData: true);
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.first;
-      if (file.bytes == null) {
-        if (mounted) setState(() => _error = 'No se pudo leer el archivo.');
-        return;
-      }
-      if (file.size > 10 * 1024 * 1024) {
+          allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf']);
+      if (file == null) return;
+      if (await file.length() > 10 * 1024 * 1024) {
         if (mounted) setState(() => _error = 'El archivo supera 10 MB.');
         return;
       }
+      final bytes = await file.readAsBytes();
       final mime = switch (file.extension?.toLowerCase()) {
         'png' => 'image/png',
         'webp' => 'image/webp',
@@ -494,7 +489,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
       };
       if (mounted)
         setState(() {
-          _local.add(_LocalPage(file.bytes!, file.name, mime, _uuid.v4()));
+          _local.add(_LocalPage(bytes, file.name, mime, _uuid.v4()));
           _error = null;
         });
     } catch (e) {

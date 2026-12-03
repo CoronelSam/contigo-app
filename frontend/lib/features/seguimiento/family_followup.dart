@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'followup_data.dart';
 import 'package:flutter/material.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
@@ -433,14 +434,16 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
   Future<void> _attach() async {
     if (_sending) return;
     try {
-      final selection = await FilePicker.platform.pickFiles(
+      final file = await FilePicker.pickFile(
           type: FileType.custom,
-          allowedExtensions: const ['png', 'jpg', 'jpeg', 'pdf'],
-          withData: true);
-      if (selection == null || selection.files.isEmpty) return;
-      final file = selection.files.single;
-      final bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) {
+          allowedExtensions: const ['png', 'jpg', 'jpeg', 'pdf']);
+      if (file == null) return;
+      if (await file.length() > 10 * 1024 * 1024) {
+        if (mounted) showMessage(context, 'El archivo supera los 10 MB.');
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
         if (mounted) showMessage(context, 'No se pudo leer el archivo.');
         return;
       }
@@ -1196,6 +1199,9 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
     final title = followupString(article['titulo'], 'Guía de ayuda');
     final body =
         followupString(article['cuerpo'], followupString(article['contenido']));
+    final displayedBody = body.isEmpty || followupIsPlaceholderContent(body)
+        ? ContigoLanguage.translate('Guía pendiente de publicación.')
+        : body;
     return Card(
       color: colors[index % colors.length],
       child: ExpansionTile(
@@ -1203,22 +1209,43 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
         title: Text(title,
             style: const TextStyle(
                 fontWeight: FontWeight.bold, color: ContigoColors.vinoOscuro)),
-        subtitle: Text(body.length > 75 ? '${body.substring(0, 75)}…' : body,
+        subtitle: Text(
+            displayedBody.length > 75
+                ? '${displayedBody.substring(0, 75)}…'
+                : displayedBody,
             maxLines: 2, overflow: TextOverflow.ellipsis),
         children: [
           Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
               child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(body.isNotEmpty
-                      ? body
-                      : 'Contenido pendiente de publicación.')))
+                  child: Text(displayedBody)))
         ],
       ),
     );
   }
 
   Widget _contactsPanel(Map<String, dynamic> contacts) {
+    if (contacts['dePrueba'] == true) {
+      return const ContigoPanel(
+          color: Color(0xFFECF5E9),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.support_agent, color: ContigoColors.vino),
+                  SizedBox(width: 8),
+                  Text('Contacto de apoyo',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: ContigoColors.vinoOscuro,
+                          fontSize: 17))
+                ]),
+                Text(
+                    'Los contactos oficiales de apoyo están pendientes de publicación.')
+              ]));
+    }
+
     final contactsFlat = <(String, String, String)>[];
     void add(String label, String kind, dynamic value) {
       final text = followupString(value);

@@ -119,6 +119,9 @@ class ContigoLanguage {
     'Seguimiento': 'Case tracking',
     'Mi perfil': 'My profile',
     'Ayuda y recursos': 'Help and resources',
+    'Guía pendiente de publicación.': 'Guide pending publication.',
+    'Los contactos oficiales de apoyo están pendientes de publicación.':
+        'Official support contacts are pending publication.',
     'Reintentar': 'Try again',
     'No se pudo restaurar la sesión segura. Verifica el almacenamiento del dispositivo e inténtalo de nuevo.':
         'Could not restore the secure session. Check the device storage settings and try again.',

@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HandshakeException, Platform, SocketException;
 import 'dart:typed_data';
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -24,9 +25,52 @@ class ApiClient {
       : (kIsWeb || !Platform.isAndroid
           ? 'http://127.0.0.1:3000/api/v1'
           : 'http://10.0.2.2:3000/api/v1');
-  final http.Client _client = http.Client();
+
+  ApiClient({
+    String? baseUrl,
+    http.Client? client,
+    this.allowInsecureDevelopment = kDebugMode,
+  })  : baseUrl = baseUrl ?? root,
+        _client = client ?? http.Client();
+
+  final String baseUrl;
+  final bool allowInsecureDevelopment;
+  final http.Client _client;
   String? accessToken;
   Future<bool> Function()? refresh;
+
+  Uri resolveUri(String path) {
+    final baseUri = Uri.parse(baseUrl);
+    final uri = Uri.parse('$baseUrl$path');
+    const localHosts = {'localhost', '127.0.0.1', '::1', '10.0.2.2'};
+    if (baseUri.host.isEmpty ||
+        baseUri.userInfo.isNotEmpty ||
+        baseUri.hasQuery ||
+        baseUri.hasFragment ||
+        uri.host != baseUri.host ||
+        uri.scheme != baseUri.scheme ||
+        uri.hasFragment) {
+      throw const ApiException(
+        'La URL base de la API no es válida.',
+        0,
+        'API_URL_INVALIDA',
+      );
+    }
+    final isLocalHttp =
+        baseUri.scheme == 'http' && localHosts.contains(baseUri.host);
+    final isInsecureDevelopmentHttp =
+        baseUri.scheme == 'http' && allowInsecureDevelopment;
+    if (baseUri.scheme != 'https' &&
+        !isLocalHttp &&
+        !isInsecureDevelopmentHttp) {
+      throw const ApiException(
+        'La API remota debe usar HTTPS fuera del modo de desarrollo.',
+        0,
+        'API_URL_INSEGURA',
+      );
+    }
+    return uri;
+  }
 
   Future<dynamic> get(String path) => request('GET', path);
   Future<dynamic> post(String path, Map<String, dynamic> data) =>
@@ -42,7 +86,7 @@ class ApiClient {
       {Map<String, dynamic>? data,
       bool retry = true,
       Map<String, String>? headers}) async {
-    final url = Uri.parse('$root$path');
+    final url = resolveUri(path);
     final requestHeaders = <String, String>{
       'Accept': 'application/json',
       'Content-Type': 'application/json'
@@ -57,22 +101,33 @@ class ApiClient {
       final streamed =
           await _client.send(req).timeout(const Duration(seconds: 20));
       response = await http.Response.fromStream(streamed);
-    } catch (_) {
+    } on TimeoutException {
       throw const ApiException(
           'No se pudo conectar con el servidor. Revisa tu conexión y la URL de la API.',
-          0);
+          0,
+          'API_TIMEOUT');
+    } on SocketException {
+      throw const ApiException(
+          'No se pudo conectar con el servidor. Revisa tu conexión y la URL de la API.',
+          0,
+          'API_NETWORK_ERROR');
+    } on HandshakeException {
+      throw const ApiException(
+          'No se pudo establecer una conexión segura con la API.',
+          0,
+          'API_TLS_ERROR');
+    } on http.ClientException {
+      throw const ApiException(
+          'No se pudo conectar con el servidor. Revisa tu conexión y la URL de la API.',
+          0,
+          'API_NETWORK_ERROR');
     }
     if (response.statusCode == 401 && retry && refresh != null) {
       if (await refresh!())
         return request(method, path,
             data: data, retry: false, headers: headers);
     }
-    dynamic body;
-    try {
-      body = response.body.isEmpty ? null : jsonDecode(response.body);
-    } catch (_) {
-      body = null;
-    }
+    final body = _decodeBody(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final obj = body is Map<String, dynamic> ? body : <String, dynamic>{};
       throw ApiException(
@@ -88,7 +143,7 @@ class ApiClient {
   Future<dynamic> uploadPage(String path, Uint8List bytes, String filename,
       String mime, String idempotencyKey,
       {bool retry = true}) async {
-    final url = Uri.parse('$root$path');
+    final url = resolveUri(path);
     final req = http.MultipartRequest('POST', url);
     req.headers['Accept'] = 'application/json';
     req.headers['Idempotency-Key'] = idempotencyKey;
@@ -102,9 +157,26 @@ class ApiClient {
       final streamed =
           await _client.send(req).timeout(const Duration(seconds: 60));
       response = await http.Response.fromStream(streamed);
-    } catch (_) {
+    } on TimeoutException {
       throw const ApiException(
-          'No se pudo subir la página. Revisa tu conexión.', 0);
+          'No se pudo subir la página. Revisa tu conexión.',
+          0,
+          'UPLOAD_TIMEOUT');
+    } on SocketException {
+      throw const ApiException(
+          'No se pudo subir la página. Revisa tu conexión.',
+          0,
+          'UPLOAD_NETWORK_ERROR');
+    } on HandshakeException {
+      throw const ApiException(
+          'No se pudo establecer una conexión segura con la API.',
+          0,
+          'API_TLS_ERROR');
+    } on http.ClientException {
+      throw const ApiException(
+          'No se pudo subir la página. Revisa tu conexión.',
+          0,
+          'UPLOAD_NETWORK_ERROR');
     }
     if (response.statusCode == 401 &&
         retry &&
@@ -113,12 +185,7 @@ class ApiClient {
       return uploadPage(path, bytes, filename, mime, idempotencyKey,
           retry: false);
     }
-    dynamic body;
-    try {
-      body = jsonDecode(response.body);
-    } catch (_) {
-      body = null;
-    }
+    final body = _decodeBody(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final obj = body is Map ? body : <String, dynamic>{};
       throw ApiException(
@@ -128,6 +195,22 @@ class ApiClient {
           obj['codigo']?.toString());
     }
     return body;
+  }
+
+  dynamic _decodeBody(http.Response response) {
+    if (response.body.isEmpty) return null;
+    try {
+      return jsonDecode(response.body);
+    } on FormatException {
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        throw ApiException(
+          'El servidor devolvió una respuesta inválida.',
+          response.statusCode,
+          'RESPUESTA_INVALIDA',
+        );
+      }
+      return null;
+    }
   }
 
   void dispose() => _client.close();

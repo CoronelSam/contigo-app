@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'admin_helpers.dart';
 import 'dart:convert';
+import 'dart:io' show HandshakeException, SocketException;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -205,16 +207,13 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                                   onPressed: sending
                                       ? null
                                       : () async {
-                                          final result = await FilePicker
-                                              .platform
-                                              .pickFiles(
+                                          final selected =
+                                              await FilePicker.pickFile(
                                                   type: FileType.custom,
-                                                  allowedExtensions: ['pdf'],
-                                                  withData: true);
-                                          if (result != null &&
-                                              result.files.isNotEmpty)
-                                            update(
-                                                () => pdf = result.files.first);
+                                                  allowedExtensions: ['pdf']);
+                                          if (selected != null) {
+                                            update(() => pdf = selected);
+                                          }
                                         },
                                   icon: const Icon(Icons.attach_file),
                                   label: Text(
@@ -264,17 +263,20 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                                         jsonDecode(zones.text) is! List)
                                       throw const FormatException(
                                           'Las zonas OCR deben ser una lista JSON.');
-                                    if (pdf?.bytes == null ||
-                                        pdf!.bytes!.isEmpty)
+                                    final selectedPdf = pdf;
+                                    if (selectedPdf == null)
                                       throw const FormatException(
                                           'Selecciona un PDF válido.');
-                                    if (!pdf!.name
+                                    if (await selectedPdf.length() == 0)
+                                      throw const FormatException(
+                                          'El PDF seleccionado está vacío.');
+                                    if (!selectedPdf.name
                                         .toLowerCase()
                                         .endsWith('.pdf'))
                                       throw const FormatException(
                                           'El archivo debe ser PDF.');
                                     update(() => sending = true);
-                                    await _sendTemplate(pdf!, {
+                                    await _sendTemplate(selectedPdf, {
                                       'codigo': code.text.trim(),
                                       'nombre': name.text.trim(),
                                       'version': '$v',
@@ -313,21 +315,40 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
 
   Future<void> _sendTemplate(PlatformFile pdf, Map<String, String> fields,
       {bool retry = true}) async {
+    final pdfBytes = await pdf.readAsBytes();
     final request = http.MultipartRequest(
-        'POST', Uri.parse('${ApiClient.root}/admin/plantillas'));
+        'POST', widget.session.api.resolveUri('/admin/plantillas'));
     request.headers['Accept'] = 'application/json';
     if (widget.session.api.accessToken != null)
       request.headers['Authorization'] =
           'Bearer ${widget.session.api.accessToken}';
     request.fields.addAll(fields);
-    request.files.add(http.MultipartFile.fromBytes('archivo', pdf.bytes!,
+    request.files.add(http.MultipartFile.fromBytes('archivo', pdfBytes,
         filename: pdf.name, contentType: MediaType('application', 'pdf')));
     late http.Response response;
     try {
       response = await http.Response.fromStream(
           await request.send().timeout(const Duration(seconds: 90)));
-    } catch (_) {
-      throw const ApiException('No se pudo subir el PDF oficial.', 0);
+    } on TimeoutException {
+      throw const ApiException(
+          'La carga del PDF oficial excedió el tiempo permitido.',
+          0,
+          'UPLOAD_TIMEOUT');
+    } on SocketException {
+      throw const ApiException(
+          'No se pudo subir el PDF oficial. Revisa tu conexión.',
+          0,
+          'UPLOAD_NETWORK_ERROR');
+    } on HandshakeException {
+      throw const ApiException(
+          'No se pudo establecer una conexión segura con la API.',
+          0,
+          'API_TLS_ERROR');
+    } on http.ClientException {
+      throw const ApiException(
+          'No se pudo subir el PDF oficial. Revisa tu conexión.',
+          0,
+          'UPLOAD_NETWORK_ERROR');
     }
     if (response.statusCode == 401 &&
         retry &&

@@ -39,6 +39,12 @@ String followupString(dynamic value, [String fallback = '']) {
   return text == null || text.isEmpty ? fallback : text;
 }
 
+bool followupIsPlaceholderContent(String content) {
+  final normalized = content.trim().toLowerCase();
+  return normalized.startsWith('contenido de prueba:') ||
+      normalized.startsWith('test content:');
+}
+
 String followupDateTime(dynamic value) {
   final time = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
   if (time == null) return '';

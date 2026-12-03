@@ -31,6 +31,16 @@ void main() {
     expect(followupIsUnread({'esMio': true, 'leidoEn': null}), isFalse);
   });
 
+  test('reconoce contenido de prueba en español e inglés', () {
+    expect(
+        followupIsPlaceholderContent(
+            '  Contenido de prueba: reemplazar por la guía aprobada.'),
+        isTrue);
+    expect(followupIsPlaceholderContent('Test content: replace with guide.'),
+        isTrue);
+    expect(followupIsPlaceholderContent('Guía oficial de documentos.'), isFalse);
+  });
+
   test('extrae identificador del archivo de una página', () {
     expect(
         followupFileId({
