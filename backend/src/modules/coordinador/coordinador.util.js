@@ -96,6 +96,7 @@ const ACCIONES_SIN_ACTIVIDAD = Object.freeze([
   'documentos.reordenar_paginas',
   'consentimientos.abrir_texto',
   'consentimientos.nueva_version_firmada',
+  'consentimientos.vincular_hoja_firmada',
   'profesionales_salud.nueva_version_certificacion',
 ]);
 
