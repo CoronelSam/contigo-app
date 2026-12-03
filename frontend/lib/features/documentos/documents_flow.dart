@@ -382,6 +382,9 @@ class DocumentCapturePage extends StatefulWidget {
   final Session session;
   final String requestId, documentTypeId, documentTypeCode, title;
   final String? existingId;
+
+  /// Solo voluntario asignado/coordinador puede crear capturas en jornada.
+  final String origin;
   const DocumentCapturePage(
       {super.key,
       required this.session,
@@ -389,7 +392,8 @@ class DocumentCapturePage extends StatefulWidget {
       required this.documentTypeId,
       required this.documentTypeCode,
       required this.title,
-      this.existingId});
+      this.existingId,
+      this.origin = 'app'});
   @override
   State<DocumentCapturePage> createState() => _DocumentCapturePageState();
 }
@@ -549,9 +553,12 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
     try {
       if (_docId == null) {
         final created = _map(await widget.session.api.request(
-            'POST', '/solicitudes/${widget.requestId}/documentos',
-            headers: {'Idempotency-Key': _createKey},
-            data: {'tipoDocumentoId': widget.documentTypeId, 'origen': 'app'}));
+            'POST', '/solicitudes/${widget.requestId}/documentos', headers: {
+          'Idempotency-Key': _createKey
+        }, data: {
+          'tipoDocumentoId': widget.documentTypeId,
+          'origen': widget.origin
+        }));
         _docId = created['id']?.toString();
         if (_docId == null || _docId!.isEmpty) {
           throw StateError('El servidor no devolvió el documento.');
@@ -574,7 +581,8 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
         await widget.session.api.post('/documentos/$_docId/finalizar',
             {'paginasDeclaradas': pages.length});
       }
-      if (widget.documentTypeCode == 'certificacion_medica') {
+      if (widget.origin == 'app' &&
+          widget.documentTypeCode == 'certificacion_medica') {
         await widget.session.api.put(
             '/solicitudes/${widget.requestId}/profesional-salud',
             {'documentoCertificacionId': _docId});
@@ -653,7 +661,11 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
             title: _finished ? 'Captura recibida' : 'Capturar documento',
             child: ListView(padding: const EdgeInsets.all(18), children: [
               if (!_finished) ...[
-                _StageHeading('Capturar documento', widget.title,
+                _StageHeading(
+                    widget.origin == 'jornada'
+                        ? 'Captura en jornada'
+                        : 'Capturar documento',
+                    widget.title,
                     icon: Icons.document_scanner_outlined),
                 const ContigoPanel(
                     color: ContigoColors.azul,

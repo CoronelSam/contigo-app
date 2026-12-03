@@ -4,6 +4,9 @@ import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+import '../documentos/documents_flow.dart';
+import 'volunteer_rules.dart';
+import 'ocr_field_correction_page.dart';
 
 Map<String, dynamic> _map(dynamic data) =>
     data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
@@ -91,6 +94,16 @@ class _VolunteerHomePageState extends State<VolunteerHomePage> {
                             icon: const Icon(Icons.folder_open_outlined),
                             label: const Text('Ver casos asignados')),
                         const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                            onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => VolunteerCasesPage(
+                                        session: widget.session,
+                                        captureMode: true))),
+                            icon: const Icon(Icons.camera_alt_outlined),
+                            label: const Text('Captura en jornada')),
+                        const SizedBox(height: 12),
                         const ContigoPanel(
                             color: ContigoColors.azul,
                             child: Text(
@@ -115,7 +128,9 @@ class _VolunteerHomePageState extends State<VolunteerHomePage> {
 
 class VolunteerCasesPage extends StatefulWidget {
   final Session session;
-  const VolunteerCasesPage({super.key, required this.session});
+  final bool captureMode;
+  const VolunteerCasesPage(
+      {super.key, required this.session, this.captureMode = false});
   @override
   State<VolunteerCasesPage> createState() => _VolunteerCasesPageState();
 }
@@ -123,15 +138,25 @@ class VolunteerCasesPage extends StatefulWidget {
 class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
   String search = '';
   String state = '';
+  int page = 1;
+  final searchController = TextEditingController();
   late Future<dynamic> data;
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
     _reload();
   }
 
-  void _reload() {
-    final params = <String>[];
+  void _reload({bool resetPage = false}) {
+    if (resetPage) page = 1;
+    final params = <String>['page=$page', 'limit=20'];
     if (search.trim().length >= 2)
       params.add('q=${Uri.encodeQueryComponent(search.trim())}');
     if (state.isNotEmpty)
@@ -143,38 +168,58 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
 
   @override
   Widget build(BuildContext context) => ContigoScaffold(
-      title: 'Casos asignados',
+      title:
+          widget.captureMode ? 'Elegir caso para captura' : 'Casos asignados',
       child: Column(children: [
         Padding(
             padding: const EdgeInsets.all(16),
             child: Column(children: [
-              const FamilyStepHeader(
+              FamilyStepHeader(
                   screen: 36,
-                  title: 'Mis casos',
+                  title:
+                      widget.captureMode ? 'Captura en jornada' : 'Mis casos',
                   subtitle: 'Busca por código o nombre del niño.',
                   icon: Icons.folder_shared_outlined),
               const SizedBox(height: 10),
               TextField(
+                  controller: searchController,
                   decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.search),
                       labelText: 'Buscar caso (2 caracteres o más)'),
                   onChanged: (v) {
                     search = v;
                   },
-                  onSubmitted: (_) => _reload()),
+                  onSubmitted: (_) => _reload(resetPage: true)),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                key: ValueKey(state),
+                initialValue: state,
+                decoration: const InputDecoration(
+                    labelText: 'Estado de asignación',
+                    prefixIcon: Icon(Icons.filter_alt_outlined)),
+                items: volunteerCaseStates.entries
+                    .map((e) =>
+                        DropdownMenuItem(value: e.key, child: Text(e.value)))
+                    .toList(),
+                onChanged: (value) {
+                  setState(() => state = value ?? '');
+                  _reload(resetPage: true);
+                },
+              ),
               const SizedBox(height: 6),
               Row(children: [
                 Expanded(
                     child: OutlinedButton.icon(
-                        onPressed: _reload,
+                        onPressed: () => _reload(resetPage: true),
                         icon: const Icon(Icons.search),
                         label: const Text('Buscar'))),
                 const SizedBox(width: 8),
                 IconButton(
                     onPressed: () {
                       search = '';
+                      searchController.clear();
                       state = '';
-                      _reload();
+                      _reload(resetPage: true);
                     },
                     tooltip: 'Volver a listar',
                     icon: const Icon(Icons.refresh))
@@ -230,12 +275,57 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                                 await Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                        builder: (_) => VolunteerCasePage(
-                                            session: widget.session,
-                                            caseData: c)));
+                                        builder: (_) => widget.captureMode
+                                            ? VolunteerCapturePage(
+                                                session: widget.session,
+                                                requestId:
+                                                    c['solicitudId'].toString(),
+                                                caseCode:
+                                                    c['codigo']?.toString() ??
+                                                        '',
+                                                patientName:
+                                                    patient['nombreCompleto']
+                                                            ?.toString() ??
+                                                        'Paciente')
+                                            : VolunteerCasePage(
+                                                session: widget.session,
+                                                caseData: c)));
                                 if (mounted) _reload();
                               },
                             ));
+                          }),
+                          const SizedBox(height: 12),
+                          Builder(builder: (context) {
+                            final pagination =
+                                _map(_map(snap.data)['paginacion']);
+                            final total =
+                                (pagination['total'] as num?)?.toInt() ??
+                                    cases.length;
+                            if (total <= 20) return const SizedBox.shrink();
+                            return Row(children: [
+                              IconButton(
+                                  tooltip: 'Página anterior',
+                                  onPressed: page > 1
+                                      ? () {
+                                          page--;
+                                          _reload();
+                                        }
+                                      : null,
+                                  icon: const Icon(Icons.chevron_left)),
+                              Expanded(
+                                  child: Text(
+                                      'Página $page de ${(total + 19) ~/ 20}',
+                                      textAlign: TextAlign.center)),
+                              IconButton(
+                                  tooltip: 'Página siguiente',
+                                  onPressed: page * 20 < total
+                                      ? () {
+                                          page++;
+                                          _reload();
+                                        }
+                                      : null,
+                                  icon: const Icon(Icons.chevron_right)),
+                            ]);
                           }),
                         ],
                       ));
@@ -296,6 +386,28 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                           '${_map(widget.caseData['paciente'])['nombreCompleto'] ?? 'Paciente'}\n'
                           'Estado de solicitud: ${widget.caseData['estadoSolicitud'] ?? ''}')),
                   const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: () async {
+                      await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => VolunteerCapturePage(
+                              session: widget.session,
+                              requestId: requestId,
+                              caseCode:
+                                  widget.caseData['codigo']?.toString() ?? '',
+                              patientName: _map(widget.caseData['paciente'])[
+                                          'nombreCompleto']
+                                      ?.toString() ??
+                                  'Paciente',
+                            ),
+                          ));
+                      if (mounted) _reload();
+                    },
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text('37 · Captura en jornada'),
+                  ),
+                  const SizedBox(height: 10),
                   FutureBuilder<dynamic>(
                       future: docs,
                       builder: (context, snap) {
@@ -325,18 +437,22 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: doc['id'] == null
                                     ? null
-                                    : () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                            builder: (_) =>
-                                                VolunteerDocumentPage(
-                                                    session: widget.session,
-                                                    documentId:
-                                                        doc['id'].toString(),
-                                                    requestId: requestId,
-                                                    documentName: type['nombre']
-                                                            ?.toString() ??
-                                                        'Documento'))),
+                                    : () async {
+                                        await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                                builder: (_) =>
+                                                    VolunteerDocumentPage(
+                                                        session: widget.session,
+                                                        documentId: doc['id']
+                                                            .toString(),
+                                                        requestId: requestId,
+                                                        documentName: type[
+                                                                    'nombre']
+                                                                ?.toString() ??
+                                                            'Documento')));
+                                        if (mounted) _reload();
+                                      },
                               ),
                               if (doc['id'] != null && extraction['id'] != null)
                                 Padding(
@@ -370,7 +486,7 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                                   session: widget.session,
                                   requestId: requestId))),
                       icon: const Icon(Icons.history),
-                      label: const Text('40 · Abrir historial de acciones')),
+                      label: const Text('Historial de correcciones')),
                   Text('Correcciones recientes',
                       style: Theme.of(context).textTheme.titleMedium),
                   FutureBuilder<dynamic>(
@@ -398,6 +514,142 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                                 .toList());
                       }),
                 ])),
+      );
+}
+
+/// Pantalla 37. La sesión y permisos son los del voluntario asignado;
+/// la creación usa `origen: jornada` y reutiliza la captura de la familia.
+class VolunteerCapturePage extends StatefulWidget {
+  final Session session;
+  final String requestId, caseCode, patientName;
+  const VolunteerCapturePage(
+      {super.key,
+      required this.session,
+      required this.requestId,
+      required this.caseCode,
+      required this.patientName});
+  @override
+  State<VolunteerCapturePage> createState() => _VolunteerCapturePageState();
+}
+
+class _VolunteerCapturePageState extends State<VolunteerCapturePage> {
+  late Future<dynamic> requirements;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  void _refresh() {
+    requirements =
+        widget.session.api.get('/solicitudes/${widget.requestId}/documentos');
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _capture(Map<String, dynamic> requirement) async {
+    final type = _map(requirement['tipoDocumento']);
+    final doc = _map(requirement['documento']);
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => DocumentCapturePage(
+                  session: widget.session,
+                  requestId: widget.requestId,
+                  documentTypeId: type['id'].toString(),
+                  documentTypeCode: type['codigo']?.toString() ?? '',
+                  title: type['nombre']?.toString() ?? 'Documento',
+                  existingId:
+                      doc['estado'] == 'FALTA' ? doc['id']?.toString() : null,
+                  origin: 'jornada',
+                )));
+    if (mounted) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(
+        title: 'Captura en jornada',
+        child: FutureBuilder<dynamic>(
+            future: requirements,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snap.hasError) {
+                return ListView(padding: const EdgeInsets.all(18), children: [
+                  ErrorNotice(snap.error.toString()),
+                  OutlinedButton.icon(
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Reintentar')),
+                ]);
+              }
+              final entries = _maps(_map(snap.data)['requisitos']);
+              final options =
+                  entries.where(volunteerMayCaptureRequirement).toList();
+              return RefreshIndicator(
+                  onRefresh: () async {
+                    _refresh();
+                    await requirements;
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(18),
+                    children: [
+                      const FamilyStepHeader(
+                          screen: 37,
+                          title: 'Captura en jornada',
+                          subtitle:
+                              'Fotografía los documentos del caso asignado.',
+                          icon: Icons.camera_alt_outlined),
+                      const SizedBox(height: 12),
+                      ContigoPanel(
+                          color: ContigoColors.rosa,
+                          child: Text(
+                              '${widget.patientName} · Caso ${widget.caseCode}',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold))),
+                      const SizedBox(height: 16),
+                      Text('Selecciona el tipo de documento',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      if (options.isEmpty)
+                        const ContigoPanel(
+                            color: ContigoColors.azul,
+                            child: Text(
+                                'No hay documentos que se puedan capturar en esta etapa.')),
+                      ...options.map((r) {
+                        final type = _map(r['tipoDocumento']);
+                        final status = r['estado']?.toString() ?? 'FALTA';
+                        return Card(
+                            child: ListTile(
+                          leading: const Icon(Icons.description_outlined,
+                              color: ContigoColors.vino),
+                          title:
+                              Text(type['nombre']?.toString() ?? 'Documento'),
+                          subtitle: Text('Estado: $status'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _capture(r),
+                        ));
+                      }),
+                      const SizedBox(height: 16),
+                      const ContigoPanel(
+                          color: ContigoColors.azul,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Toma una fotografía del documento',
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.bold)),
+                              SizedBox(height: 8),
+                              Text('✓ Buena iluminación'),
+                              Text('✓ Toda la hoja visible'),
+                              Text('✓ Evita sombras y reflejos'),
+                            ],
+                          )),
+                    ],
+                  ));
+            }),
       );
 }
 
@@ -491,8 +743,11 @@ class _VolunteerDocumentPageState extends State<VolunteerDocumentPage> {
                                   session: widget.session,
                                   documentId: widget.documentId,
                                   title: widget.documentName)));
-                      if (sent == true && context.mounted)
-                        Navigator.pop(context);
+                      if (sent == true && context.mounted) {
+                        showMessage(
+                            context, 'Nueva captura solicitada a la familia.');
+                        Navigator.pop(context, true);
+                      }
                     },
                     icon: const Icon(Icons.camera_enhance_outlined),
                     label: const Text('41 · Solicitar nueva captura')),
@@ -606,71 +861,33 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
   }
 
   Future<void> _correct(Map<String, dynamic> field) async {
-    final text = TextEditingController(
-        text: field['valorFinal']?.toString() ??
-            field['valorLeido']?.toString() ??
-            '');
-    final type = field['tipo']?.toString() ?? 'texto';
-    final value = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-              title: Text('Corregir ${field['campo'] ?? 'campo'}'),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (type == 'casilla')
-                  const Text('Para casillas escribe true o false.'),
-                if (type == 'opcion' && field['opciones'] is List)
-                  Text('Opciones: ${(field['opciones'] as List).join(', ')}'),
-                TextField(
-                    controller: text,
-                    maxLines: 2,
-                    decoration:
-                        const InputDecoration(labelText: 'Valor correcto')),
-              ]),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Cancelar')),
-                ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx, text.text),
-                    child: const Text('Guardar'))
-              ],
-            ));
-    text.dispose();
-    if (value == null) return;
-    dynamic typed = value.trim();
-    if (type == 'numero') typed = num.tryParse(value.trim()) ?? value.trim();
-    if (type == 'casilla') {
-      if (value.trim() == 'true') typed = true;
-      if (value.trim() == 'false') typed = false;
+    if (saving) return;
+    final updated = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OcrFieldCorrectionPage(
+            session: widget.session,
+            extractionId: widget.extractionId,
+            field: field,
+          ),
+        ));
+    if (updated == true && mounted) {
+      showMessage(context, 'Campo corregido');
+      _reload();
     }
-    await _act(
-        () => widget.session.api.patch(
-            '/extracciones/${widget.extractionId}/campos/${field['id']}',
-            {'valor': typed}),
-        'Campo corregido');
   }
 
   Future<void> _finishReview(int fieldsCount) async {
     if (saving) return;
-    setState(() {
-      saving = true;
-      error = null;
-    });
-    try {
-      await widget.session.api
-          .post('/extracciones/${widget.extractionId}/confirmar', {});
-      if (!mounted) return;
-      await Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) =>
-                  VolunteerReviewConfirmationPage(fieldsCount: fieldsCount)));
-      if (mounted) _reload();
-    } catch (e) {
-      if (mounted) setState(() => error = e.toString());
-    } finally {
-      if (mounted) setState(() => saving = false);
-    }
+    final completed = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => VolunteerReviewConfirmationPage(
+                  session: widget.session,
+                  extractionId: widget.extractionId,
+                  fieldsCount: fieldsCount,
+                )));
+    if (completed == true && mounted) _reload();
   }
 
   @override
@@ -685,7 +902,15 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                 return Center(
                     child: Padding(
                         padding: const EdgeInsets.all(18),
-                        child: ErrorNotice(snap.error.toString())));
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          ErrorNotice(snap.error.toString()),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                              onPressed: _reload,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Reintentar')),
+                        ])));
               final info = _map(snap.data);
               final fields = _maps(info['campos']);
               final finished = info['estado'] == 'confirmada';
@@ -758,19 +983,31 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                 const SizedBox(height: 12),
                 if (!finished && fields.isNotEmpty)
                   ElevatedButton.icon(
-                      onPressed:
-                          saving ? null : () => _finishReview(fields.length),
+                      onPressed: saving || !ocrReviewComplete(fields)
+                          ? null
+                          : () => _finishReview(fields.length),
                       icon: const Icon(Icons.verified_outlined),
-                      label: const Text('39 · Confirmar revisión completa')),
+                      label: const Text('40 · Confirmar revisión completa')),
+                if (!finished &&
+                    fields.isNotEmpty &&
+                    !ocrReviewComplete(fields))
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                        'Confirma o corrige todos los campos antes de finalizar la revisión.'),
+                  ),
                 if (finished)
                   OutlinedButton.icon(
                       onPressed: () => Navigator.push(
                           context,
                           MaterialPageRoute(
                               builder: (_) => VolunteerReviewConfirmationPage(
-                                  fieldsCount: fields.length))),
+                                  session: widget.session,
+                                  extractionId: widget.extractionId,
+                                  fieldsCount: fields.length,
+                                  alreadyConfirmed: true))),
                       icon: const Icon(Icons.check_circle_outline),
-                      label: const Text('39 · Ver confirmación')),
+                      label: const Text('40 · Ver confirmación')),
                 const SizedBox(height: 10),
                 const ContigoPanel(
                     color: ContigoColors.amarillo,
@@ -899,30 +1136,92 @@ class _RequestRecapturePageState extends State<RequestRecapturePage> {
       ));
 }
 
-class VolunteerReviewConfirmationPage extends StatelessWidget {
+/// Pantalla 40: el botón del prototipo es quien confirma ante el backend.
+class VolunteerReviewConfirmationPage extends StatefulWidget {
+  final Session session;
+  final String extractionId;
   final int fieldsCount;
-  const VolunteerReviewConfirmationPage({super.key, required this.fieldsCount});
+  final bool alreadyConfirmed;
+  const VolunteerReviewConfirmationPage(
+      {super.key,
+      required this.session,
+      required this.extractionId,
+      required this.fieldsCount,
+      this.alreadyConfirmed = false});
+
+  @override
+  State<VolunteerReviewConfirmationPage> createState() =>
+      _VolunteerReviewConfirmationPageState();
+}
+
+class _VolunteerReviewConfirmationPageState
+    extends State<VolunteerReviewConfirmationPage> {
+  late bool confirmed = widget.alreadyConfirmed;
+  bool saving = false;
+  String? error;
+
+  Future<void> _confirm() async {
+    if (saving || confirmed) return;
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      await widget.session.api
+          .post('/extracciones/${widget.extractionId}/confirmar', {});
+      if (mounted) setState(() => confirmed = true);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ContigoScaffold(
-      title: 'Revisión confirmada',
+      title: 'Confirmar revisión',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         const FamilyStepHeader(
-            screen: 39,
+            screen: 40,
             title: 'Confirmar revisión',
-            subtitle: 'Los campos OCR revisados quedaron registrados.',
+            subtitle: 'Revisa el resultado antes de marcarlo como revisado.',
             icon: Icons.verified_outlined),
         const SizedBox(height: 16),
         ContigoPanel(
-            color: ContigoColors.verde,
-            child: Text(
-                'Revisión confirmada. Campos del resultado: $fieldsCount.')),
+            color: confirmed ? ContigoColors.verde : ContigoColors.rosa,
+            child: Column(children: [
+              Icon(
+                  confirmed
+                      ? Icons.check_circle_rounded
+                      : Icons.fact_check_outlined,
+                  color: confirmed ? Colors.green : ContigoColors.vino,
+                  size: 52),
+              const SizedBox(height: 8),
+              Text(confirmed ? 'Revisión finalizada' : 'Revisión preparada',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 20)),
+              const SizedBox(height: 8),
+              Text('Campos revisados: ${widget.fieldsCount}'),
+            ])),
         const SizedBox(height: 14),
-        const Text(
-            'La confirmación de OCR no valida el documento. La validación final corresponde al coordinador.'),
-        const SizedBox(height: 14),
-        ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Volver al expediente')),
+        const Text('Esta operación confirma los valores OCR revisados. '
+            'La validación final del documento corresponde al coordinador.'),
+        if (error != null) ...[
+          const SizedBox(height: 12),
+          ErrorNotice(error!),
+        ],
+        const SizedBox(height: 16),
+        if (saving) const LinearProgressIndicator(),
+        FilledButton.icon(
+          onPressed: saving
+              ? null
+              : confirmed
+                  ? () => Navigator.pop(context, true)
+                  : _confirm,
+          icon: Icon(confirmed ? Icons.arrow_back : Icons.check_circle_outline),
+          label:
+              Text(confirmed ? 'Volver al expediente' : 'Marcar como revisado'),
+        ),
       ]));
 }
 
@@ -946,7 +1245,7 @@ class VolunteerCorrectionsHistoryPage extends StatelessWidget {
             return ListView(padding: const EdgeInsets.all(18), children: [
               const FamilyStepHeader(
                   screen: 40,
-                  title: 'Historial de acciones',
+                  title: 'Historial de correcciones',
                   subtitle: 'Revisa las correcciones solicitadas.',
                   icon: Icons.history_outlined),
               const SizedBox(height: 14),
