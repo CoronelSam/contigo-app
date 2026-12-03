@@ -70,7 +70,7 @@ registrarRuta({
 
 router.post(
   '/auth/password/forgot',
-  limites.recuperar,
+  limites.olvido,
   validar({ body: entrada.olvido }),
   c.olvidarContrasena,
 );
@@ -88,7 +88,7 @@ registrarRuta({
 
 router.post(
   '/auth/password/reset',
-  limites.recuperar,
+  limites.restablecer,
   validar({ body: entrada.restablecer }),
   c.restablecerContrasena,
 );
@@ -107,7 +107,7 @@ registrarRuta({
 
 router.post(
   '/auth/correo/verificar',
-  limites.recuperar,
+  limites.verificarCorreo,
   validar({ body: entrada.verificarCorreo }),
   c.verificarCorreo,
 );

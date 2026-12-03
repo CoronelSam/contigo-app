@@ -154,4 +154,33 @@ describe('límites de intentos', () => {
     expect(res.body.codigo).toBe('DEMASIADOS_INTENTOS');
     expect(res.headers.ratelimit).toBeDefined();
   });
+
+  test('recuperar, restablecer y verificar el correo cuentan cada uno aparte', async () => {
+    const anterior = process.env.AUTH_LIMITE_RECUPERAR;
+    process.env.AUTH_LIMITE_RECUPERAR = '2';
+    // Registro de módulos aparte para leer el límite nuevo; el manejador sale del mismo registro
+    // para que reconozca el error 429.
+    let limites;
+    let manejador;
+    try {
+      jest.isolateModules(() => {
+        limites = require('../limites');
+        manejador = require('../../../core/errores/manejador').manejadorErrores;
+      });
+    } finally {
+      process.env.AUTH_LIMITE_RECUPERAR = anterior;
+    }
+    const app = express();
+    const ok = (req, res) => res.json({ ok: true });
+    app.post('/olvido', limites.olvido, ok);
+    app.post('/restablecer', limites.restablecer, ok);
+    app.post('/verificar', limites.verificarCorreo, ok);
+    app.use(manejador);
+
+    await request(app).post('/olvido').expect(200);
+    await request(app).post('/olvido').expect(200);
+    await request(app).post('/olvido').expect(429);
+    await request(app).post('/restablecer').expect(200);
+    await request(app).post('/verificar').expect(200);
+  });
 });

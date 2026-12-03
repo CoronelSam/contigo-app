@@ -27,12 +27,17 @@ function crearLimitador({ ventanaMs, maximo, porUsuario = false }) {
 }
 
 const { limites } = config().jwt;
+const porHora = { ventanaMs: 60 * MINUTO, maximo: limites.recuperarPorHora };
 
+// Cada ruta lleva su propio contador: verificar el correo o aceptar una invitación no gasta los
+// intentos de recuperar la contraseña. En una jornada con IP compartida, sube AUTH_LIMITE_RECUPERAR.
 module.exports = {
   crearLimitador,
   login: crearLimitador({ ventanaMs: 15 * MINUTO, maximo: limites.loginPor15Min }),
   registro: crearLimitador({ ventanaMs: 15 * MINUTO, maximo: limites.loginPor15Min }),
-  recuperar: crearLimitador({ ventanaMs: 60 * MINUTO, maximo: limites.recuperarPorHora }),
+  olvido: crearLimitador(porHora),
+  restablecer: crearLimitador(porHora),
+  verificarCorreo: crearLimitador(porHora),
   reenvio: crearLimitador({
     ventanaMs: 60 * MINUTO,
     maximo: limites.reenvioPorHora,
