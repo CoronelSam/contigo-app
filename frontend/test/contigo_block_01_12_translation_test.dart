@@ -4,7 +4,8 @@ import 'package:contigo_frontend/core/i18n/contigo_language.dart';
 void main() {
   test('las pantallas 01–12 traducen errores de red y catálogos', () {
     ContigoLanguage.current.value = 'en';
-    expect(ContigoLanguage.translate('No se pudieron cargar los departamentos.'),
+    expect(
+        ContigoLanguage.translate('No se pudieron cargar los departamentos.'),
         'Could not load departments.');
     expect(ContigoLanguage.translate('No se pudieron cargar los municipios.'),
         'Could not load municipalities.');

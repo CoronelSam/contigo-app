@@ -5,6 +5,8 @@ import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../documentos/documents_flow.dart';
+import 'medical_prototype_widgets.dart';
+import 'medical_field_values.dart';
 
 /// Secciones oficiales de la API; no usar campos inventados.
 const medicalSections = <(String, String)>[
@@ -140,7 +142,8 @@ class _MedicalFlowPageState extends State<MedicalFlowPage> {
         session: widget.session,
         requestId: widget.requestId,
         caseCode: widget.caseCode,
-        onBack: _back);
+        onBack: _back,
+        onEditStep: (selectedStep) => setState(() => step = selectedStep));
   }
 }
 
@@ -165,8 +168,9 @@ class MedicalSectionPage extends StatefulWidget {
 class _MedicalSectionPageState extends State<MedicalSectionPage> {
   Map<String, dynamic> schema = {}, values = {}, catalogs = {};
   int version = 0;
-  bool loading = true, saving = false;
+  bool loading = true, saving = false, dirty = false;
   String? error, state;
+  List<String> pending = [];
   @override
   void initState() {
     super.initState();
@@ -174,6 +178,10 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
       final text =
           await rootBundle.loadString('assets/esquemas/v1/${widget.code}.json');
@@ -203,7 +211,11 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
             Map<String, dynamic>.from((section as Map)['datos'] as Map? ?? {});
         version = (section['version'] as num?)?.toInt() ?? 0;
         state = section['estado']?.toString();
+        pending = (section['pendientes'] as List? ?? [])
+            .map((item) => item.toString())
+            .toList();
         catalogs = loaded;
+        dirty = false;
         loading = false;
       });
     } catch (e) {
@@ -271,15 +283,69 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
       setState(() {
         version = (saved['version'] as num?)?.toInt() ?? version;
         state = saved['estado']?.toString();
+        pending = (saved['pendientes'] as List? ?? [])
+            .map((item) => item.toString())
+            .toList();
       });
-      if (next)
+      dirty = false;
+      if (next) {
+        if (pending.isNotEmpty) {
+          showMessage(context,
+              'Avance guardado como borrador. Esta sección aún tiene campos pendientes.');
+        }
         widget.onNext();
-      else
+      } else {
         showMessage(context, 'Borrador guardado correctamente.');
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => saving = false);
+    }
+  }
+
+  /// Si el usuario vuelve con campos editados, permite guardar primero.
+  Future<void> _backSafely() async {
+    if (saving) return;
+    if (!dirty) {
+      widget.onBack();
+      return;
+    }
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cambios sin guardar'),
+        content: const Text('Puedes guardar este borrador antes de regresar.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'cancelar'),
+            child: const Text('Seguir editando'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'descartar'),
+            child: const Text('Descartar cambios'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, 'guardar'),
+            child: const Text('Guardar y regresar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'descartar') {
+      setState(() => dirty = false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onBack();
+      });
+    }
+    if (action == 'guardar') {
+      await _save();
+      if (mounted && !dirty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onBack();
+        });
+      }
     }
   }
 
@@ -300,7 +366,10 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
               child: Text(o['etiqueta'].toString(),
                   overflow: TextOverflow.ellipsis)))
           .toList(),
-      onChanged: (v) => setState(() => values[key] = v),
+      onChanged: (v) => setState(() {
+        values[key] = v;
+        dirty = true;
+      }),
     );
   }
 
@@ -325,7 +394,10 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                   value: v.toString(),
                   child: Text(friendlyChoice(v.toString()))))
               .toList(),
-          onChanged: (v) => setState(() => values[key] = v));
+          onChanged: (v) => setState(() {
+                values[key] = v;
+                dirty = true;
+              }));
     } else if (type == 'array') {
       child = _arrayField(key, label, spec);
     } else {
@@ -350,11 +422,12 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                 : 1),
         maxLength: (spec['maxLength'] as num?)?.toInt(),
         decoration: fieldDecoration(label),
-        onChanged: (v) {
+        onChanged: (v) => setState(() {
+          dirty = true;
           values[key] = isNumber
               ? (v.isEmpty ? null : num.tryParse(v.replaceAll(',', '.')))
               : v;
-        },
+        }),
       );
     }
     return Padding(padding: const EdgeInsets.only(bottom: 14), child: child);
@@ -375,6 +448,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
               title: Text(o['etiqueta'].toString()),
               value: list.contains(o['codigo']),
               onChanged: (v) => setState(() {
+                dirty = true;
                 final changed = List<dynamic>.from(values[key] as List? ?? []);
                 if (v == true && !changed.contains(o['codigo']))
                   changed.add(o['codigo']);
@@ -393,6 +467,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
             trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() {
+                      dirty = true;
                       final changed =
                           List<dynamic>.from(values[key] as List? ?? []);
                       changed.removeAt(entry.key);
@@ -458,8 +533,19 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                         onPressed: () {
                           final data = <String, dynamic>{};
                           for (final e in entries.entries) {
-                            if (e.value.text.trim().isNotEmpty)
-                              data[e.key] = e.value.text.trim();
+                            final value = e.value.text.trim();
+                            if (value.isEmpty) continue;
+                            final spec = fields[e.key] as Map;
+                            final converted = parseMedicalFieldValue(
+                                value, spec['type']?.toString());
+                            if (converted == null) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+                                content: Text(
+                                    'Revisa el valor de ${fieldLabels[e.key] ?? e.key}.'),
+                              ));
+                              return;
+                            }
+                            data[e.key] = converted;
                           }
                           for (final e in enums.entries) {
                             if (e.value != null) data[e.key] = e.value;
@@ -474,6 +560,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
     }
     if (result != null && result.isNotEmpty && mounted) {
       setState(() {
+        dirty = true;
         final changed = List<dynamic>.from(values[key] as List? ?? []);
         changed.add(result);
         values[key] = changed;
@@ -482,52 +569,78 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
-      title: 'Solicitud de atención',
-      child: loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(18),
-              children: [
-                Text('${widget.screenNumber}. ${widget.label}',
-                    style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: ContigoColors.vinoOscuro)),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                    value: (widget.screenNumber - 12) / 9,
-                    color: ContigoColors.vino),
-                const SizedBox(height: 12),
-                Text(
-                    'Estado: ${state ?? 'Sin guardar'}. Guarda tu avance cuando quieras.'),
-                const SizedBox(height: 16),
-                if (schema.isNotEmpty)
-                  ...Map<String, dynamic>.from(schema['properties'] as Map)
-                      .entries
-                      .map((e) => _buildField(
-                          e.key, Map<String, dynamic>.from(e.value as Map))),
-                if (error != null) ErrorNotice(error!),
-                if (saving) const LinearProgressIndicator(),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(
-                      child: OutlinedButton(
-                          onPressed: widget.onBack,
-                          child: const Text('Atrás'))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: OutlinedButton(
-                          onPressed: saving ? null : () => _save(),
-                          child: const Text('Guardar borrador'))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: ElevatedButton(
-                          onPressed: saving ? null : () => _save(next: true),
-                          child: const Text('Siguiente'))),
-                ]),
-              ],
-            ));
+  Widget build(BuildContext context) => PopScope(
+      canPop: !dirty && !saving,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && !saving) _backSafely();
+      },
+      child: ContigoScaffold(
+          title: 'Solicitud de atención',
+          child: loading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.all(18),
+                  children: [
+                    MedicalPrototypeHeader(
+                      step: widget.screenNumber - 12,
+                      title: widget.label,
+                      description: medicalDescriptions[widget.code] ??
+                          'Completa la información médica de tu hijo(a).',
+                      icon: medicalIcons[widget.code] ??
+                          Icons.medical_information_outlined,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                        'Estado: ${state ?? 'Sin guardar'}. Puedes guardar un borrador en cualquier momento.',
+                        style:
+                            const TextStyle(color: ContigoColors.vinoOscuro)),
+                    if (pending.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: ContigoPanel(
+                          color: ContigoColors.amarillo,
+                          child: Text(
+                              'Campos pendientes: ${pending.length}. Puedes continuar y completarlos después.'),
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                    if (schema.isEmpty && error != null) ...[
+                      ErrorNotice(error!),
+                      OutlinedButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Reintentar carga')),
+                    ],
+                    if (schema.isNotEmpty)
+                      ...Map<String, dynamic>.from(schema['properties'] as Map)
+                          .entries
+                          .map((e) => _buildField(e.key,
+                              Map<String, dynamic>.from(e.value as Map))),
+                    if (error != null && schema.isNotEmpty) ErrorNotice(error!),
+                    if (saving) const LinearProgressIndicator(),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(
+                          child: OutlinedButton(
+                              onPressed: saving ? null : _backSafely,
+                              child: const Text('Atrás'))),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: OutlinedButton(
+                              onPressed: saving || schema.isEmpty
+                                  ? null
+                                  : () => _save(),
+                              child: const Text('Guardar borrador'))),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: ElevatedButton(
+                              onPressed: saving || schema.isEmpty
+                                  ? null
+                                  : () => _save(next: true),
+                              child: const Text('Siguiente'))),
+                    ]),
+                  ],
+                )));
 }
 
 class ProfessionalPage extends StatefulWidget {
@@ -551,6 +664,7 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
   String? speciality, error;
   List<dynamic> options = [];
   bool saving = false, loading = true;
+  String caseCode = '';
   @override
   void initState() {
     super.initState();
@@ -558,6 +672,10 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
       final results = await Future.wait([
         widget.session.api.get('/solicitudes/${widget.requestId}'),
@@ -571,6 +689,7 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
         setState(() {
           speciality = professional['especialidad']?.toString();
           options = results[1] as List;
+          caseCode = (results[0] as Map)['codigo']?.toString() ?? '';
           loading = false;
         });
     } catch (e) {
@@ -583,6 +702,13 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
   }
 
   Future<void> _save() async {
+    if (saving) return;
+    final contact = email.text.trim();
+    if (contact.isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(contact)) {
+      setState(() => error = 'Escribe un correo electrónico válido.');
+      return;
+    }
     setState(() {
       saving = true;
       error = null;
@@ -617,11 +743,13 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
       child: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(18), children: [
-              const Text('19. Profesional de salud y certificación',
-                  style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: ContigoColors.vinoOscuro)),
+              const MedicalPrototypeHeader(
+                  step: 6,
+                  stageLabel: 'Validación médica',
+                  title: 'Profesional de salud y certificación',
+                  description:
+                      'Datos del médico que conoce el caso y certificación médica.',
+                  icon: Icons.medical_services_outlined),
               const SizedBox(height: 14),
               const ContigoPanel(
                   color: ContigoColors.azul,
@@ -658,7 +786,29 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
                   keyboardType: TextInputType.emailAddress,
                   decoration: fieldDecoration('Correo electrónico')),
               const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: saving || caseCode.isEmpty
+                    ? null
+                    : () async {
+                        await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => DocumentsFlowPage(
+                                    session: widget.session,
+                                    requestId: widget.requestId,
+                                    caseCode: caseCode)));
+                        if (mounted) _load();
+                      },
+                icon: const Icon(Icons.upload_file_outlined),
+                label:
+                    const Text('Adjuntar certificación médica en documentos'),
+              ),
               if (error != null) ErrorNotice(error!),
+              if (!loading && options.isEmpty)
+                OutlinedButton.icon(
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar carga de especialidades')),
               if (saving) const LinearProgressIndicator(),
               Row(children: [
                 Expanded(
@@ -667,7 +817,8 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
                 const SizedBox(width: 10),
                 Expanded(
                     child: ElevatedButton(
-                        onPressed: saving ? null : () => _save(),
+                        onPressed:
+                            saving || options.isEmpty ? null : () => _save(),
                         child: const Text('Guardar y seguir'))),
               ]),
             ]));
@@ -698,6 +849,10 @@ class _ConsentsPageState extends State<ConsentsPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
       final response = await Future.wait([
         widget.session.api.get('/consentimientos/textos?idioma=es'),
@@ -782,11 +937,13 @@ class _ConsentsPageState extends State<ConsentsPage> {
       child: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(18), children: [
-              const Text('20. Consentimientos',
-                  style: TextStyle(
-                      fontSize: 22,
-                      color: ContigoColors.vinoOscuro,
-                      fontWeight: FontWeight.w800)),
+              const MedicalPrototypeHeader(
+                  step: 6,
+                  stageLabel: 'Consentimientos',
+                  title: 'Consentimientos',
+                  description:
+                      'Revisa y decide sobre las autorizaciones requeridas para la solicitud.',
+                  icon: Icons.fact_check_outlined),
               const SizedBox(height: 10),
               const ContigoPanel(
                   color: ContigoColors.amarillo,
@@ -813,6 +970,14 @@ class _ConsentsPageState extends State<ConsentsPage> {
                 ));
               }),
               if (error != null) ErrorNotice(error!),
+              if (texts.isEmpty) ...[
+                const Text(
+                    'No se pudieron cargar los consentimientos oficiales.'),
+                OutlinedButton.icon(
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar carga')),
+              ],
               if (saving) const LinearProgressIndicator(),
               const SizedBox(height: 12),
               Row(children: [
@@ -822,7 +987,8 @@ class _ConsentsPageState extends State<ConsentsPage> {
                 const SizedBox(width: 10),
                 Expanded(
                     child: ElevatedButton(
-                        onPressed: widget.onNext,
+                        onPressed:
+                            saving || texts.isEmpty ? null : widget.onNext,
                         child: const Text('Ver resumen'))),
               ]),
             ]));
@@ -832,12 +998,14 @@ class MedicalSummaryPage extends StatefulWidget {
   final Session session;
   final String requestId, caseCode;
   final VoidCallback onBack;
+  final ValueChanged<int> onEditStep;
   const MedicalSummaryPage(
       {super.key,
       required this.session,
       required this.requestId,
       required this.caseCode,
-      required this.onBack});
+      required this.onBack,
+      required this.onEditStep});
   @override
   State<MedicalSummaryPage> createState() => _MedicalSummaryPageState();
 }
@@ -852,6 +1020,9 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      error = null;
+    });
     try {
       final result =
           await widget.session.api.get('/solicitudes/${widget.requestId}');
@@ -873,13 +1044,9 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
         child: ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            const Text('21. Resumen del formulario',
-                style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: ContigoColors.vinoOscuro)),
+            const MedicalSummaryHeader(),
             const SizedBox(height: 12),
-            if (data == null) const LinearProgressIndicator(),
+            if (data == null && error == null) const LinearProgressIndicator(),
             if (data != null) ...[
               ContigoPanel(
                   color: ContigoColors.rosa,
@@ -899,15 +1066,50 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
                           title: Text(s['titulo']?.toString() ??
                               s['codigo'].toString()),
                           subtitle:
-                              Text(s['estado']?.toString() ?? 'Pendiente')))),
+                              Text(s['estado']?.toString() ?? 'Pendiente'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () {
+                            final index = medicalSections.indexWhere(
+                                (item) => item.$1 == s['codigo']?.toString());
+                            if (index >= 0) widget.onEditStep(index);
+                          }))),
+              Card(
+                  child: ListTile(
+                leading: Icon(
+                    data['profesional']?['estado'] == 'completa'
+                        ? Icons.check_circle
+                        : Icons.info_outline,
+                    color: data['profesional']?['estado'] == 'completa'
+                        ? ContigoColors.verde
+                        : ContigoColors.vino),
+                title: const Text('Profesional de salud'),
+                subtitle: Text(
+                    data['profesional']?['estado']?.toString() ?? 'Pendiente'),
+                onTap: () => widget.onEditStep(6),
+              )),
+              Card(
+                  child: ListTile(
+                leading: const Icon(Icons.fact_check_outlined,
+                    color: ContigoColors.vino),
+                title: const Text('Consentimientos'),
+                subtitle: Text(
+                    '${(data['consentimientos'] as List? ?? []).whereType<Map>().where((c) => c['decision'] != null).length} decisiones registradas'),
+                onTap: () => widget.onEditStep(7),
+              )),
               const SizedBox(height: 10),
               Text(
                   'Requisitos pendientes: ${(data['faltantes'] as List? ?? []).length}'),
             ],
-            if (error != null) ErrorNotice(error!),
+            if (error != null) ...[
+              ErrorNotice(error!),
+              OutlinedButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Reintentar carga')),
+            ],
             const SizedBox(height: 16),
             OutlinedButton(
-                onPressed: widget.onBack,
+                onPressed: () => widget.onEditStep(0),
                 child: const Text('Editar información')),
             const SizedBox(height: 10),
             OutlinedButton(

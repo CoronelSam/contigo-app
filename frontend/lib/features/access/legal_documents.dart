@@ -47,8 +47,8 @@ class _LegalAcceptanceFieldsState extends State<LegalAcceptanceFields> {
     if (!mounted) return;
     if (!launched) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content:
-            ContigoText('No se pudo abrir el documento legal. Intenta nuevamente.'),
+        content: ContigoText(
+            'No se pudo abrir el documento legal. Intenta nuevamente.'),
       ));
       return;
     }

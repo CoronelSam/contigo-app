@@ -10,7 +10,8 @@ class OpenRequestRepository {
   Future<Map<String, dynamic>?> forPatient(String patientId) async {
     const limit = 20;
     for (var page = 1; page <= 100; page++) {
-      final result = await session.api.get('/pacientes?page=$page&limit=$limit');
+      final result =
+          await session.api.get('/pacientes?page=$page&limit=$limit');
       if (result is! Map) return null;
       final children = result['datos'];
       if (children is! List) return null;
@@ -24,7 +25,8 @@ class OpenRequestRepository {
       }
       if (children.length < limit) return null;
       final pagination = result['paginacion'];
-      if (pagination is Map && pagination['total'] is num &&
+      if (pagination is Map &&
+          pagination['total'] is num &&
           page * limit >= (pagination['total'] as num).toInt()) return null;
     }
     return null;

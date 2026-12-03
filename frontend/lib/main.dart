@@ -58,8 +58,8 @@ class _ContigoAppState extends State<ContigoApp> {
                 if (token == null || token.trim().isEmpty) return null;
                 return MaterialPageRoute<void>(
                   settings: settings,
-                  builder: (_) => EmailVerificationPage(
-                    session: session, token: token),
+                  builder: (_) =>
+                      EmailVerificationPage(session: session, token: token),
                 );
               }
               if (destination == 'restablecer-contrasena' ||

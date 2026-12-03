@@ -10,7 +10,8 @@ void main() {
     ContigoLanguage.current.value = 'es';
   });
 
-  test('cambiar el idioma persiste la preferencia y traduce el inicio', () async {
+  test('cambiar el idioma persiste la preferencia y traduce el inicio',
+      () async {
     await ContigoLanguage.set('en');
     expect(ContigoLanguage.current.value, 'en');
     expect(ContigoLanguage.translate('Iniciar sesión'), 'Sign in');

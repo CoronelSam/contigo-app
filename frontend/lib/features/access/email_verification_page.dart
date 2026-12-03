@@ -61,49 +61,53 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const ContigoText('Verificar correo')),
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(success ? Icons.mark_email_read_outlined
-                : Icons.mark_email_unread_outlined,
-              color: ContigoColors.vino, size: 70),
-            const SizedBox(height: 20),
-            if (waiting) ...[
-              const CircularProgressIndicator(),
-              const SizedBox(height: 16),
-              const ContigoText('Verificando tu correo...'),
-            ] else if (success) ...[
-              const ContigoText('Correo verificado correctamente',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: _openLogin,
-                child: const ContigoText('Iniciar sesión'),
-              ),
-            ] else ...[
-              const ContigoText('No se pudo verificar tu correo.',
-                textAlign: TextAlign.center),
-              if (error != null) ...[
-                const SizedBox(height: 8),
-                Text(error!, textAlign: TextAlign.center),
-              ],
-              const SizedBox(height: 18),
-              OutlinedButton(
-                onPressed: _verify,
-                child: const ContigoText('Reintentar'),
-              ),
-              TextButton(
-                onPressed: _openLogin,
-                child: const ContigoText('Iniciar sesión'),
-              ),
-            ],
-          ]),
+        appBar: AppBar(title: const ContigoText('Verificar correo')),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(
+                    success
+                        ? Icons.mark_email_read_outlined
+                        : Icons.mark_email_unread_outlined,
+                    color: ContigoColors.vino,
+                    size: 70),
+                const SizedBox(height: 20),
+                if (waiting) ...[
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  const ContigoText('Verificando tu correo...'),
+                ] else if (success) ...[
+                  const ContigoText('Correo verificado correctamente',
+                      textAlign: TextAlign.center,
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: _openLogin,
+                    child: const ContigoText('Iniciar sesión'),
+                  ),
+                ] else ...[
+                  const ContigoText('No se pudo verificar tu correo.',
+                      textAlign: TextAlign.center),
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(error!, textAlign: TextAlign.center),
+                  ],
+                  const SizedBox(height: 18),
+                  OutlinedButton(
+                    onPressed: _verify,
+                    child: const ContigoText('Reintentar'),
+                  ),
+                  TextButton(
+                    onPressed: _openLogin,
+                    child: const ContigoText('Iniciar sesión'),
+                  ),
+                ],
+              ]),
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }

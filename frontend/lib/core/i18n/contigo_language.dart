@@ -245,20 +245,11 @@ class ContigoLanguage {
     'No se pudieron cargar los parentescos.': 'Could not load relationships.',
     'Selecciona fecha de nacimiento, departamento y municipio.':
         'Select a date of birth, department, and municipality.',
-    'Confirmo que este tutor también es responsable legal del niño o niña.':
-        'I confirm that this guardian is also the child’s legal guardian.',
     'Ingresa un teléfono válido': 'Enter a valid phone number',
-    'Verificando tu correo...': 'Verifying your email...',
-    'No se pudo verificar tu correo.': 'Could not verify your email.',
-    'Activar cuenta': 'Activate account',
     'Verificar': 'Verify',
     'Español': 'Spanish',
     'English': 'English',
     'Contraseña actualizada': 'Password updated',
-    'No se pudo abrir el documento legal. Intenta nuevamente.':
-        'Could not open the legal document. Please try again.',
-    'Abre los dos documentos para habilitar la aceptación.':
-        'Open both documents before accepting.',
     'Versión:': 'Version:',
   };
 }

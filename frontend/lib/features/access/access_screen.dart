@@ -13,7 +13,11 @@ class AccessScreen extends StatefulWidget {
   final bool invitation;
   final int initialStep;
   const AccessScreen(
-      {super.key, required this.session, this.initialRecoveryToken, this.invitation = false, this.initialStep = 0});
+      {super.key,
+      required this.session,
+      this.initialRecoveryToken,
+      this.invitation = false,
+      this.initialStep = 0});
 
   @override
   State<AccessScreen> createState() => _AccessScreenState();
@@ -455,7 +459,8 @@ class _AccessScreenState extends State<AccessScreen> {
             validator: (s) => RegExp(r'^(\+504|504)?\d{8}$')
                     .hasMatch((s ?? '').replaceAll(RegExp(r'[\s().-]'), ''))
                 ? null
-                : ContigoLanguage.translate('Ingresa un teléfono hondureño válido')),
+                : ContigoLanguage.translate(
+                    'Ingresa un teléfono hondureño válido')),
         input(mail, 'Correo electrónico', Icons.mail_outline,
             keyboard: TextInputType.emailAddress, validator: emailField),
         input(pass, 'Contraseña', Icons.lock_outline,
@@ -467,8 +472,9 @@ class _AccessScreenState extends State<AccessScreen> {
             secret: true,
             visibility: showConfirm,
             toggle: () => setState(() => showConfirm = !showConfirm),
-            validator: (s) =>
-                s == pass.text ? null : ContigoLanguage.translate('Las contraseñas no coinciden')),
+            validator: (s) => s == pass.text
+                ? null
+                : ContigoLanguage.translate('Las contraseñas no coinciden')),
         LegalAcceptanceFields(
             disabled: loading,
             onChanged: (value) => setState(() => accepts = value)),
@@ -536,7 +542,8 @@ class _AccessScreenState extends State<AccessScreen> {
         input(newPassword, 'Contraseña nueva', Icons.lock_outline,
             secret: true, validator: passwordField),
         const SizedBox(height: 12),
-        primary(widget.invitation ? 'Activar cuenta' : 'Cambiar contraseña', () {
+        primary(widget.invitation ? 'Activar cuenta' : 'Cambiar contraseña',
+            () {
           if (!(formKey.currentState?.validate() ?? false)) return;
           submit(() async {
             await widget.session.api.post('/auth/password/reset', {
@@ -547,9 +554,11 @@ class _AccessScreenState extends State<AccessScreen> {
             recoveryToken.clear();
             newPassword.clear();
             go(2);
-            showMessage(context, widget.invitation
-                ? 'Cuenta activada. Inicia sesión.'
-                : 'Contraseña actualizada. Inicia sesión.');
+            showMessage(
+                context,
+                widget.invitation
+                    ? 'Cuenta activada. Inicia sesión.'
+                    : 'Contraseña actualizada. Inicia sesión.');
           });
         }),
       ]);
