@@ -413,15 +413,20 @@ async function crearUsuariosYCasos({ queryInterface, transaction, contrasena }) 
   }
 }
 
+// foreign_key_violation (NO ACTION) y restrict_violation (ON DELETE RESTRICT, que Sequelize no
+// traduce a SequelizeForeignKeyConstraintError).
+const CHOQUES_LLAVE_FORANEA = new Set(['23503', '23001']);
+
 /** Ejecuta una sentencia de la limpieza y traduce los choques de llaves foráneas. */
 async function limpiar(queryInterface, transaction, sql, replacements) {
   try {
     await queryInterface.sequelize.query(sql, { replacements, transaction });
   } catch (err) {
-    if (err.name !== 'SequelizeForeignKeyConstraintError') throw err;
+    if (!CHOQUES_LLAVE_FORANEA.has(err.parent?.code)) throw err;
+    const restriccion = err.parent.constraint ?? err.index ?? err.table;
     throw new Error(
       'No se pudieron quitar los datos de demostración: hay datos que no son de demostración ' +
-        `que dependen de ellos (${err.index ?? err.table}). Por ejemplo, un caso nuevo atendido ` +
+        `que dependen de ellos (${restriccion}). Por ejemplo, un caso nuevo atendido ` +
         'con un usuario *.demo o que usó una plantilla o un proveedor de demostración. ' +
         'Para empezar de cero usa pnpm db:reset.',
       { cause: err },
