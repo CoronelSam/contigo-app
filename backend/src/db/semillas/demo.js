@@ -1,12 +1,17 @@
 'use strict';
 
 // Datos de demostración: SOLO desarrollo. Todo es ficticio y se ve ficticio.
-// Usuarios *.demo@vanguardia.test con la contraseña de SEED_DEMO_CONTRASENA.
-// Idempotente: si ya existe la familia de demostración, no hace nada.
+// Usuarios *.demo@vanguardia.test con la contraseña de SEED_DEMO_CONTRASENA, 6 casos con su
+// expediente (demo-expedientes.js) y 2 plantillas ficticias (demo-plantillas.js).
+// Idempotente por partes: los usuarios y casos se crean si no existe la familia de demostración;
+// las plantillas, si no existen; y cada expediente, si su caso sigue vacío.
 
 const { randomUUID } = require('node:crypto');
 const argon2 = require('argon2');
 const { ESTADOS_SOLICITUD: E } = require('../../core/estados/constantes');
+const { sembrarPlantillasDemo, CODIGOS: CODIGOS_PLANTILLAS } = require('./demo-plantillas');
+const { sembrarExpedientesDemo } = require('./demo-expedientes');
+const { PREFIJO: PREFIJO_ARCHIVOS } = require('./demo-archivos');
 
 const CORREO_CONTROL = 'familia.demo@vanguardia.test';
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -162,31 +167,68 @@ const PROVEEDORES = [
   },
 ];
 
+const NOTA_PROVEEDOR = 'Proveedor ficticio de demostración';
+
 const fechaIso = (fecha) => fecha.toISOString().slice(0, 10);
 
-/**
- * Carga los datos de demostración.
- * @param {{ queryInterface: import('sequelize').QueryInterface, transaction: import('sequelize').Transaction, contrasena?: string }} p
- * @returns {Promise<{ creado: boolean }>}
- */
-async function sembrarDemo({ queryInterface, transaction, contrasena }) {
+const CORREOS = Object.freeze(USUARIOS.map((u) => u.correo));
+const CORREOS_FAMILIA = Object.freeze(
+  USUARIOS.filter((u) => u.rol === 'familia').map((u) => u.correo),
+);
+
+function exigirEntorno() {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Los datos de demostración no se cargan en producción');
   }
+}
+
+/**
+ * Carga los datos de demostración.
+ * @param {{ queryInterface: import('sequelize').QueryInterface, transaction: import('sequelize').Transaction, contrasena?: string, claves?: string[] }} p
+ *   `claves` acumula las claves de los archivos subidos (para borrarlos si la transacción falla).
+ * @returns {Promise<{ creado: boolean }>} `creado`: si se crearon los usuarios y los casos.
+ */
+async function sembrarDemo({ queryInterface, transaction, contrasena, claves }) {
+  exigirEntorno();
   if (!contrasena || contrasena.length < 10) {
     throw new Error(
       'Define SEED_DEMO_CONTRASENA (al menos 10 caracteres) para los usuarios de demostración',
     );
   }
-  const s = queryInterface.sequelize;
   const consultar = (sql, replacements) =>
-    s.query(sql, { replacements, transaction, type: 'SELECT' });
-  const insertar = (tabla, filas) => queryInterface.bulkInsert(tabla, filas, { transaction });
+    queryInterface.sequelize.query(sql, { replacements, transaction, type: 'SELECT' });
 
   const [existe] = await consultar('SELECT 1 AS uno FROM usuarios WHERE lower(correo) = :correo', {
     correo: CORREO_CONTROL,
   });
-  if (existe) return { creado: false };
+  if (!existe) await crearUsuariosYCasos({ queryInterface, transaction, contrasena });
+
+  const filas = await consultar(
+    'SELECT id, lower(correo) AS correo FROM usuarios WHERE lower(correo) IN (:correos)',
+    {
+      correos: CORREOS,
+    },
+  );
+  const porCorreo = new Map(filas.map((f) => [f.correo, f.id]));
+  const usuarios = Object.fromEntries(USUARIOS.map((u) => [u.clave, porCorreo.get(u.correo)]));
+
+  await sembrarPlantillasDemo({ queryInterface, transaction, claves });
+  await sembrarExpedientesDemo({
+    queryInterface,
+    transaction,
+    usuarios,
+    correosFamilia: CORREOS_FAMILIA,
+    claves,
+  });
+  return { creado: !existe };
+}
+
+/** Usuarios, tutores, proveedores, niños y solicitudes con su historial (sin expediente). */
+async function crearUsuariosYCasos({ queryInterface, transaction, contrasena }) {
+  const s = queryInterface.sequelize;
+  const consultar = (sql, replacements) =>
+    s.query(sql, { replacements, transaction, type: 'SELECT' });
+  const insertar = (tabla, filas) => queryInterface.bulkInsert(tabla, filas, { transaction });
 
   const roles = new Map(
     (await consultar('SELECT id, codigo FROM roles')).map((r) => [r.codigo, r.id]),
@@ -244,7 +286,7 @@ async function sembrarDemo({ queryInterface, transaction, contrasena }) {
     ),
     contacto: JSON.stringify({ telefono: '+504 0000-0000', correo: 'proveedor@vanguardia.test' }),
     activo: true,
-    notas: 'Proveedor ficticio de demostración',
+    notas: NOTA_PROVEEDOR,
   }));
   await insertar('proveedores_locales', proveedores);
 
@@ -369,8 +411,140 @@ async function sembrarDemo({ queryInterface, transaction, contrasena }) {
       ]);
     }
   }
-
-  return { creado: true };
 }
 
-module.exports = { sembrarDemo, CORREO_CONTROL, USUARIOS, CASOS };
+/** Ejecuta una sentencia de la limpieza y traduce los choques de llaves foráneas. */
+async function limpiar(queryInterface, transaction, sql, replacements) {
+  try {
+    await queryInterface.sequelize.query(sql, { replacements, transaction });
+  } catch (err) {
+    if (err.name !== 'SequelizeForeignKeyConstraintError') throw err;
+    throw new Error(
+      'No se pudieron quitar los datos de demostración: hay datos que no son de demostración ' +
+        `que dependen de ellos (${err.index ?? err.table}). Por ejemplo, un caso nuevo atendido ` +
+        'con un usuario *.demo o que usó una plantilla o un proveedor de demostración. ' +
+        'Para empezar de cero usa pnpm db:reset.',
+      { cause: err },
+    );
+  }
+}
+
+const IDS = (tabla) => `(SELECT id FROM ${tabla})`;
+
+/**
+ * Quita todo lo que crea sembrarDemo y lo que se generó después sobre los casos y usuarios de
+ * demostración (documentos, paquetes, mensajes, notificaciones, sesiones…). Si algo que no es de
+ * demostración depende de ellos, no borra nada y lanza un error.
+ * Los archivos se devuelven para borrarlos del almacenamiento después del commit.
+ * @param {{ queryInterface: import('sequelize').QueryInterface, transaction: import('sequelize').Transaction }} p
+ * @returns {Promise<{ claves: string[], carpetas: string[] }>}
+ */
+async function quitarDemo({ queryInterface, transaction }) {
+  exigirEntorno();
+  const sql = (texto, replacements) => limpiar(queryInterface, transaction, texto, replacements);
+  const consultar = (texto, replacements) =>
+    queryInterface.sequelize.query(texto, { replacements, transaction, type: 'SELECT' });
+  const temporal = async (nombre, select, replacements) => {
+    await sql(`DROP TABLE IF EXISTS ${nombre}`);
+    await sql(`CREATE TEMP TABLE ${nombre} ON COMMIT DROP AS ${select}`, replacements);
+  };
+
+  await temporal('_demo_usuarios', 'SELECT id FROM usuarios WHERE lower(correo) IN (:correos)', {
+    correos: CORREOS,
+  });
+  await temporal(
+    '_demo_pacientes',
+    `SELECT DISTINCT p.id FROM pacientes p
+       LEFT JOIN paciente_tutor pt ON pt.paciente_id = p.id
+       LEFT JOIN tutores t ON t.id = pt.tutor_id
+      WHERE t.usuario_id IN ${IDS('_demo_usuarios')} OR p.creado_por IN ${IDS('_demo_usuarios')}`,
+  );
+  await temporal(
+    '_demo_solicitudes',
+    `SELECT id FROM solicitudes WHERE paciente_id IN ${IDS('_demo_pacientes')}`,
+  );
+  await temporal(
+    '_demo_documentos',
+    `SELECT id FROM documentos WHERE solicitud_id IN ${IDS('_demo_solicitudes')}`,
+  );
+  await temporal(
+    '_demo_paquetes',
+    `SELECT id FROM paquetes_pdf WHERE solicitud_id IN ${IDS('_demo_solicitudes')}`,
+  );
+  await temporal(
+    '_demo_plantillas',
+    'SELECT id FROM plantillas_formulario WHERE codigo IN (:codigos)',
+    { codigos: Object.values(CODIGOS_PLANTILLAS) },
+  );
+  await temporal(
+    '_demo_archivos',
+    `SELECT id, clave FROM archivos
+      WHERE clave LIKE :prefijo
+         OR id IN (SELECT archivo_id FROM documento_paginas
+                    WHERE documento_id IN ${IDS('_demo_documentos')})
+         OR id IN (SELECT archivo_id FROM mensajes WHERE solicitud_id IN ${IDS('_demo_solicitudes')})
+         OR id IN (SELECT archivo_id FROM paquetes_pdf WHERE id IN ${IDS('_demo_paquetes')})
+         OR id IN (SELECT foto_archivo_id FROM pacientes WHERE id IN ${IDS('_demo_pacientes')})
+         OR id IN (SELECT archivo_pdf_id FROM plantillas_formulario
+                    WHERE id IN ${IDS('_demo_plantillas')})`,
+    { prefijo: `${PREFIJO_ARCHIVOS}/%` },
+  );
+  const claves = (await consultar('SELECT clave FROM _demo_archivos')).map((f) => f.clave);
+  const carpetas = (await consultar('SELECT id FROM _demo_paquetes')).map(
+    (f) => `paquetes/paginas/${f.id}`,
+  );
+
+  const deCasos = `solicitud_id IN ${IDS('_demo_solicitudes')}`;
+  const deUsuarios = `usuario_id IN ${IDS('_demo_usuarios')}`;
+  await sql(
+    `UPDATE tipos_documento SET plantilla_id = NULL WHERE plantilla_id IN ${IDS('_demo_plantillas')}`,
+  );
+  await sql(`DELETE FROM respuestas_shriners WHERE ${deCasos}`);
+  await sql(`DELETE FROM envios WHERE ${deCasos}`);
+  await sql(`DELETE FROM extracciones WHERE documento_id IN ${IDS('_demo_documentos')}`);
+  await sql(`DELETE FROM solicitudes_correccion WHERE ${deCasos}`);
+  await sql(`DELETE FROM consentimientos WHERE ${deCasos}`);
+  await sql(`DELETE FROM profesionales_salud WHERE ${deCasos}`);
+  await sql(`UPDATE documentos SET reemplaza_a = NULL WHERE ${deCasos}`);
+  await sql(`DELETE FROM documentos WHERE ${deCasos}`);
+  await sql(`DELETE FROM paquetes_pdf WHERE ${deCasos}`);
+  await sql(`DELETE FROM mensajes WHERE ${deCasos}`);
+  for (const tabla of ['notificaciones', 'registro_accesos', 'bitacora']) {
+    await sql(`DELETE FROM ${tabla} WHERE ${deCasos} OR ${deUsuarios}`);
+  }
+  for (const tabla of ['historial_estados', 'asignaciones', 'evaluaciones']) {
+    await sql(`DELETE FROM ${tabla} WHERE ${deCasos}`);
+  }
+  await sql(`UPDATE derivaciones_locales SET reemplaza_a = NULL WHERE ${deCasos}`);
+  await sql(`DELETE FROM derivaciones_locales WHERE ${deCasos}`);
+  await sql(`DELETE FROM solicitud_secciones WHERE ${deCasos}`);
+  await sql(`DELETE FROM solicitudes WHERE id IN ${IDS('_demo_solicitudes')}`);
+  await sql(`DELETE FROM pacientes WHERE id IN ${IDS('_demo_pacientes')}`);
+  await sql(`DELETE FROM tutores WHERE ${deUsuarios}`);
+  await sql('DELETE FROM proveedores_locales WHERE nombre IN (:nombres) AND notas = :notas', {
+    nombres: PROVEEDORES.map((p) => p.nombre),
+    notas: NOTA_PROVEEDOR,
+  });
+  await sql(`DELETE FROM plantillas_formulario WHERE id IN ${IDS('_demo_plantillas')}`);
+
+  await sql(`UPDATE sesiones SET reemplazada_por = NULL WHERE ${deUsuarios}`);
+  for (const tabla of [
+    'sesiones',
+    'preferencias',
+    'dispositivos',
+    'tokens_recuperacion',
+    'claves_idempotencia',
+  ]) {
+    await sql(`DELETE FROM ${tabla} WHERE ${deUsuarios}`);
+  }
+  // Quién cambió una configuración o subió un archivo que no es de demostración: se olvida.
+  await sql(
+    `UPDATE configuracion SET actualizado_por = NULL WHERE actualizado_por IN ${IDS('_demo_usuarios')}`,
+  );
+  await sql(`DELETE FROM archivos WHERE id IN ${IDS('_demo_archivos')}`);
+  await sql(`UPDATE archivos SET subido_por = NULL WHERE subido_por IN ${IDS('_demo_usuarios')}`);
+  await sql(`DELETE FROM usuarios WHERE id IN ${IDS('_demo_usuarios')}`);
+  return { claves, carpetas };
+}
+
+module.exports = { sembrarDemo, quitarDemo, CORREO_CONTROL, USUARIOS, CASOS, PROVEEDORES };
