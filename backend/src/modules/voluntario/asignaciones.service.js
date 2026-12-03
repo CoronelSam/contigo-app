@@ -186,4 +186,54 @@ async function cambiarAsignacion(coordinador, asignacionId, { activa, voluntario
   });
 }
 
-module.exports = { crearAsignacion, cambiarAsignacion };
+/** Escapa los comodines de LIKE para buscar el texto tal cual. */
+const textoLiteralLike = (texto) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * GET /voluntarios: voluntarios activos para elegir a quién asignar un caso, ordenados por nombre,
+ * con sus asignaciones activas (`casosActivos`) para repartir la carga. Solo lo mínimo para
+ * elegir: nunca correo, teléfono, hashes ni tokens.
+ * @param {{ q?: string, page: number, limit: number }} filtros
+ * @returns {Promise<{ datos: Array<{ id: string, nombres: string, apellidos: string,
+ *   casosActivos: number }>, paginacion: { page: number, limit: number, total: number } }>}
+ */
+async function listarVoluntarios({ q, page, limit }) {
+  const { sequelize } = modelos();
+  const replacements = {
+    rol: ROLES.VOLUNTARIO,
+    estado: 'activo',
+    limit,
+    offset: (page - 1) * limit,
+  };
+  let desde = `FROM usuarios u
+      JOIN roles r ON r.id = u.rol_id
+     WHERE r.codigo = :rol AND u.estado = :estado`;
+  if (q) {
+    desde += `
+       AND lower(f_unaccent(u.nombres || ' ' || u.apellidos)) LIKE '%' || lower(f_unaccent(:texto)) || '%'`;
+    replacements.texto = textoLiteralLike(q);
+  }
+  const consultar = (sql) =>
+    sequelize.query(sql, { replacements, type: sequelize.QueryTypes.SELECT });
+
+  const [{ total }] = await consultar(`SELECT count(*)::int AS total ${desde}`);
+  const filas = await consultar(
+    `SELECT u.id, u.nombres, u.apellidos,
+            (SELECT count(*)::int FROM asignaciones a
+              WHERE a.voluntario_id = u.id AND a.activa) AS casos_activos
+       ${desde}
+      ORDER BY lower(f_unaccent(u.nombres)), lower(f_unaccent(u.apellidos)), u.id
+      LIMIT :limit OFFSET :offset`,
+  );
+  return {
+    datos: filas.map((f) => ({
+      id: f.id,
+      nombres: f.nombres,
+      apellidos: f.apellidos,
+      casosActivos: f.casos_activos,
+    })),
+    paginacion: { page, limit, total },
+  };
+}
+
+module.exports = { crearAsignacion, cambiarAsignacion, listarVoluntarios };

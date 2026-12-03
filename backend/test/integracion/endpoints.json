@@ -260,6 +260,11 @@
     "ruta": "/voluntario/resumen"
   },
   {
+    "modulo": "voluntario",
+    "metodo": "GET",
+    "ruta": "/voluntarios"
+  },
+  {
     "modulo": "admin",
     "metodo": "PATCH",
     "ruta": "/admin/catalogos/:id"

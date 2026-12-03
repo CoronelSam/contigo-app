@@ -1,6 +1,6 @@
 'use strict';
 
-// Asignaciones (coordinador) e inicio y casos del voluntario (35, 36).
+// Asignaciones y voluntarios para asignar (coordinador) e inicio y casos del voluntario (35, 36).
 
 const { Router } = require('express');
 const { requiereAuth, requierePermiso } = require('../../core/auth');
@@ -51,6 +51,27 @@ registrarRuta({
   body: entrada.cambiarAsignacion,
   respuestas: { 200: { descripcion: 'Asignación', esquema: salida.resultadoCambio } },
   errores: [409],
+});
+
+router.get(
+  '/voluntarios',
+  ...gestionar,
+  validar({ query: entrada.listarVoluntarios }),
+  c.listarVoluntarios,
+);
+registrarRuta({
+  metodo: 'get',
+  ruta: '/voluntarios',
+  etiquetas: ['Asignaciones'],
+  resumen: 'Voluntarios para asignar',
+  descripcion:
+    'Coordinador. Solo voluntarios activos, ordenados por nombre, con sus asignaciones activas ' +
+    '(`casosActivos`) para repartir la carga. `q` busca en nombres y apellidos sin distinguir ' +
+    'acentos ni mayúsculas. Sin correo, teléfono ni otros datos de la cuenta.',
+  query: entrada.listarVoluntarios,
+  respuestas: {
+    200: { descripcion: 'Voluntarios', esquema: respuestaPaginadaDe(salida.voluntarioDisponible) },
+  },
 });
 
 router.get('/voluntario/resumen', ...deVoluntario, c.resumen);

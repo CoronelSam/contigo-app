@@ -48,6 +48,16 @@ const listarCasos = esquemaPaginacion.extend({
   estado: estadoAsignacion.optional(),
 });
 
+const listarVoluntarios = esquemaPaginacion.extend({
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .openapi({ description: 'Nombres o apellidos del voluntario (sin distinguir acentos)' }),
+});
+
 // --- Salida
 
 const asignacion = z
@@ -103,7 +113,22 @@ const caso = z
   })
   .openapi('CasoVoluntario');
 
+const voluntarioDisponible = z
+  .object({
+    id: uuid,
+    nombres: z.string(),
+    apellidos: z.string(),
+    casosActivos: z
+      .number()
+      .int()
+      .openapi({ description: 'Asignaciones activas del voluntario, para repartir la carga' }),
+  })
+  .openapi('VoluntarioDisponible', {
+    description:
+      'Lo mínimo para elegir a quién asignar: sin correo, teléfono ni datos de la cuenta',
+  });
+
 module.exports = {
-  entrada: { paramsId, crearAsignacion, cambiarAsignacion, listarCasos },
-  salida: { asignacion, resultadoCambio, resumen, caso },
+  entrada: { paramsId, crearAsignacion, cambiarAsignacion, listarCasos, listarVoluntarios },
+  salida: { asignacion, resultadoCambio, resumen, caso, voluntarioDisponible },
 };
