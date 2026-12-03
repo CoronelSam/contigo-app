@@ -164,14 +164,23 @@ async function estadoExpediente(solicitudId, { transaction } = {}) {
   const firmaExigida = (tipo) =>
     requierenFirma.has(tipo) &&
     (!solicitud.paquete || hojasPedidas.has(TIPO_DOCUMENTO_FIRMADO[tipo]));
-  // Con una hoja vinculada, la firma es el estado de la hoja (VALIDADO = firmada): así no depende
-  // del recálculo de `consentimientos.estado_firma`, que corre después del commit.
+  // La firma de lo aceptado es el estado de su hoja firmada (VALIDADO = firmada): así no depende
+  // del recálculo de `consentimientos.estado_firma`, que corre después del commit. La hoja es la
+  // vinculada si sigue vigente; si no (nadie la vinculó todavía o la vinculada se reemplazó), la
+  // hoja vigente de ese tipo en esta solicitud, que es la que el agente 05 vincula por tipo al
+  // capturarla. Solo cuentan documentos vigentes de esta solicitud.
   const documentoPorId = new Map(documentos.map((d) => [d.id, d]));
+  const documentoPorCodigo = new Map(documentos.map((d) => [d.tipoDocumento?.codigo, d]));
+  const hojaFirmada = (c) =>
+    (c.documentoFirmadoId && documentoPorId.get(c.documentoFirmadoId)) ||
+    documentoPorCodigo.get(TIPO_DOCUMENTO_FIRMADO[c.tipo]) ||
+    null;
   const estadoFirmaReal = (c) => {
-    if (c.estadoFirma === 'no_aplica' || !c.documentoFirmadoId) return c.estadoFirma;
-    return documentoPorId.get(c.documentoFirmadoId)?.estado === D.VALIDADO
-      ? 'firmado'
-      : 'pendiente';
+    if (c.decision !== 'acepta' || c.estadoFirma === 'no_aplica') return c.estadoFirma;
+    const hoja = hojaFirmada(c);
+    if (hoja) return hoja.estado === D.VALIDADO ? 'firmado' : 'pendiente';
+    // Sin hoja vigente: una vinculada que ya no es vigente no firma; sin vínculo, lo guardado.
+    return c.documentoFirmadoId ? 'pendiente' : c.estadoFirma;
   };
   const porTipo = new Map(consentimientos.map((c) => [c.tipo, c]));
   const listaConsentimientos = TIPOS_CONSENTIMIENTO.map((tipo) => {

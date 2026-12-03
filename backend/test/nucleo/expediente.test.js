@@ -170,8 +170,10 @@ describe('estado del expediente', () => {
       await f.crearDocumento({ solicitud: s, tipo, estado: 'VALIDADO' });
     }
 
+    // Las hojas firmadas VALIDADO cuentan aunque nadie las haya vinculado (B1): solo marketing,
+    // aceptado y sin hoja, queda con la firma pendiente.
     let e = await estadoExpediente(s.id);
-    expect(codigos(e.faltantes, 'consentimiento')).toHaveLength(4);
+    expect(codigos(e.faltantes, 'consentimiento')).toEqual(['marketing:firma_pendiente']);
     expect(e.faltantes.every((x) => x.motivo === 'firma_pendiente')).toBe(true);
     expect(e.listoParaConfirmar).toBe(false);
 
@@ -180,7 +182,7 @@ describe('estado del expediente', () => {
       { where: { clave: 'paquete.bloquear_firmas_pendientes' } },
     );
     e = await estadoExpediente(s.id);
-    expect(e.faltantes).toHaveLength(4);
+    expect(e.faltantes).toHaveLength(1);
     expect(e.listoParaConfirmar).toBe(true);
 
     await db.Configuracion.update(
@@ -188,9 +190,70 @@ describe('estado del expediente', () => {
       { where: { clave: 'consentimientos.requieren_firma' } },
     );
     e = await estadoExpediente(s.id);
-    expect(codigos(e.faltantes, 'consentimiento')).toEqual([
-      'divulgacion_informacion_medica:firma_pendiente',
-    ]);
+    expect(codigos(e.faltantes, 'consentimiento')).toEqual([]);
+  });
+
+  test('la hoja firmada vigente de su tipo cuenta aunque no esté vinculada (B1)', async () => {
+    const s = await f.crearSolicitud({
+      estado: 'EN_REVISION',
+      rutaDecidida: 'INTERNACIONAL',
+      modalidad: 'app',
+    });
+    await s.update({ etapa: 'paquete' });
+    const ajena = await f.crearSolicitud({ estado: 'CAPTURA' });
+    // Validada, pero de otra solicitud: nunca cuenta para esta.
+    await f.crearDocumento({
+      solicitud: ajena,
+      tipo: 'consentimiento_marketing_firmado',
+      estado: 'VALIDADO',
+    });
+    const vieja = await f.crearDocumento({
+      solicitud: s,
+      tipo: 'consentimiento_divulgacion_firmado',
+      estado: 'VALIDADO',
+      vigente: false,
+    });
+    await f.crearDocumento({
+      solicitud: s,
+      tipo: 'consentimiento_divulgacion_firmado',
+      estado: 'RECHAZADO',
+      version: 2,
+      reemplazaA: vieja.id,
+    });
+    await f.crearDocumento({
+      solicitud: s,
+      tipo: 'consentimiento_telesalud_firmado',
+      estado: 'VALIDADO',
+    });
+    await f.crearDocumento({
+      solicitud: s,
+      tipo: 'consentimiento_condiciones_firmado',
+      estado: 'CAPTURADO',
+    });
+    await db.Consentimiento.bulkCreate(
+      TIPOS_CONSENTIMIENTO.map((tipo) => ({
+        solicitudId: s.id,
+        tipo,
+        decision: 'acepta',
+        estadoFirma: 'pendiente',
+        // La divulgación sigue apuntando a la versión reemplazada (validada).
+        documentoFirmadoId: tipo === 'divulgacion_informacion_medica' ? vieja.id : null,
+      })),
+    );
+
+    const e = await estadoExpediente(s.id);
+    const porTipo = Object.fromEntries(e.consentimientos.map((c) => [c.tipo, c]));
+    // La versión vigente está RECHAZADO: la validada que se reemplazó no firma.
+    expect(porTipo.divulgacion_informacion_medica).toMatchObject({
+      estadoFirma: 'pendiente',
+      firmaPendiente: true,
+    });
+    expect(porTipo.telesalud).toMatchObject({ estadoFirma: 'firmado', firmaPendiente: false });
+    expect(porTipo.condiciones_atencion).toMatchObject({
+      estadoFirma: 'pendiente',
+      firmaPendiente: true,
+    });
+    expect(porTipo.marketing).toMatchObject({ estadoFirma: 'pendiente', firmaPendiente: true });
   });
 
   test('un tipo de documento inactivo no se pide aunque su requisito siga activo', async () => {

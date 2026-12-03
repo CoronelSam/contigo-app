@@ -219,19 +219,21 @@ describe('POST /solicitudes/:id/paquetes y el trabajo paquete.generar', () => {
 
   test('firmas pendientes bloquean el final según paquete.bloquear_firmas_pendientes', async () => {
     const { solicitud } = await casoCompleto();
+    // Marketing: su hoja no es obligatoria y el caso no la tiene. (Una hoja VALIDADO de su tipo
+    // cuenta como firma aunque no esté vinculada, así que no sirve para simular la pendiente.)
     await db.Consentimiento.update(
       { estadoFirma: 'pendiente' },
-      { where: { solicitudId: solicitud.id, tipo: 'telesalud' } },
+      { where: { solicitudId: solicitud.id, tipo: 'marketing' } },
     );
     const res = await solicitar(solicitud, tc, 'final', 409);
-    expect(res.body.campos).toEqual({ 'consentimiento.telesalud': 'FIRMA_PENDIENTE' });
+    expect(res.body.campos).toEqual({ 'consentimiento.marketing': 'FIRMA_PENDIENTE' });
 
     await db.Configuracion.update(
       { valor: false },
       { where: { clave: 'paquete.bloquear_firmas_pendientes' } },
     );
     const paquete = await generar(solicitud, 'final');
-    expect(paquete.avisos).toContainEqual({ tipo: 'firma_pendiente', consentimiento: 'telesalud' });
+    expect(paquete.avisos).toContainEqual({ tipo: 'firma_pendiente', consentimiento: 'marketing' });
     await db.Configuracion.update(
       { valor: true },
       { where: { clave: 'paquete.bloquear_firmas_pendientes' } },
