@@ -200,6 +200,11 @@
     "ruta": "/solicitudes/:id/correcciones"
   },
   {
+    "modulo": "ruta",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/derivaciones-locales"
+  },
+  {
     "modulo": "documentos",
     "metodo": "GET",
     "ruta": "/solicitudes/:id/documentos"

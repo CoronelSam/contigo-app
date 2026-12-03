@@ -126,6 +126,27 @@ registrarRuta({
   respuestas: { 200: { descripcion: 'Proveedores', esquema: z.array(salida.proveedor) } },
 });
 
+router.get(
+  '/solicitudes/:id/derivaciones-locales',
+  ...con('derivacion.gestionar'),
+  params,
+  c.listarDerivaciones,
+);
+registrarRuta({
+  metodo: 'get',
+  ruta: '/solicitudes/:id/derivaciones-locales',
+  etiquetas: HONDURAS,
+  resumen: 'Derivaciones locales del caso',
+  descripcion:
+    'Coordinador. Todas las citas del caso, de la más reciente a la más antigua (también las ' +
+    'canceladas o reprogramadas), con el proveedor. `actualizable` indica la cita que se puede ' +
+    'cambiar o cerrar con `PATCH /derivaciones-locales/{id}`. Lista vacía si no hay derivaciones.',
+  params: entrada.paramsId,
+  respuestas: {
+    200: { descripcion: 'Derivaciones', esquema: z.array(salida.derivacionDelCaso) },
+  },
+});
+
 router.post(
   '/solicitudes/:id/derivaciones-locales',
   ...con('derivacion.gestionar'),

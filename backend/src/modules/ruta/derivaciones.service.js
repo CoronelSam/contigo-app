@@ -77,6 +77,34 @@ function formatearDerivacion(d, proveedor) {
   };
 }
 
+/**
+ * GET /solicitudes/:id/derivaciones-locales (coordinador): todas las citas del caso, de la más
+ * reciente a la más antigua, con el proveedor completo. `actualizable` sigue las mismas reglas que
+ * PATCH /derivaciones-locales/:id: cita programada, no reprogramada y caso en DERIVADA_HN.
+ * @param {{ id: string, rol: string }} usuario
+ * @param {string} solicitudId
+ */
+async function listarDerivaciones(usuario, solicitudId) {
+  const { DerivacionLocal } = modelos();
+  const solicitud = await obtenerSolicitudConAcceso(usuario, solicitudId);
+  const derivaciones = await DerivacionLocal.findAll({
+    where: { solicitudId: solicitud.id },
+    include: [{ association: 'proveedor', include: INCLUIR_LUGAR }],
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'ASC'],
+    ],
+  });
+  const reemplazadas = new Set(derivaciones.map((d) => d.reemplazaA).filter(Boolean));
+  return derivaciones.map((d) => ({
+    ...formatearDerivacion(d, d.proveedor),
+    proveedor: formatearProveedor(d.proveedor),
+    actualizable:
+      solicitud.estado === E.DERIVADA_HN && d.estado === 'programada' && !reemplazadas.has(d.id),
+    actualizadaEn: iso(d.updatedAt),
+  }));
+}
+
 /** Variables de las notificaciones de cita (proveedor y dirección, sin datos clínicos). */
 function variablesCita(derivacion, proveedor) {
   return {
@@ -288,6 +316,7 @@ module.exports = {
   proveedoresDisponibles,
   formatearProveedor,
   INCLUIR_LUGAR,
+  listarDerivaciones,
   derivar,
   cambiarDerivacion,
 };

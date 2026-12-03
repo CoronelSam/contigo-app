@@ -247,6 +247,20 @@ const derivacionSalida = z
   })
   .openapi('DerivacionLocal');
 
+// Objeto propio (no `extend`): `proveedor` cambia de forma y un allOf lo confundiría.
+const derivacionDelCaso = z
+  .object({
+    ...derivacionSalida.shape,
+    proveedor: proveedorSalida,
+    actualizable: z.boolean().openapi({
+      description:
+        'Se puede cambiar con `PATCH /derivaciones-locales/{id}`: cita programada, no ' +
+        'reprogramada y caso en DERIVADA_HN',
+    }),
+    actualizadaEn: fechaHora,
+  })
+  .openapi('DerivacionLocalDelCaso');
+
 const resultadoDerivacion = z
   .object({
     derivacion: derivacionSalida,
@@ -333,6 +347,7 @@ module.exports = {
     resultadoEvaluacion,
     proveedor: proveedorSalida,
     derivacion: derivacionSalida,
+    derivacionDelCaso,
     resultadoDerivacion,
     rutaFamilia,
     regla: reglaSalida,

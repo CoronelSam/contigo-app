@@ -36,6 +36,10 @@ async function proveedores(req, res) {
   res.json(await derivaciones.proveedoresDisponibles(query(req)));
 }
 
+async function listarDerivaciones(req, res) {
+  res.json(await derivaciones.listarDerivaciones(req.usuario, id(req)));
+}
+
 async function derivar(req, res) {
   res.status(201).json(await derivaciones.derivar(req.usuario, id(req), body(req)));
 }
@@ -81,6 +85,7 @@ module.exports = {
   reabrir,
   rutaFamilia,
   proveedores,
+  listarDerivaciones,
   derivar,
   cambiarDerivacion,
   listarProveedoresAdmin,
