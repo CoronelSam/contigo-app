@@ -1,5 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'followup_data.dart';
 import 'package:flutter/material.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
@@ -188,9 +190,9 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                       children: [
                         const FamilyStepHeader(
                             screen: 30,
-                            title: 'Línea de tiempo',
+                            title: 'Seguimiento del caso',
                             subtitle:
-                                'Cada avance corresponde a una actualización del equipo.',
+                                'Revisa el avance de la solicitud y los próximos pasos.',
                             icon: Icons.route_outlined),
                         const SizedBox(height: 12),
                         ContigoPanel(
@@ -215,6 +217,7 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                               .whereType<Map>()
                               .toList();
                           return Card(
+                              color: active ? ContigoColors.rosa : Colors.white,
                               child: Padding(
                                   padding: const EdgeInsets.all(14),
                                   child: Row(
@@ -350,39 +353,64 @@ class FamilyCommunicationsPage extends StatefulWidget {
 
 class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
   final _message = TextEditingController();
-  late Future<dynamic> _messages;
-  bool _sending = false;
+  final _scroll = ScrollController();
+  List<Map<String, dynamic>> _items = [];
+  String? _nextCursor, _error;
+  bool _loading = true, _more = false, _sending = false;
+
   @override
   void initState() {
     super.initState();
     _load();
   }
 
-  void _load() {
-    _messages = _fetchMessages();
-    if (mounted) setState(() {});
-  }
-
-  Future<dynamic> _fetchMessages() async {
-    final result = await widget.session.api
-        .get('/solicitudes/${widget.requestId}/mensajes');
-    final rows = (followupMap(result)['datos'] as List? ?? [])
-        .whereType<Map>()
-        .map(followupMap)
-        .toList();
-    final unread =
-        rows.where((r) => r['esMio'] != true && r['leidoEn'] == null).toList();
-    if (unread.isNotEmpty) {
-      final id = unread.first['id']?.toString();
-      if (id != null) {
+  Future<void> _load({bool older = false}) async {
+    if (older) {
+      if (_more || _nextCursor == null) return;
+      setState(() => _more = true);
+    } else {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final url = '/solicitudes/${widget.requestId}/mensajes?limit=30'
+          '${older ? '&antesDe=$_nextCursor' : ''}';
+      final data = followupObject(await widget.session.api.get(url));
+      final page = followupObjects(data['datos']);
+      if (!mounted) return;
+      setState(() {
+        _items = older ? followupAppendUnique(_items, page) : page;
+        _nextCursor = data['siguiente']?.toString();
+        _error = null;
+      });
+      // Solo los mensajes realmente recibidos; una falla de lectura no oculta la conversación.
+      final unread = page.where(followupIsUnread).toList();
+      if (unread.isNotEmpty && !older) {
         try {
           await widget.session.api.post(
               '/solicitudes/${widget.requestId}/mensajes/leidos',
-              {'hastaId': id});
-        } catch (_) {/* Mostrar mensajes aunque falle marcar como leídos. */}
+              {'hastaId': unread.first['id'].toString()});
+          if (mounted) {
+            setState(() {
+              for (final item in _items) {
+                if (followupIsUnread(item))
+                  item['leidoEn'] = DateTime.now().toIso8601String();
+              }
+            });
+          }
+        } catch (_) {/* Se puede leer aunque el acuse de lectura falle. */}
       }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted)
+        setState(() {
+          _loading = false;
+          _more = false;
+        });
     }
-    return result;
   }
 
   Future<void> _send() async {
@@ -392,12 +420,11 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
     try {
       await widget.session.api
           .post('/solicitudes/${widget.requestId}/mensajes', {'cuerpo': body});
-      _message.clear();
-      if (mounted) _load();
+      if (mounted) _message.clear();
+      await _load();
+      if (mounted) showMessage(context, 'Mensaje enviado');
     } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted) showMessage(context, 'No se envió el mensaje: $e');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -405,142 +432,236 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
 
   Future<void> _attach() async {
     if (_sending) return;
-    final selection = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['png', 'jpg', 'jpeg', 'pdf'],
-      withData: true,
-    );
-    if (selection == null || selection.files.isEmpty) return;
-    final file = selection.files.single;
-    final bytes = file.bytes;
-    if (bytes == null || bytes.isEmpty) {
-      if (mounted)
-        showMessage(context, 'No se pudo leer el archivo seleccionado.');
-      return;
-    }
-    if (bytes.length > 10 * 1024 * 1024) {
-      if (mounted) showMessage(context, 'El archivo supera los 10 MB.');
-      return;
-    }
-    final ext = file.extension?.toLowerCase();
-    final mime = ext == 'pdf'
-        ? 'application/pdf'
-        : ext == 'png'
-            ? 'image/png'
-            : 'image/jpeg';
-    setState(() => _sending = true);
     try {
+      final selection = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: const ['png', 'jpg', 'jpeg', 'pdf'],
+          withData: true);
+      if (selection == null || selection.files.isEmpty) return;
+      final file = selection.files.single;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        if (mounted) showMessage(context, 'No se pudo leer el archivo.');
+        return;
+      }
+      if (bytes.length > 10 * 1024 * 1024) {
+        if (mounted) showMessage(context, 'El archivo supera los 10 MB.');
+        return;
+      }
+      final ext = file.extension?.toLowerCase();
+      final mime = ext == 'pdf'
+          ? 'application/pdf'
+          : ext == 'png'
+              ? 'image/png'
+              : 'image/jpeg';
+      if (!mounted) return;
+      setState(() => _sending = true);
       await widget.session.api.uploadPage(
           '/solicitudes/${widget.requestId}/mensajes',
           bytes,
           file.name,
           mime,
           const Uuid().v4());
-      if (mounted) _load();
+      await _load();
+      if (mounted) showMessage(context, 'Archivo enviado');
     } catch (e) {
-      if (mounted) showMessage(context, e.toString());
+      if (mounted) showMessage(context, 'No se pudo adjuntar: $e');
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _openAttachment(String id) async {
+    try {
+      final data =
+          followupObject(await widget.session.api.get('/archivos/$id/url'));
+      final url = Uri.tryParse(followupString(data['url']));
+      if (url == null || !['http', 'https'].contains(url.scheme)) {
+        throw const FormatException(
+            'No hay una URL autorizada para este archivo.');
+      }
+      final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!opened) throw StateError('No se pudo abrir el adjunto.');
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString());
     }
   }
 
   @override
   void dispose() {
     _message.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => ContigoScaffold(
-      title: 'Mensajes',
-      child: Column(children: [
-        Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(children: [
-              const FamilyStepHeader(
-                  screen: 31,
-                  title: 'Mensajes',
-                  subtitle:
-                      'Comunícate con el equipo autorizado sobre tu caso.',
-                  icon: Icons.chat_bubble_outline),
-              const SizedBox(height: 10),
-              Text('Caso ${widget.caseCode}'),
-            ])),
-        Expanded(
-            child: FutureBuilder<dynamic>(
-                future: _messages,
-                builder: (context, snap) {
-                  if (snap.connectionState != ConnectionState.done)
-                    return const Center(child: CircularProgressIndicator());
-                  if (snap.hasError)
-                    return Center(child: ErrorNotice(snap.error.toString()));
-                  final response = followupMap(snap.data);
-                  final messages = (response['datos'] as List? ?? [])
-                      .whereType<Map>()
-                      .map(followupMap)
-                      .toList();
-                  return RefreshIndicator(
-                      onRefresh: () async {
-                        _load();
-                        await _messages;
-                      },
-                      child: ListView(
-                          padding: const EdgeInsets.all(16),
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          children: [
-                            if (messages.isEmpty)
-                              const Text(
-                                  'Aún no hay mensajes en esta solicitud.'),
-                            ...messages.reversed.map((m) {
-                              final author = followupMap(m['autor']);
-                              return Card(
-                                  color: m['esMio'] == true
-                                      ? ContigoColors.rosa
-                                      : null,
-                                  child: ListTile(
-                                    title: Text(m['esMio'] == true
-                                        ? 'Tú'
-                                        : (author['etiqueta'] ??
-                                                'Equipo CONTIGO')
-                                            .toString()
-                                            .replaceAll(
-                                                'Vanguardia', 'CONTIGO')),
-                                    subtitle: Text((m['cuerpo'] ??
-                                            (m['archivo'] != null
-                                                ? 'Mensaje con archivo adjunto'
-                                                : ''))
-                                        .toString()),
-                                    trailing: Text(followupDate(m['creadoEn'])),
-                                  ));
-                            }),
-                          ]));
-                })),
-        SafeArea(
-            top: false,
-            child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Row(children: [
-                  Expanded(
-                      child: TextField(
-                          controller: _message,
-                          maxLines: 3,
-                          minLines: 1,
-                          maxLength: 4000,
-                          decoration: const InputDecoration(
-                              labelText: 'Escribir mensaje'))),
-                  const SizedBox(width: 6),
+        title: 'Mensajes',
+        child: Column(children: [
+          Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Column(children: [
+                const FamilyStepHeader(
+                    screen: 31,
+                    title: 'Mensajes',
+                    subtitle: 'Conversa con tu coordinador de caso.',
+                    icon: Icons.chat_bubble_outline),
+                const SizedBox(height: 8),
+                ContigoPanel(
+                    color: ContigoColors.rosa,
+                    child: Row(children: [
+                      const CircleAvatar(
+                          backgroundColor: ContigoColors.vino,
+                          child:
+                              Icon(Icons.person_outline, color: Colors.white)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            const Text('Coordinador del caso',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: ContigoColors.vinoOscuro)),
+                            Text('Equipo CONTIGO · Caso ${widget.caseCode}'),
+                          ])),
+                    ])),
+              ])),
+          Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null && _items.isEmpty
+                      ? Center(
+                          child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ErrorNotice(_error!),
+                                    OutlinedButton.icon(
+                                        onPressed: _load,
+                                        icon: const Icon(Icons.refresh),
+                                        label: const Text('Reintentar')),
+                                  ])))
+                      : RefreshIndicator(
+                          onRefresh: _load,
+                          child: ListView(
+                            controller: _scroll,
+                            reverse: true,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            children: [
+                              if (_items.isEmpty)
+                                const Padding(
+                                    padding: EdgeInsets.all(20),
+                                    child: Text(
+                                        'Todavía no hay mensajes. Escribe al coordinador de tu caso.',
+                                        textAlign: TextAlign.center)),
+                              for (final item in _items) _bubble(item),
+                              if (_nextCursor != null)
+                                Center(
+                                    child: TextButton.icon(
+                                        onPressed: _more
+                                            ? null
+                                            : () => _load(older: true),
+                                        icon: _more
+                                            ? const SizedBox(
+                                                height: 16,
+                                                width: 16,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                        strokeWidth: 2))
+                                            : const Icon(Icons.history),
+                                        label: const Text(
+                                            'Ver mensajes anteriores'))),
+                              if (_error != null) ErrorNotice(_error!),
+                            ],
+                          ))),
+          SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child:
+                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   IconButton(
                       onPressed: _sending ? null : _attach,
                       icon: const Icon(Icons.attach_file_rounded),
-                      tooltip: 'Adjuntar imagen o PDF'),
-                  IconButton(
-                      onPressed: _sending ? null : _send,
-                      icon: _sending
-                          ? const CircularProgressIndicator()
-                          : const Icon(Icons.send_rounded),
-                      tooltip: 'Enviar mensaje'),
-                ]))),
-      ]));
+                      tooltip: 'Adjuntar imagen o PDF',
+                      color: ContigoColors.vino),
+                  Expanded(
+                      child: TextField(
+                          controller: _message,
+                          enabled: !_sending,
+                          maxLines: 4,
+                          minLines: 1,
+                          maxLength: 4000,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(
+                              hintText: 'Escribe un mensaje...',
+                              counterText: ''))),
+                  const SizedBox(width: 6),
+                  CircleAvatar(
+                      backgroundColor: ContigoColors.vino,
+                      child: IconButton(
+                          onPressed: _sending ? null : _send,
+                          tooltip: 'Enviar mensaje',
+                          icon: _sending
+                              ? const SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white))
+                              : const Icon(Icons.send_rounded,
+                                  color: Colors.white))),
+                ]),
+              )),
+        ]),
+      );
+
+  Widget _bubble(Map<String, dynamic> item) {
+    final mine = item['esMio'] == true;
+    final author = followupObject(item['autor']);
+    final file = followupObject(item['archivo']);
+    final body = followupString(item['cuerpo']);
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 5),
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+              color: mine ? ContigoColors.rosa : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFF0D9DF))),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+                mine
+                    ? 'Tú'
+                    : followupString(author['etiqueta'], 'Coordinador del caso')
+                        .replaceAll('Vanguardia', 'CONTIGO'),
+                style: const TextStyle(
+                    color: ContigoColors.vinoOscuro,
+                    fontWeight: FontWeight.w800)),
+            if (body.isNotEmpty)
+              Padding(
+                  padding: const EdgeInsets.only(top: 8), child: Text(body)),
+            if (file['id'] != null)
+              TextButton.icon(
+                  onPressed: () => _openAttachment(file['id'].toString()),
+                  icon: const Icon(Icons.attach_file),
+                  label: const Text('Abrir archivo adjunto')),
+            const SizedBox(height: 5),
+            Text(
+                '${followupDateTime(item['creadoEn'])}${mine && item['leidoEn'] != null ? ' · Leído' : ''}',
+                style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 class FamilyCaseDetailPage extends StatefulWidget {
@@ -700,7 +821,7 @@ class CaseClosurePage extends StatelessWidget {
       ));
 }
 
-// Pantalla 32 conectada a GET/PATCH/POST /notificaciones.
+// Pantalla 32: bandeja real, filtros, paginación y navegación al expediente.
 class FamilyNotificationsPage extends StatefulWidget {
   final Session session;
   final String caseCode;
@@ -712,6 +833,445 @@ class FamilyNotificationsPage extends StatefulWidget {
 }
 
 class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
+  List<Map<String, dynamic>> _items = [];
+  String _filter = 'todas';
+  bool _loading = true, _loadingMore = false, _working = false;
+  String? _error;
+  int _page = 1, _total = 0, _unread = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load({bool more = false}) async {
+    if (more) {
+      if (_loadingMore || _items.length >= _total) return;
+      setState(() => _loadingMore = true);
+    } else {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final page = more ? _page + 1 : 1;
+      final response = followupObject(await widget.session.api
+          .get('/notificaciones?estado=$_filter&page=$page&limit=20'));
+      if (!mounted) return;
+      setState(() {
+        _page = page;
+        _items = more
+            ? followupAppendUnique(_items, followupObjects(response['datos']))
+            : followupObjects(response['datos']);
+        _total = (followupObject(response['paginacion'])['total'] as num?)
+                ?.toInt() ??
+            _items.length;
+        _unread = (response['noLeidas'] as num?)?.toInt() ?? 0;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted)
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
+    }
+  }
+
+  Future<bool> _mark(String id) async {
+    if (_working) return false;
+    setState(() => _working = true);
+    try {
+      await widget.session.api.patch('/notificaciones/$id/leida', {});
+      if (mounted) await _load();
+      return true;
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString());
+      return false;
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _markAll() async {
+    if (_working || _unread == 0) return;
+    setState(() => _working = true);
+    try {
+      await widget.session.api.post('/notificaciones/leer-todas', {});
+      if (mounted) {
+        showMessage(context, 'Notificaciones marcadas como leídas');
+        await _load();
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _open(Map<String, dynamic> item) async {
+    if (item['leidaEn'] == null) {
+      final id = item['id']?.toString();
+      if (id != null && !await _mark(id)) return;
+    }
+    final requestId = item['solicitudId']?.toString();
+    if (!mounted) return;
+    if (requestId == null || requestId.isEmpty) {
+      showMessage(
+          context, 'Esta notificación no está vinculada a una solicitud.');
+      return;
+    }
+    String caseCode = '';
+    String childName = 'Seguimiento del caso';
+    try {
+      final detail = followupObject(
+          await widget.session.api.get('/solicitudes/$requestId'));
+      caseCode = followupString(detail['codigo']);
+      final person = followupObject(detail['paciente']);
+      childName = followupString(person['nombreCompleto'], childName);
+    } catch (_) {/* El identificador es suficiente para abrir el expediente. */}
+    if (!mounted) return;
+    final type = followupString(item['tipo']).toUpperCase();
+    final link = followupString(item['enlace']).toLowerCase();
+    final correction = type.contains('DOCUMENTO') ||
+        type.contains('CAPTURA') ||
+        type.contains('CORRECCION') ||
+        link.contains('correccion');
+    if (correction) {
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => FamilyDocumentCorrectionPage(
+                  session: widget.session, requestId: requestId)));
+    } else if (type.contains('MENSAJE') || link.contains('mensaje')) {
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => FamilyCommunicationsPage(
+                  session: widget.session,
+                  requestId: requestId,
+                  caseCode: caseCode)));
+    } else {
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => CaseFollowupPage(
+                  session: widget.session,
+                  requestId: requestId,
+                  caseCode: caseCode,
+                  childName: childName)));
+    }
+    if (mounted) _load();
+  }
+
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(
+      title: 'Notificaciones',
+      child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              const FamilyStepHeader(
+                  screen: 32,
+                  title: 'Notificaciones',
+                  subtitle: 'Mantente al día con el estado de tu solicitud.',
+                  icon: Icons.notifications_active_outlined),
+              const SizedBox(height: 14),
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (final option in const [
+                  ('todas', 'Todas'),
+                  ('no_leidas', 'No leídas'),
+                  ('leidas', 'Leídas')
+                ])
+                  ChoiceChip(
+                      label: Text(option.$2),
+                      selected: _filter == option.$1,
+                      selectedColor: ContigoColors.vino,
+                      labelStyle: TextStyle(
+                          color: _filter == option.$1
+                              ? Colors.white
+                              : ContigoColors.vinoOscuro),
+                      onSelected: (_) {
+                        setState(() => _filter = option.$1);
+                        _load();
+                      }),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                Text('Sin leer: $_unread'),
+                const Spacer(),
+                TextButton(
+                    onPressed: _working ? null : _markAll,
+                    child: const Text('Marcar todas como leídas')),
+              ]),
+              if (_loading)
+                const Padding(
+                    padding: EdgeInsets.all(25),
+                    child: Center(child: CircularProgressIndicator())),
+              if (_error != null) ...[
+                ErrorNotice(_error!),
+                OutlinedButton.icon(
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar')),
+              ],
+              if (!_loading && _items.isEmpty && _error == null)
+                const ContigoPanel(
+                    color: ContigoColors.azul,
+                    child: Text('No tienes notificaciones en esta categoría.')),
+              for (final item in _items) _notification(item),
+              if (_items.length < _total)
+                Center(
+                    child: TextButton.icon(
+                        onPressed:
+                            _loadingMore ? null : () => _load(more: true),
+                        icon: _loadingMore
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.expand_more),
+                        label: const Text('Ver más notificaciones'))),
+            ],
+          )));
+
+  Widget _notification(Map<String, dynamic> item) {
+    final unread = item['leidaEn'] == null;
+    final type = followupString(item['tipo']).toUpperCase();
+    final isDoc = type.contains('DOCUMENTO') || type.contains('CAPTURA');
+    final icon = isDoc
+        ? Icons.description_outlined
+        : type.contains('MENSAJE')
+            ? Icons.sms_outlined
+            : type.contains('ESTADO')
+                ? Icons.sync_rounded
+                : Icons.info_outline;
+    return Card(
+      color: unread ? ContigoColors.rosa : Colors.white,
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(12),
+        leading: CircleAvatar(
+            backgroundColor: ContigoColors.crema,
+            child: Icon(icon, color: ContigoColors.vino)),
+        title: Row(children: [
+          Expanded(
+              child: Text(followupString(item['titulo'], 'Notificación'),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: ContigoColors.vinoOscuro))),
+          if (unread)
+            const CircleAvatar(radius: 4, backgroundColor: ContigoColors.vino),
+        ]),
+        subtitle:
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const SizedBox(height: 4),
+          Text(followupString(item['cuerpo'])
+              .replaceAll('Vanguardia', 'CONTIGO')),
+          const SizedBox(height: 5),
+          Text(followupDateTime(item['creadaEn']),
+              style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        ]),
+        onTap: _working ? null : () => _open(item),
+      ),
+    );
+  }
+}
+
+// Pantalla 33: datos reales de los artículos y contactos oficiales del backend.
+class FamilyHelpPage extends StatefulWidget {
+  final Session session;
+  const FamilyHelpPage({super.key, required this.session});
+  @override
+  State<FamilyHelpPage> createState() => _FamilyHelpPageState();
+}
+
+class _FamilyHelpPageState extends State<FamilyHelpPage> {
+  late Future<List<dynamic>> _loadFuture;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _loadFuture = Future.wait([
+      widget.session.api.get('/ayuda/articulos'),
+      widget.session.api.get('/configuracion/contactos'),
+    ]);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _contact(String kind, String value) async {
+    final raw = value.trim();
+    if (raw.isEmpty) return;
+    final Uri? uri = switch (kind) {
+      'tel' => Uri(scheme: 'tel', path: raw.replaceAll(RegExp(r'[^+0-9]'), '')),
+      'mailto' => Uri(scheme: 'mailto', path: raw),
+      _ => Uri.tryParse(raw),
+    };
+    if (uri == null ||
+        !{'tel', 'mailto', 'https', 'http'}.contains(uri.scheme)) {
+      if (mounted) showMessage(context, 'Contacto no disponible.');
+      return;
+    }
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw StateError('No se pudo abrir el contacto.');
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(
+      title: 'Ayuda y recursos',
+      child: FutureBuilder<List<dynamic>>(
+          future: _loadFuture,
+          builder: (context, snap) {
+            final articles = snap.hasData
+                ? followupObjects(snap.data![0])
+                : <Map<String, dynamic>>[];
+            final contacts = snap.hasData
+                ? followupObject(snap.data![1])
+                : <String, dynamic>{};
+            return RefreshIndicator(
+              onRefresh: () async {
+                _load();
+                await _loadFuture;
+              },
+              child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    const FamilyStepHeader(
+                        screen: 33,
+                        title: 'Ayuda y recursos',
+                        subtitle:
+                            'Encuentra guías y respuestas para completar tu solicitud.',
+                        icon: Icons.help_center_outlined),
+                    const SizedBox(height: 16),
+                    if (snap.connectionState != ConnectionState.done)
+                      const Center(child: CircularProgressIndicator()),
+                    if (snap.hasError) ...[
+                      ErrorNotice(snap.error.toString()),
+                      OutlinedButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Reintentar')),
+                    ],
+                    if (snap.hasData && articles.isEmpty)
+                      const ContigoPanel(
+                          color: ContigoColors.azul,
+                          child: Text(
+                              'No hay guías publicadas por el equipo por el momento.')),
+                    for (var i = 0; i < articles.length; i++)
+                      _helpArticle(articles[i], i),
+                    const SizedBox(height: 12),
+                    if (contacts.isNotEmpty) _contactsPanel(contacts),
+                  ]),
+            );
+          }));
+
+  Widget _helpArticle(Map<String, dynamic> article, int index) {
+    const colors = [
+      ContigoColors.rosa,
+      ContigoColors.azul,
+      ContigoColors.amarillo,
+      ContigoColors.lila
+    ];
+    const icons = [
+      Icons.menu_book_outlined,
+      Icons.photo_camera_outlined,
+      Icons.help_outline,
+      Icons.shield_outlined
+    ];
+    final title = followupString(article['titulo'], 'Guía de ayuda');
+    final body =
+        followupString(article['cuerpo'], followupString(article['contenido']));
+    return Card(
+      color: colors[index % colors.length],
+      child: ExpansionTile(
+        leading: Icon(icons[index % icons.length], color: ContigoColors.vino),
+        title: Text(title,
+            style: const TextStyle(
+                fontWeight: FontWeight.bold, color: ContigoColors.vinoOscuro)),
+        subtitle: Text(body.length > 75 ? '${body.substring(0, 75)}…' : body,
+            maxLines: 2, overflow: TextOverflow.ellipsis),
+        children: [
+          Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+              child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(body.isNotEmpty
+                      ? body
+                      : 'Contenido pendiente de publicación.')))
+        ],
+      ),
+    );
+  }
+
+  Widget _contactsPanel(Map<String, dynamic> contacts) {
+    final contactsFlat = <(String, String, String)>[];
+    void add(String label, String kind, dynamic value) {
+      final text = followupString(value);
+      if (text.isNotEmpty) contactsFlat.add((label, kind, text));
+    }
+
+    // Los nombres de las propiedades dependen de la configuración oficial.
+    add('Teléfono de apoyo', 'tel',
+        contacts['telefono'] ?? contacts['tel'] ?? contacts['telefonoApoyo']);
+    add('Correo de apoyo', 'mailto',
+        contacts['correo'] ?? contacts['email'] ?? contacts['correoApoyo']);
+    add('Sitio oficial', 'https', contacts['web'] ?? contacts['sitioWeb']);
+    final hours = followupString(contacts['horario'] ?? contacts['horarios']);
+    return ContigoPanel(
+        color: const Color(0xFFECF5E9),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            Icon(Icons.support_agent, color: ContigoColors.vino),
+            SizedBox(width: 8),
+            Text('Contacto de apoyo',
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: ContigoColors.vinoOscuro,
+                    fontSize: 17))
+          ]),
+          if (hours.isNotEmpty) Text('Horario: $hours'),
+          if (contactsFlat.isEmpty)
+            const Text('Los contactos oficiales estarán disponibles aquí.'),
+          for (final entry in contactsFlat)
+            ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading:
+                    const Icon(Icons.chevron_right, color: ContigoColors.vino),
+                title: Text(entry.$1),
+                subtitle: Text(entry.$3),
+                onTap: () => _contact(entry.$2, entry.$3)),
+        ]));
+  }
+}
+
+// Pantalla 34: identifica el requisito realmente rechazado y lleva a su nueva captura.
+class FamilyDocumentCorrectionPage extends StatefulWidget {
+  final Session session;
+  final String requestId;
+  const FamilyDocumentCorrectionPage(
+      {super.key, required this.session, required this.requestId});
+  @override
+  State<FamilyDocumentCorrectionPage> createState() =>
+      _FamilyDocumentCorrectionPageState();
+}
+
+class _FamilyDocumentCorrectionPageState
+    extends State<FamilyDocumentCorrectionPage> {
   late Future<dynamic> _future;
   @override
   void initState() {
@@ -720,207 +1280,158 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
   }
 
   void _reload() {
-    _future = widget.session.api.get('/notificaciones');
+    _future =
+        widget.session.api.get('/solicitudes/${widget.requestId}/documentos');
     if (mounted) setState(() {});
   }
 
-  Future<void> _mark(String id) async {
-    try {
-      await widget.session.api.patch('/notificaciones/$id/leida', {});
-      if (mounted) _reload();
-    } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
-    }
+  Future<void> _open(Map<String, dynamic> requirement) async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => DocumentDetailPage(
+                session: widget.session,
+                requestId: widget.requestId,
+                requirement: requirement)));
+    if (mounted) _reload();
   }
 
-  Future<void> _markAll() async {
+  Future<void> _preview(String fileId) async {
     try {
-      await widget.session.api.post('/notificaciones/leer-todas', {});
-      if (mounted) _reload();
+      final signed =
+          followupObject(await widget.session.api.get('/archivos/$fileId/url'));
+      final url = Uri.tryParse(followupString(signed['url']));
+      if (url == null || !['http', 'https'].contains(url.scheme)) {
+        throw StateError('No se pudo recuperar el archivo.');
+      }
+      if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+        throw StateError('No se pudo abrir el archivo.');
+      }
     } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted) showMessage(context, e.toString());
     }
   }
 
   @override
   Widget build(BuildContext context) => ContigoScaffold(
-      title: 'Notificaciones',
-      child: FutureBuilder<dynamic>(
-          future: _future,
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done)
-              return const Center(child: CircularProgressIndicator());
-            if (snap.hasError)
-              return Center(child: ErrorNotice(snap.error.toString()));
-            final data = followupMap(snap.data);
-            final items = (data['datos'] as List? ?? [])
-                .whereType<Map>()
-                .map(followupMap)
-                .toList();
-            return RefreshIndicator(
+        title: 'Corrección de documento',
+        child: FutureBuilder<dynamic>(
+            future: _future,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snap.hasError) {
+                return Center(
+                    child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          ErrorNotice(snap.error.toString()),
+                          OutlinedButton.icon(
+                              onPressed: _reload,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Reintentar')),
+                        ])));
+              }
+              final requirements =
+                  followupObjects(followupObject(snap.data)['requisitos']);
+              final corrections =
+                  requirements.where(followupRequiresCorrection).toList();
+              return RefreshIndicator(
                 onRefresh: () async {
                   _reload();
                   await _future;
                 },
                 child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      const FamilyStepHeader(
-                          screen: 32,
-                          title: 'Notificaciones',
-                          subtitle: 'Avisos oficiales sobre tus solicitudes.',
-                          icon: Icons.notifications_active_outlined),
-                      const SizedBox(height: 12),
-                      Row(children: [
-                        Text('Sin leer: ${data['noLeidas'] ?? 0}'),
-                        const Spacer(),
-                        TextButton(
-                            onPressed: _markAll,
-                            child: const Text('Marcar todas leídas')),
-                      ]),
-                      if (items.isEmpty)
-                        const Text('No tienes notificaciones.'),
-                      ...items.map((item) => Card(
-                              child: ListTile(
-                            leading: Icon(
-                                item['leidaEn'] == null
-                                    ? Icons.notifications_active
-                                    : Icons.notifications_none,
-                                color: ContigoColors.vino),
-                            title: Text(
-                                (item['titulo'] ?? 'Notificación').toString()),
-                            subtitle: Text((item['cuerpo'] ?? '').toString()),
-                            trailing: item['leidaEn'] == null
-                                ? IconButton(
-                                    onPressed: () =>
-                                        _mark(item['id'].toString()),
-                                    icon: const Icon(Icons.done),
-                                    tooltip: 'Marcar como leída')
-                                : const Icon(Icons.check_circle_outline,
-                                    color: ContigoColors.verde),
-                          ))),
-                    ]));
-          }));
-}
-
-class FamilyHelpPage extends StatelessWidget {
-  final Session session;
-  const FamilyHelpPage({super.key, required this.session});
-  @override
-  Widget build(BuildContext context) => ContigoScaffold(
-      title: 'Ayuda',
-      child: FutureBuilder<dynamic>(
-          future: session.api.get('/ayuda/articulos'),
-          builder: (context, snapshot) {
-            final source = snapshot.data is List
-                ? snapshot.data as List
-                : (followupMap(snapshot.data)['datos'] as List? ?? []);
-            final articles = source.whereType<Map>().toList();
-            return ListView(padding: const EdgeInsets.all(18), children: [
-              const FamilyStepHeader(
-                  screen: 33,
-                  title: 'Ayuda y recursos',
-                  subtitle: 'Encuentra respuestas sobre tu solicitud.',
-                  icon: Icons.help_center_outlined),
-              const SizedBox(height: 14),
-              if (snapshot.connectionState != ConnectionState.done)
-                const LinearProgressIndicator(),
-              if (snapshot.hasError) ErrorNotice(snapshot.error.toString()),
-              if (snapshot.connectionState == ConnectionState.done &&
-                  articles.isEmpty &&
-                  !snapshot.hasError)
-                const ContigoPanel(
-                    color: ContigoColors.azul,
-                    child:
-                        Text('Todavía no hay artículos de ayuda disponibles.')),
-              ...articles.map((article) => Card(
-                      child: ExpansionTile(
-                    title: Text(
-                        (article['titulo'] ?? article['nombre'] ?? 'Ayuda')
-                            .toString()),
-                    children: [
-                      Padding(
-                          padding: const EdgeInsets.all(14),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    const FamilyStepHeader(
+                        screen: 34,
+                        title: 'Corrección de documento',
+                        subtitle: 'Reemplaza el archivo solicitado.',
+                        icon: Icons.camera_alt_outlined),
+                    const SizedBox(height: 12),
+                    if (corrections.isEmpty)
+                      const ContigoPanel(
+                          color: ContigoColors.verde,
                           child: Text(
-                              (article['contenido'] ?? article['resumen'] ?? '')
-                                  .toString()))
-                    ],
-                  ))),
-            ]);
-          }));
-}
+                              'No tienes documentos con nuevas capturas pendientes.')),
+                    for (final requirement in corrections)
+                      _correctionCard(requirement),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                        onPressed: () async {
+                          await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => DocumentsFlowPage(
+                                      session: widget.session,
+                                      requestId: widget.requestId,
+                                      caseCode: '')));
+                          if (mounted) _reload();
+                        },
+                        icon: const Icon(Icons.folder_open_outlined),
+                        label: const Text('Ver todos los documentos')),
+                  ],
+                ),
+              );
+            }),
+      );
 
-class FamilyDocumentCorrectionPage extends StatelessWidget {
-  final Session session;
-  final String requestId;
-  const FamilyDocumentCorrectionPage(
-      {super.key, required this.session, required this.requestId});
-  @override
-  Widget build(BuildContext context) => ContigoScaffold(
-      title: 'Corregir documento',
-      child: FutureBuilder<dynamic>(
-          future: session.api.get('/solicitudes/$requestId/documentos'),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError)
-              return Center(child: ErrorNotice(snapshot.error.toString()));
-            final info = followupMap(snapshot.data);
-            final docs = (info['requisitos'] as List? ?? [])
-                .whereType<Map>()
-                .map(followupMap)
-                .where((r) =>
-                    r['correccion'] != null || r['estado'] == 'RECHAZADO')
-                .toList();
-            return ListView(padding: const EdgeInsets.all(18), children: [
-              const FamilyStepHeader(
-                  screen: 34,
-                  title: 'Corrección de documento',
-                  subtitle:
-                      'Consulta los documentos que requieren una nueva fotografía.',
-                  icon: Icons.camera_alt_outlined),
-              const SizedBox(height: 14),
-              if (docs.isEmpty)
-                const ContigoPanel(
-                    color: ContigoColors.verde,
-                    child: Text(
-                        'No hay solicitudes de nueva captura registradas.')),
-              ...docs.map((doc) {
-                final type = followupMap(doc['tipoDocumento']);
-                final correction = followupMap(doc['correccion']);
-                return Card(
-                    child: ListTile(
-                  title: Text((type['nombre'] ?? type['codigo'] ?? 'Documento')
-                      .toString()),
-                  subtitle: Text((correction['motivo'] ??
-                          correction['detalle'] ??
-                          'Se requiere reemplazar la captura.')
-                      .toString()),
-                  trailing: const Icon(Icons.info_outline),
-                ));
-              }),
-              const SizedBox(height: 10),
-              const ContigoPanel(
-                  color: ContigoColors.azul,
-                  child: Text(
-                      'Para reemplazar las páginas, entra al módulo Documentos y captura una nueva versión.')),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                  onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => DocumentsFlowPage(
-                              session: session,
-                              requestId: requestId,
-                              caseCode: ''))),
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Ir a documentos')),
-            ]);
-          }));
+  Widget _correctionCard(Map<String, dynamic> requirement) {
+    final type = followupObject(requirement['tipoDocumento']);
+    final correction = followupObject(requirement['correccion']);
+    final name = followupString(type['nombre'], 'Documento');
+    final reason = followupString(
+        correction['motivo'], 'Este documento necesita una captura nueva.');
+    final observations = followupString(correction['observaciones']);
+    final fileId = followupFileId(requirement);
+    return Card(
+        child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ContigoPanel(
+            color: ContigoColors.amarillo,
+            child: Row(children: [
+              const Icon(Icons.warning_amber_rounded,
+                  color: ContigoColors.vino, size: 32),
+              const SizedBox(width: 9),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    const Text('Se necesita una nueva captura',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: ContigoColors.vinoOscuro)),
+                    Text(reason),
+                    if (observations.isNotEmpty) Text(observations),
+                  ])),
+            ])),
+        const SizedBox(height: 12),
+        ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.description_outlined,
+                color: ContigoColors.vino),
+            title: const Text('Documento:'),
+            subtitle: Text(name,
+                style: const TextStyle(fontWeight: FontWeight.bold))),
+        if (fileId != null) ...[
+          const Text('Archivo anterior:',
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          OutlinedButton.icon(
+              onPressed: () => _preview(fileId),
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text('Ver imagen o archivo enviado')),
+        ],
+        const SizedBox(height: 12),
+        ElevatedButton.icon(
+            onPressed: () => _open(requirement),
+            icon: const Icon(Icons.camera_alt_outlined),
+            label: const Text('Tomar nueva foto o elegir archivo')),
+      ]),
+    ));
+  }
 }
