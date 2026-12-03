@@ -39,6 +39,25 @@ pnpm dev
 
 Para probar desde un teléfono o emulador, ajusta `API_URL_PUBLICA` (por ejemplo `http://10.0.2.2:3000` en el emulador de Android): con ella se arman las URL firmadas de los archivos.
 
+### Datos de demostración
+
+`pnpm db:seed:demo` (después de `pnpm db:seed`, nunca en producción) carga todo ficticio:
+
+- **Usuarios** `*.demo@vanguardia.test` (tres familias, voluntario, coordinador y administrador) con la contraseña de `SEED_DEMO_CONTRASENA`.
+- **Seis casos con su expediente** según su estado: Ana (BORRADOR, secciones a medias), Luis (CAPTURA, fotos capturadas y lo demás pendiente), Sofía (EN_REVISION, expediente completo y documentos por validar), Mateo (EN_EVALUACION, listo para decidir la ruta), Valeria (DERIVADA_HN, con su derivación local) y Diego (ENVIADA al programa internacional, con paquete final y envío).
+- **Dos plantillas ficticias**: `demo_solicitud_internacional` (INTERNACIONAL, PDF rellenable con zonas de OCR, vinculada al tipo `solicitud_internacional`) y `demo_formulario_mexico` (MEXICO, por coordenadas). Cada página dice "DEMO — PLANTILLA FICTICIA, NO OFICIAL". No se agregan si ya hay una plantilla real activa para ese paquete.
+- **Archivos** (fotos y PDF) generados al sembrar, guardados con el almacenamiento activo bajo `demo/`.
+
+Para probar el paquete y el OCR, entra como coordinador y decide la ruta de Mateo: con MEXICO o INTERNACIONAL ya se puede generar el borrador y, con INTERNACIONAL, capturar `solicitud_internacional` dispara el OCR (con `pnpm worker` corriendo).
+
+Correrlo de nuevo no duplica nada. Para quitarlo todo, también los archivos en disco y lo que se hizo después con los casos y usuarios demo:
+
+```bash
+pnpm exec sequelize-cli db:seed:undo --seeders-path src/db/seeders-demo --seed 20261119000101-demo.js
+```
+
+Si un dato que no es de demostración depende de un usuario, plantilla o proveedor demo, no borra nada y lo explica: en ese caso usa `pnpm db:reset`. Con `s3` los objetos quedan en el bucket, sin fila que los referencie. Los códigos de caso (`HN-…`) no se reinician.
+
 ## Scripts
 
 | Script                                                                  | Qué hace                                                                                                              |
