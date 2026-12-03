@@ -4,12 +4,16 @@ import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+import 'coordinator_rules.dart';
+import 'coordinator_package_store.dart';
 
 Map<String, dynamic> _obj(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
 List<Map<String, dynamic>> _items(dynamic value) => value is List
     ? value.whereType<Map>().map(_obj).toList()
     : <Map<String, dynamic>>[];
+String _isoDay(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 String _str(dynamic value, [String fallback = 'No disponible']) =>
     value == null || value.toString().trim().isEmpty
         ? fallback
@@ -87,7 +91,12 @@ class _CoordinatorHomePageState extends State<CoordinatorHomePage> {
                         const SizedBox(height: 14),
                         if (snap.connectionState != ConnectionState.done)
                           const LinearProgressIndicator(),
-                        if (snap.hasError) ErrorNotice(snap.error.toString()),
+                        if (snap.hasError) ...[
+                          ErrorNotice(snap.error.toString()),
+                          TextButton(
+                              onPressed: _load,
+                              child: const Text('Reintentar')),
+                        ],
                         GridView.count(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
@@ -163,6 +172,8 @@ class CoordinatorCasesPage extends StatefulWidget {
 class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
   final search = TextEditingController();
   String state = '';
+  String destination = '';
+  int page = 1;
   late Future<dynamic> future;
   @override
   void initState() {
@@ -170,10 +181,10 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
     _load();
   }
 
-  void _load() {
-    final params = <String, String>{'limit': '50'};
-    if (search.text.trim().length >= 2) params['q'] = search.text.trim();
-    if (state.isNotEmpty) params['estado'] = state;
+  void _load({bool resetPage = false}) {
+    if (resetPage) page = 1;
+    final params = CoordinatorRules.boardQuery(
+        page: page, query: search.text, state: state, destination: destination);
     future = widget.session.api
         .get('/solicitudes?${Uri(queryParameters: params).query}');
     if (mounted) setState(() {});
@@ -196,7 +207,7 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
             controller: search,
             decoration:
                 fieldDecoration('Nombre del niño o código', icon: Icons.search),
-            onSubmitted: (_) => _load()),
+            onSubmitted: (_) => _load(resetPage: true)),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
             value: state,
@@ -215,11 +226,30 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
             ],
             onChanged: (v) {
               state = v ?? '';
-              _load();
+              _load(resetPage: true);
+            }),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+            initialValue: destination,
+            decoration: fieldDecoration('Destino'),
+            items: const [
+              DropdownMenuItem(value: '', child: Text('Todos')),
+              DropdownMenuItem(
+                  value: 'MEXICO', child: Text('Hospital Shriners México')),
+              DropdownMenuItem(
+                  value: 'INTERNACIONAL',
+                  child: Text('Programa internacional')),
+              DropdownMenuItem(value: 'HONDURAS', child: Text('Honduras')),
+              DropdownMenuItem(
+                  value: 'sin_decidir', child: Text('Sin decidir')),
+            ],
+            onChanged: (v) {
+              destination = v ?? '';
+              _load(resetPage: true);
             }),
         const SizedBox(height: 10),
         OutlinedButton.icon(
-            onPressed: _load,
+            onPressed: () => _load(resetPage: true),
             icon: const Icon(Icons.refresh),
             label: const Text('Buscar / actualizar')),
         FutureBuilder<dynamic>(
@@ -229,28 +259,71 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
                 return const LinearProgressIndicator();
               if (snap.hasError) return ErrorNotice(snap.error.toString());
               final cases = _items(_obj(snap.data)['datos']);
-              if (cases.isEmpty)
-                return const Padding(
-                    padding: EdgeInsets.all(14),
-                    child: Text('No se encontraron casos.'));
-              return Column(
-                  children: cases.map((c) {
-                final patient = _obj(c['paciente']);
-                final id = _str(c['id'], '');
-                return _link(
-                    _str(patient['nombreCompleto'], 'Paciente'),
-                    Icons.child_care_outlined,
-                    () => _go(
-                        context,
-                        CoordinatorCasePage(
-                            session: widget.session,
-                            requestId: id,
-                            code: _str(c['codigo'], ''),
-                            name: _str(patient['nombreCompleto'], 'Paciente'))),
-                    subtitle:
-                        '${_str(c['codigo'], '')} · ${_str(c['estado'])}\n'
-                        'En estado: ${_str(c['diasEnEstado'], '0')} días');
-              }).toList());
+              if (cases.isEmpty) {
+                return Column(children: [
+                  const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: Text('No se encontraron casos.')),
+                  if (page > 1)
+                    TextButton.icon(
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: () {
+                        page--;
+                        _load();
+                      },
+                      label: const Text('Página anterior'),
+                    ),
+                ]);
+              }
+              return Column(children: [
+                ...cases.map((c) {
+                  final patient = _obj(c['paciente']);
+                  final id = _str(c['id'], '');
+                  return _link(
+                      _str(patient['nombreCompleto'], 'Paciente'),
+                      Icons.child_care_outlined,
+                      () => _go(
+                          context,
+                          CoordinatorCasePage(
+                              session: widget.session,
+                              requestId: id,
+                              code: _str(c['codigo'], ''),
+                              name:
+                                  _str(patient['nombreCompleto'], 'Paciente'))),
+                      subtitle:
+                          '${_str(c['codigo'], '')} · ${_str(c['estado'])}\n'
+                          'En estado: ${_str(c['diasEnEstado'], '0')} días');
+                }),
+                const SizedBox(height: 10),
+                Builder(builder: (context) {
+                  final total = int.tryParse(
+                          _obj(_obj(snap.data)['paginacion'])['total']
+                                  ?.toString() ??
+                              '') ??
+                      cases.length;
+                  return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        OutlinedButton(
+                            onPressed: page <= 1
+                                ? null
+                                : () {
+                                    page--;
+                                    _load();
+                                  },
+                            child: const Text('Anterior')),
+                        Text('Página $page · $total casos'),
+                        OutlinedButton(
+                            onPressed: CoordinatorRules.hasMore(page, total)
+                                ? () {
+                                    page++;
+                                    _load();
+                                  }
+                                : null,
+                            child: const Text('Siguiente')),
+                      ]);
+                }),
+              ]);
             }),
       ]));
 }
@@ -309,6 +382,29 @@ class CoordinatorCasePage extends StatelessWidget {
                       fontWeight: FontWeight.bold, fontSize: 17)),
               Text('Caso $code')
             ])),
+        FutureBuilder<dynamic>(
+          future: session.api.get('/solicitudes/$requestId'),
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator();
+            }
+            if (snap.hasError) return ErrorNotice(snap.error.toString());
+            final data = _obj(snap.data);
+            final solicitud = _obj(data['solicitud']);
+            final estado = _str(solicitud['estado'], _str(data['estado'], ''));
+            return ContigoPanel(
+              color: ContigoColors.crema,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Estado del expediente: $estado',
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    if (solicitud['rutaDecidida'] != null)
+                      Text('Destino: ${_str(solicitud['rutaDecidida'])}'),
+                  ]),
+            );
+          },
+        ),
         const SizedBox(height: 12),
         _link(
             'Historia clínica',
@@ -591,6 +687,7 @@ class _CoordinatorDestinationPageState
   String route = 'MEXICO';
   String type = 'medico_evaluador';
   bool busy = false;
+  bool saved = false;
   late final Future<dynamic> suggested =
       widget.session.api.get('/solicitudes/${widget.requestId}/ruta-sugerida');
   @override
@@ -623,12 +720,10 @@ class _CoordinatorDestinationPageState
                       onPressed: () => Navigator.pop(c, true),
                       child: const Text('Registrar'))
                 ]));
-    if (yes != true || !mounted) return;
+    if (yes != true || !mounted || saved) return;
     setState(() => busy = true);
     try {
-      final now = DateTime.now();
-      final date =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final date = _isoDay(DateTime.now());
       await widget.session.api
           .post('/solicitudes/${widget.requestId}/evaluaciones', {
         'rutaDecidida': route,
@@ -638,7 +733,10 @@ class _CoordinatorDestinationPageState
         'tipoDictamen': type,
         'fechaDictamen': date,
       });
-      if (mounted) showMessage(context, 'Decisión de ruta registrada.');
+      if (mounted) {
+        setState(() => saved = true);
+        showMessage(context, 'Decisión de ruta registrada.');
+      }
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
     } finally {
@@ -710,9 +808,9 @@ class _CoordinatorDestinationPageState
                 'Justificación del dictamen (mín. 30 caracteres)')),
         const SizedBox(height: 16),
         FilledButton.icon(
-            onPressed: busy ? null : save,
+            onPressed: busy || saved ? null : save,
             icon: const Icon(Icons.check_circle_outline),
-            label: const Text('Confirmar destino')),
+            label: Text(saved ? 'Destino confirmado' : 'Confirmar destino')),
       ]));
 }
 
@@ -726,6 +824,20 @@ class CoordinatorPackagePage extends StatefulWidget {
 }
 
 class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
+  @override
+  void initState() {
+    super.initState();
+    _restorePackage();
+  }
+
+  Future<void> _restorePackage() async {
+    final id =
+        await CoordinatorPackageStore.read(widget.session, widget.requestId);
+    if (id == null || !mounted) return;
+    setState(() => packageId = id);
+    await refresh();
+  }
+
   String? packageId;
   Map<String, dynamic> package = {};
   bool busy = false;
@@ -735,6 +847,10 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
       final answer = _obj(await widget.session.api
           .post('/solicitudes/${widget.requestId}/paquetes', {'tipo': kind}));
       packageId = answer['id']?.toString();
+      if (packageId != null) {
+        await CoordinatorPackageStore.save(
+            widget.session, widget.requestId, packageId!);
+      }
       if (mounted) {
         showMessage(context, 'Paquete solicitado. Consulta su progreso.');
         setState(() {});
@@ -751,6 +867,9 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
     setState(() => busy = true);
     try {
       package = _obj(await widget.session.api.get('/paquetes/$packageId'));
+      if (package['solicitudId']?.toString() != widget.requestId) {
+        throw StateError('El paquete no corresponde a esta solicitud.');
+      }
       if (mounted) setState(() {});
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
@@ -781,31 +900,55 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
                 CoordinatorGeneratePage(onGenerate: generate, busy: busy))),
         if (packageId != null) ...[
           Text('Paquete: $packageId'),
+          TextButton.icon(
+            onPressed: busy
+                ? null
+                : () async {
+                    await CoordinatorPackageStore.clear(
+                        widget.session, widget.requestId);
+                    if (mounted)
+                      setState(() {
+                        packageId = null;
+                        package = {};
+                      });
+                  },
+            icon: const Icon(Icons.restart_alt),
+            label: const Text('Preparar otro paquete'),
+          ),
           OutlinedButton.icon(
               onPressed: busy ? null : refresh,
               icon: const Icon(Icons.sync),
               label: const Text('Actualizar progreso')),
           Text('Estado: ${_str(package['estado'], 'en_cola')}'),
           Text('Progreso: ${_str(package['progreso'], '0')} %'),
+          if (package['estado'] == 'fallido')
+            ErrorNotice(
+                'Falló la generación del PDF: ${_str(package['error'])}'),
           if (package['estado'] == 'listo')
+            _link('Revisar y confirmar el PDF', Icons.visibility_outlined,
+                () async {
+              await Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CoordinatorPackageReviewPage(
+                      session: widget.session,
+                      packageId: packageId!,
+                      package: package,
+                    ),
+                  ));
+              if (mounted) await refresh();
+            }),
+          if (CoordinatorRules.canRegisterShipment(package))
             _link(
-                'Revisar y confirmar el PDF',
-                Icons.visibility_outlined,
+                '49 · Registrar envío',
+                Icons.send_outlined,
                 () => _go(
                     context,
-                    CoordinatorPackageReviewPage(
+                    CoordinatorSendPage(
                         session: widget.session,
+                        requestId: widget.requestId,
                         packageId: packageId!,
-                        package: package))),
-          _link(
-              '49 · Registrar envío',
-              Icons.send_outlined,
-              () => _go(
-                  context,
-                  CoordinatorSendPage(
-                      session: widget.session,
-                      requestId: widget.requestId,
-                      packageId: packageId!))),
+                        destination: _str(package['paquete'], 'MEXICO')))),
         ],
         _link(
             '50 · Registrar respuesta',
@@ -943,7 +1086,16 @@ class _CoordinatorPackageReviewPageState
             subtitle: Text(_str(a['documento'], '')))),
         if (pageCount > 0) ...[
           const SizedBox(height: 12),
-          Text('Página $page de $pageCount · ${viewedPages.length} revisadas'),
+          ContigoPanel(
+              color: ContigoColors.rosa,
+              child: Column(children: [
+                const Icon(Icons.picture_as_pdf_outlined,
+                    size: 62, color: ContigoColors.vino),
+                Text(
+                    'Página $page de $pageCount · ${viewedPages.length} revisadas'),
+                const Text(
+                    'Abre cada página para revisar el contenido original del PDF.'),
+              ])),
           LinearProgressIndicator(value: viewedPages.length / pageCount),
           Row(children: [
             IconButton(
@@ -1003,18 +1155,21 @@ class _CoordinatorPackageReviewPageState
 
 class CoordinatorSendPage extends StatefulWidget {
   final Session session;
-  final String requestId, packageId;
+  final String requestId, packageId, destination;
   const CoordinatorSendPage(
       {super.key,
       required this.session,
       required this.requestId,
-      required this.packageId});
+      required this.packageId,
+      required this.destination});
   @override
   State<CoordinatorSendPage> createState() => _CoordinatorSendPageState();
 }
 
 class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
-  String destination = 'MEXICO', method = 'correo';
+  String method = 'correo';
+  DateTime selectedDate = DateTime.now();
+  bool sent = false;
   final guide = TextEditingController(), notes = TextEditingController();
   bool busy = false;
   @override
@@ -1040,20 +1195,22 @@ class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
                       child: const Text('Confirmar'))
                 ]));
     if (agreed != true || !mounted) return;
+    if (sent) return;
     setState(() => busy = true);
     try {
-      final now = DateTime.now();
-      final date =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final date = _isoDay(selectedDate);
       await widget.session.api.post('/solicitudes/${widget.requestId}/envios', {
         'paqueteId': widget.packageId,
-        'destino': destination,
+        'destino': widget.destination,
         'fecha': date,
         'metodo': method,
         if (guide.text.trim().isNotEmpty) 'guia': guide.text.trim(),
         if (notes.text.trim().isNotEmpty) 'observaciones': notes.text.trim(),
       });
-      if (mounted) showMessage(context, 'Envío registrado.');
+      if (mounted) {
+        setState(() => sent = true);
+        showMessage(context, 'Envío registrado.');
+      }
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
     } finally {
@@ -1073,17 +1230,26 @@ class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
             child: Text(
                 'El backend no envía automáticamente documentos a Shriners. Esta pantalla registra un envío que ya ocurrió.')),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-            value: destination,
-            decoration: fieldDecoration('Destino'),
-            items: const [
-              DropdownMenuItem(
-                  value: 'MEXICO', child: Text('Hospital Shriners México')),
-              DropdownMenuItem(
-                  value: 'INTERNACIONAL',
-                  child: Text('Programa internacional')),
-            ],
-            onChanged: (v) => setState(() => destination = v ?? destination)),
+        ContigoPanel(
+            color: ContigoColors.rosa,
+            child: Text(
+                'Destino confirmado del paquete: ${widget.destination == 'MEXICO' ? 'Hospital Shriners México' : 'Programa internacional'}')),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.event),
+          label: Text('Fecha del envío: ${_isoDay(selectedDate)}'),
+          onPressed: busy || sent
+              ? null
+              : () async {
+                  final chosen = await showDatePicker(
+                      context: context,
+                      initialDate: selectedDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now());
+                  if (chosen != null && mounted)
+                    setState(() => selectedDate = chosen);
+                },
+        ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
             value: method,
@@ -1108,8 +1274,8 @@ class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
             decoration: fieldDecoration('Observaciones (opcional)')),
         const SizedBox(height: 14),
         FilledButton(
-            onPressed: busy ? null : send,
-            child: const Text('Registrar envío')),
+            onPressed: busy || sent ? null : send,
+            child: Text(sent ? 'Envío registrado' : 'Registrar envío')),
       ]));
 }
 
@@ -1126,6 +1292,8 @@ class CoordinatorResponsePage extends StatefulWidget {
 class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
   String result = 'informacion_adicional';
   bool busy = false;
+  bool saved = false;
+  DateTime selectedDate = DateTime.now();
   final notes = TextEditingController();
   @override
   void dispose() {
@@ -1148,19 +1316,20 @@ class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
                       onPressed: () => Navigator.pop(c, true),
                       child: const Text('Registrar'))
                 ]));
-    if (yes != true || !mounted) return;
+    if (yes != true || !mounted || saved) return;
     setState(() => busy = true);
     try {
-      final now = DateTime.now();
-      final date =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final date = _isoDay(selectedDate);
       await widget.session.api
           .post('/solicitudes/${widget.requestId}/respuestas', {
         'fecha': date,
         'resultado': result,
         if (notes.text.trim().isNotEmpty) 'observaciones': notes.text.trim(),
       });
-      if (mounted) showMessage(context, 'Respuesta registrada.');
+      if (mounted) {
+        setState(() => saved = true);
+        showMessage(context, 'Respuesta registrada.');
+      }
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
     } finally {
@@ -1177,6 +1346,22 @@ class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
             'Registrar respuesta',
             'Registra la respuesta comunicada por Shriners.',
             Icons.mark_email_read_outlined),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.event),
+          label: Text('Fecha de respuesta: ${_isoDay(selectedDate)}'),
+          onPressed: busy || saved
+              ? null
+              : () async {
+                  final chosen = await showDatePicker(
+                      context: context,
+                      initialDate: selectedDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now());
+                  if (chosen != null && mounted)
+                    setState(() => selectedDate = chosen);
+                },
+        ),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
             value: result,
@@ -1201,7 +1386,7 @@ class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
                 'Registrar una respuesta no equivale a prometer atención. Solo registra lo que fue comunicado oficialmente.')),
         const SizedBox(height: 14),
         FilledButton(
-            onPressed: busy ? null : save,
-            child: const Text('Guardar respuesta')),
+            onPressed: busy || saved ? null : save,
+            child: Text(saved ? 'Respuesta registrada' : 'Guardar respuesta')),
       ]));
 }
