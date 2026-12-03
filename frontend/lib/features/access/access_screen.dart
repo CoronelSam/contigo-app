@@ -10,8 +10,10 @@ class AccessScreen extends StatefulWidget {
   final Session session;
   // El correo de recuperación abre esta vista con un token de un solo uso.
   final String? initialRecoveryToken;
+  final bool invitation;
+  final int initialStep;
   const AccessScreen(
-      {super.key, required this.session, this.initialRecoveryToken});
+      {super.key, required this.session, this.initialRecoveryToken, this.invitation = false, this.initialStep = 0});
 
   @override
   State<AccessScreen> createState() => _AccessScreenState();
@@ -39,6 +41,7 @@ class _AccessScreenState extends State<AccessScreen> {
   @override
   void initState() {
     super.initState();
+    step = widget.initialStep;
     final token = widget.initialRecoveryToken;
     if (token != null && token.trim().isNotEmpty) {
       recoveryToken.text = token.trim();
@@ -129,8 +132,8 @@ class _AccessScreenState extends State<AccessScreen> {
           suffixIcon: secret
               ? IconButton(
                   tooltip: visibility == true
-                      ? 'Ocultar contraseña'
-                      : 'Mostrar contraseña',
+                      ? ContigoLanguage.translate('Ocultar contraseña')
+                      : ContigoLanguage.translate('Mostrar contraseña'),
                   onPressed: toggle,
                   icon: Icon(
                       visibility == true
@@ -222,10 +225,10 @@ class _AccessScreenState extends State<AccessScreen> {
                     child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const _VanguardiaMark(size: 74, color: Colors.white),
+                          const _ContigoMark(size: 74, color: Colors.white),
                           const SizedBox(height: 8),
                           const FittedBox(
-                              child: ContigoText('Vanguardia™',
+                              child: ContigoText('CONTIGO',
                                   style: TextStyle(
                                       fontSize: 38,
                                       fontWeight: FontWeight.w900,
@@ -364,7 +367,7 @@ class _AccessScreenState extends State<AccessScreen> {
       2 => 'Iniciar sesión',
       3 => 'Crear cuenta',
       4 => 'Recuperar contraseña',
-      _ => 'Nueva contraseña',
+      _ => widget.invitation ? 'Activar cuenta' : 'Nueva contraseña',
     };
     final page = switch (step) {
       2 => _loginFields(),
@@ -452,7 +455,7 @@ class _AccessScreenState extends State<AccessScreen> {
             validator: (s) => RegExp(r'^(\+504|504)?\d{8}$')
                     .hasMatch((s ?? '').replaceAll(RegExp(r'[\s().-]'), ''))
                 ? null
-                : 'Ingresa un teléfono hondureño válido'),
+                : ContigoLanguage.translate('Ingresa un teléfono hondureño válido')),
         input(mail, 'Correo electrónico', Icons.mail_outline,
             keyboard: TextInputType.emailAddress, validator: emailField),
         input(pass, 'Contraseña', Icons.lock_outline,
@@ -465,7 +468,7 @@ class _AccessScreenState extends State<AccessScreen> {
             visibility: showConfirm,
             toggle: () => setState(() => showConfirm = !showConfirm),
             validator: (s) =>
-                s == pass.text ? null : 'Las contraseñas no coinciden'),
+                s == pass.text ? null : ContigoLanguage.translate('Las contraseñas no coinciden')),
         LegalAcceptanceFields(
             disabled: loading,
             onChanged: (value) => setState(() => accepts = value)),
@@ -521,8 +524,10 @@ class _AccessScreenState extends State<AccessScreen> {
 
   Widget _resetFields() =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const ContigoText(
-            'Ingresa el token recibido por correo y crea una contraseña nueva.',
+        ContigoText(
+            widget.invitation
+                ? 'Crea la contraseña para activar tu cuenta de personal.'
+                : 'Ingresa el token recibido por correo y crea una contraseña nueva.',
             textAlign: TextAlign.center),
         const SizedBox(height: 24),
         input(recoveryToken, 'Token de recuperación', Icons.key_outlined,
@@ -531,7 +536,7 @@ class _AccessScreenState extends State<AccessScreen> {
         input(newPassword, 'Contraseña nueva', Icons.lock_outline,
             secret: true, validator: passwordField),
         const SizedBox(height: 12),
-        primary('Cambiar contraseña', () {
+        primary(widget.invitation ? 'Activar cuenta' : 'Cambiar contraseña', () {
           if (!(formKey.currentState?.validate() ?? false)) return;
           submit(() async {
             await widget.session.api.post('/auth/password/reset', {
@@ -542,7 +547,9 @@ class _AccessScreenState extends State<AccessScreen> {
             recoveryToken.clear();
             newPassword.clear();
             go(2);
-            showMessage(context, 'Contraseña actualizada. Inicia sesión.');
+            showMessage(context, widget.invitation
+                ? 'Cuenta activada. Inicia sesión.'
+                : 'Contraseña actualizada. Inicia sesión.');
           });
         }),
       ]);
@@ -641,13 +648,13 @@ class ContigoBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Row(mainAxisSize: MainAxisSize.min, children: [
-        const _VanguardiaMark(size: 45, color: ContigoColors.vino),
+        const _ContigoMark(size: 45, color: ContigoColors.vino),
         const SizedBox(width: 8),
         Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              ContigoText('Vanguardia',
+              ContigoText('CONTIGO',
                   style: TextStyle(
                       fontWeight: FontWeight.w900,
                       color: dark ? Colors.black87 : ContigoColors.vino,
@@ -659,10 +666,10 @@ class ContigoBrand extends StatelessWidget {
       ]);
 }
 
-class _VanguardiaMark extends StatelessWidget {
+class _ContigoMark extends StatelessWidget {
   final double size;
   final Color color;
-  const _VanguardiaMark({required this.size, required this.color});
+  const _ContigoMark({required this.size, required this.color});
 
   @override
   Widget build(BuildContext context) => Container(

@@ -47,7 +47,10 @@ class _PatientsPageState extends State<PatientsPage> {
       final detail = await widget.session.api.get('/pacientes/$id');
       if (!mounted || detail is! Map) return;
       final patient = Map<String, dynamic>.from(detail);
-      if (patient['id'] == null) return;
+      if (patient['id']?.toString() != id) {
+        await SelectedPatientStore.clear(widget.session);
+        return;
+      }
       // El detalle no incluye ultimaSolicitud: se consulta al continuar.
       setState(() => selectedPatient = patient);
     } catch (_) {
@@ -297,7 +300,7 @@ class _PatientFormState extends State<PatientForm> {
   String sex = 'femenino';
   String? department, town, error;
   List<Map<String, dynamic>> departments = [], towns = [];
-  bool saving = false, loadingTowns = false;
+  bool saving = false, loadingTowns = false, loadingDepartments = false;
 
   @override
   void initState() { super.initState(); _departments(); }
@@ -307,14 +310,21 @@ class _PatientFormState extends State<PatientForm> {
     super.dispose();
   }
   Future<void> _departments() async {
+    if (loadingDepartments) return;
+    setState(() { loadingDepartments = true; error = null; });
     try {
       final result = await widget.session.api.get('/catalogos/departamentos');
-      if (mounted) setState(() => departments =
-          (result as List).map((e) => Map<String, dynamic>.from(e as Map)).toList());
-    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+      if (!mounted) return;
+      setState(() => departments = (result as List)
+          .map((e) => Map<String, dynamic>.from(e as Map)).toList());
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => loadingDepartments = false);
+    }
   }
   Future<void> _towns(String code) async {
-    setState(() { department = code; town = null; towns = []; loadingTowns = true; });
+    setState(() { department = code; town = null; towns = []; loadingTowns = true; error = null; });
     try {
       final result = await widget.session.api.get('/catalogos/departamentos/$code/municipios');
       if (mounted && department == code) setState(() => towns =
@@ -326,9 +336,10 @@ class _PatientFormState extends State<PatientForm> {
       '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   Future<void> _save({bool confirmDuplicate = false}) async {
+    if (saving || loadingDepartments || loadingTowns || departments.isEmpty) return;
     if (!form.currentState!.validate()) return;
     if (birth == null || department == null || town == null) {
-      setState(() => error = 'Selecciona fecha de nacimiento, departamento y municipio.');
+      setState(() => error = ContigoLanguage.translate('Selecciona fecha de nacimiento, departamento y municipio.'));
       return;
     }
     setState(() { saving = true; error = null; });
@@ -404,19 +415,32 @@ class _PatientFormState extends State<PatientForm> {
             DropdownMenuItem(value: 'masculino', child: ContigoText('Masculino')),
           ], onChanged: (v) { if (v != null) setState(() => sex = v); }),
         const SizedBox(height: 12),
+        if (loadingDepartments) const LinearProgressIndicator(),
+        if (!loadingDepartments && departments.isEmpty) ...[
+          const ContigoText('No se pudieron cargar los departamentos.',
+            textAlign: TextAlign.center),
+          TextButton.icon(onPressed: _departments,
+            icon: const Icon(Icons.refresh), label: const ContigoText('Reintentar')),
+        ],
         DropdownButtonFormField<String>(initialValue: department,
           isExpanded: true, decoration: fieldDecoration('Departamento *', icon: Icons.location_on_outlined),
           items: [for (final d in departments) DropdownMenuItem(
             value: d['codigo'].toString(), child: ContigoText(d['nombre'].toString()))],
-          onChanged: (v) { if (v != null) _towns(v); }),
+          onChanged: loadingDepartments ? null : (v) { if (v != null) _towns(v); }),
         const SizedBox(height: 12),
         if (loadingTowns) const LinearProgressIndicator(),
+        if (!loadingTowns && department != null && towns.isEmpty) ...[
+          const ContigoText('No se pudieron cargar los municipios.',
+            textAlign: TextAlign.center),
+          TextButton.icon(onPressed: () => _towns(department!),
+            icon: const Icon(Icons.refresh), label: const ContigoText('Reintentar')),
+        ],
         DropdownButtonFormField<String>(key: ValueKey(department),
           initialValue: town, isExpanded: true,
           decoration: fieldDecoration('Municipio *', icon: Icons.location_on_outlined),
           items: [for (final m in towns) DropdownMenuItem(
             value: m['codigo'].toString(), child: ContigoText(m['nombre'].toString()))],
-          onChanged: (v) => setState(() => town = v)),
+          onChanged: loadingTowns ? null : (v) => setState(() => town = v)),
         const SizedBox(height: 12),
         FamilyInput(controller: address, hint: 'Dirección *', icon: Icons.home_outlined),
       ])),
@@ -424,7 +448,8 @@ class _PatientFormState extends State<PatientForm> {
       if (saving) const LinearProgressIndicator(),
       const SizedBox(height: 10),
       FamilyPrimaryButton(label: 'Continuar',
-        onPressed: saving ? null : _save),
+        onPressed: saving || loadingTowns || loadingDepartments || departments.isEmpty
+            ? null : _save),
     ]),
   );
 }
@@ -448,7 +473,7 @@ class _GuardianFormState extends State<GuardianForm> {
   final address = TextEditingController();
   String? relationship, error;
   List<Map<String, dynamic>> relationships = [];
-  bool confirmLegal = false, busy = false;
+  bool confirmLegal = false, busy = false, loadingRelationships = false;
   bool addOtherGuardian = false;
 
   @override
@@ -459,6 +484,8 @@ class _GuardianFormState extends State<GuardianForm> {
     email.dispose(); address.dispose(); super.dispose();
   }
   Future<void> _load() async {
+    if (loadingRelationships) return;
+    setState(() { loadingRelationships = true; error = null; });
     try {
       final profile = await widget.session.api.get('/me');
       final catalog = await widget.session.api.get('/catalogos/parentesco');
@@ -469,7 +496,11 @@ class _GuardianFormState extends State<GuardianForm> {
       email.text = profile['correo']?.toString() ?? '';
       setState(() => relationships =
           (catalog as List).map((e) => Map<String, dynamic>.from(e as Map)).toList());
-    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => loadingRelationships = false);
+    }
   }
   Widget _entry(TextEditingController controller, String label,
       {bool mandatory = true, TextInputType? keyboard}) =>
@@ -483,22 +514,23 @@ class _GuardianFormState extends State<GuardianForm> {
           ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9+]'))] : null,
         validator: (v) {
           final value = v?.trim() ?? '';
-          if (mandatory && value.isEmpty) return 'Campo obligatorio';
+          if (mandatory && value.isEmpty) return ContigoLanguage.translate('Campo obligatorio');
           if (controller == phone && value.isNotEmpty &&
               !RegExp(r'^(\+504)?[0-9]{8}$').hasMatch(value)) {
-            return 'Ingresa ocho dígitos (opcional +504)';
+            return ContigoLanguage.translate('Ingresa ocho dígitos (opcional +504)');
           }
           if (controller == email && value.isNotEmpty &&
               !RegExp(r'^[^@ ]+@[^@ ]+\.[^@ ]+$').hasMatch(value)) {
-            return 'Correo electrónico inválido';
+            return ContigoLanguage.translate('Correo electrónico inválido');
           }
           return null;
         }));
 
   Future<void> _save() async {
+    if (busy || loadingRelationships || relationships.isEmpty) return;
     if (!form.currentState!.validate()) return;
     if (relationship == null || !confirmLegal) {
-      setState(() => error = 'Selecciona el parentesco y confirma tu responsabilidad legal.');
+      setState(() => error = ContigoLanguage.translate('Selecciona el parentesco y confirma tu responsabilidad legal.'));
       return;
     }
     setState(() { busy = true; error = null; });
@@ -535,11 +567,17 @@ class _GuardianFormState extends State<GuardianForm> {
       Form(key: form, child: Column(children: [
         _entry(names, 'Nombres *'),
         _entry(surnames, 'Apellidos *'),
+        if (loadingRelationships) const LinearProgressIndicator(),
+        if (!loadingRelationships && relationships.isEmpty) ...[
+          const ContigoText('No se pudieron cargar los parentescos.'),
+          TextButton.icon(onPressed: _load,
+            icon: const Icon(Icons.refresh), label: const ContigoText('Reintentar')),
+        ],
         DropdownButtonFormField<String>(initialValue: relationship,
           isExpanded: true, decoration: fieldDecoration('Parentesco *'),
           items: [for (final r in relationships) DropdownMenuItem(
             value: r['codigo'].toString(), child: ContigoText(r['etiqueta'].toString()))],
-          onChanged: (v) => setState(() => relationship = v)),
+          onChanged: loadingRelationships ? null : (v) => setState(() => relationship = v)),
         const SizedBox(height: 12),
         _entry(phone, 'Teléfono (+504) *',
           keyboard: TextInputType.phone),
@@ -569,7 +607,7 @@ class _GuardianFormState extends State<GuardianForm> {
       if (busy) const LinearProgressIndicator(),
       const SizedBox(height: 12),
       FamilyPrimaryButton(label: 'Guardar y continuar',
-        onPressed: busy ? null : _save),
+        onPressed: busy || loadingRelationships || relationships.isEmpty ? null : _save),
     ]),
   );
 }
@@ -594,16 +632,23 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
   final address = TextEditingController();
   List<Map<String, dynamic>> relationships = [];
   String? relationship, error;
-  bool busy = false;
+  bool busy = false, loadingRelationships = false;
+  bool additionalLegal = false;
   @override
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
+    if (loadingRelationships) return;
+    setState(() { loadingRelationships = true; error = null; });
     try {
       final result = await widget.session.api.get('/catalogos/parentesco');
       if (!mounted) return;
       setState(() => relationships = (result as List)
         .map((e) => Map<String, dynamic>.from(e as Map)).toList());
-    } catch (e) { if (mounted) setState(() => error = '$e'); }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => loadingRelationships = false);
+    }
   }
   @override
   void dispose() {
@@ -615,9 +660,10 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
       session: widget.session, patientId: widget.patientId,
       patientName: widget.childName)));
   Future<void> _save() async {
+    if (busy || loadingRelationships || relationships.isEmpty) return;
     if (!(form.currentState?.validate() ?? false)) return;
     if (relationship == null) {
-      setState(() => error = 'Selecciona el parentesco.');
+      setState(() => error = ContigoLanguage.translate('Selecciona el parentesco.'));
       return;
     }
     setState(() { busy = true; error = null; });
@@ -627,7 +673,8 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
         'nombres': names.text.trim(), 'apellidos': surnames.text.trim(),
         'parentesco': relationship, 'telefono': phone.text.trim(),
         'correo': email.text.trim(), 'direccion': address.text.trim(),
-        'esResponsableLegal': false,
+        'esResponsableLegal': additionalLegal,
+        if (additionalLegal) 'confirmoResponsableLegal': true,
       });
       if (mounted) _next();
     } catch (e) {
@@ -647,13 +694,19 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
       Form(key: form, child: Column(children: [
         FamilyInput(controller: names, hint: 'Nombres *', icon: Icons.person_outline),
         FamilyInput(controller: surnames, hint: 'Apellidos *', icon: Icons.person_outline),
+        if (loadingRelationships) const LinearProgressIndicator(),
+        if (!loadingRelationships && relationships.isEmpty) ...[
+          const ContigoText('No se pudieron cargar los parentescos.'),
+          TextButton.icon(onPressed: _load,
+            icon: const Icon(Icons.refresh), label: const ContigoText('Reintentar')),
+        ],
         DropdownButtonFormField<String>(initialValue: relationship,
           decoration: fieldDecoration('Parentesco *', icon: Icons.people_outline),
           isExpanded: true,
           items: [for (final item in relationships) DropdownMenuItem(
             value: item['codigo'].toString(),
             child: ContigoText(item['etiqueta'].toString()))],
-          onChanged: busy ? null : (v) => setState(() => relationship = v)),
+          onChanged: busy || loadingRelationships ? null : (v) => setState(() => relationship = v)),
         const SizedBox(height: 10),
         FamilyInput(controller: phone, hint: 'Teléfono (+504) *',
           icon: Icons.phone_outlined, keyboard: TextInputType.phone,
@@ -665,11 +718,20 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
             .hasMatch(v?.trim() ?? '') ? null : 'Correo inválido'),
         FamilyInput(controller: address, hint: 'Dirección *', icon: Icons.home_outlined),
       ])),
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        value: additionalLegal,
+        onChanged: busy ? null : (value) => setState(
+          () => additionalLegal = value ?? false),
+        title: const ContigoText(
+          'Confirmo que este tutor también es responsable legal del niño o niña.'),
+      ),
       if (error != null) ErrorNotice(error!),
       if (busy) const LinearProgressIndicator(),
       const SizedBox(height: 8),
       FamilyPrimaryButton(label: 'Guardar tutor y continuar',
-        onPressed: busy ? null : _save),
+        onPressed: busy || loadingRelationships || relationships.isEmpty ? null : _save),
       TextButton(onPressed: busy ? null : _next,
         child: const ContigoText('Omitir tutor adicional')),
     ]),

@@ -73,7 +73,7 @@ class _FamilyHomeState extends State<FamilyHome> {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  ContigoText('Vanguardia',
+                                  ContigoText('CONTIGO',
                                       style: TextStyle(
                                           color: Colors.white,
                                           fontSize: 22,

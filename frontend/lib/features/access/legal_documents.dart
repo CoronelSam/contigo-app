@@ -48,7 +48,7 @@ class _LegalAcceptanceFieldsState extends State<LegalAcceptanceFields> {
     if (!launched) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content:
-            Text('No se pudo abrir el documento legal. Intenta nuevamente.'),
+            ContigoText('No se pudo abrir el documento legal. Intenta nuevamente.'),
       ));
       return;
     }
@@ -105,9 +105,9 @@ class _LegalAcceptanceFieldsState extends State<LegalAcceptanceFields> {
         controlAffinity: ListTileControlAffinity.leading,
         activeColor: const Color(0xFF941638),
         title: const ContigoText('Acepto términos y privacidad'),
-        subtitle: Text(!termsOpened || !privacyOpened
+        subtitle: ContigoText(!termsOpened || !privacyOpened
             ? 'Abre los dos documentos para habilitar la aceptación.'
-            : 'Versión: ${ContigoLegalDocuments.version}'),
+            : '${ContigoLanguage.translate('Versión:')} ${ContigoLegalDocuments.version}'),
         value: accepted,
         onChanged: widget.disabled || !termsOpened || !privacyOpened
             ? null

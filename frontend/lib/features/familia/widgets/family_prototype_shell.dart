@@ -28,7 +28,7 @@ class FamilyPrototypeShell extends StatelessWidget {
             IconButton(onPressed: () => Navigator.maybePop(context),
               icon: const Icon(Icons.arrow_back_ios_new_rounded,
                 size: 20, color: Colors.white),
-              tooltip: 'Volver'),
+              tooltip: ContigoLanguage.translate('Volver')),
             Expanded(child: ContigoText(title, textAlign: TextAlign.center,
               maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 19,

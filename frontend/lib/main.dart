@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'core/auth/session.dart';
 import 'core/theme/contigo_theme.dart';
 import 'features/access/access_screen.dart';
+import 'features/access/email_verification_page.dart';
 import 'features/home/family_home.dart';
 import 'features/voluntario/volunteer_flow.dart';
 import 'features/coordinador/coordinator_flow.dart';
@@ -52,6 +53,15 @@ class _ContigoAppState extends State<ContigoApp> {
               final destination = uri.pathSegments.isNotEmpty
                   ? uri.pathSegments.last
                   : uri.host;
+              if (destination == 'verificar-correo') {
+                final token = uri.queryParameters['token'];
+                if (token == null || token.trim().isEmpty) return null;
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (_) => EmailVerificationPage(
+                    session: session, token: token),
+                );
+              }
               if (destination == 'restablecer-contrasena' ||
                   destination == 'aceptar-invitacion') {
                 final token = uri.queryParameters['token'];
@@ -61,6 +71,7 @@ class _ContigoAppState extends State<ContigoApp> {
                   builder: (_) => AccessScreen(
                     session: session,
                     initialRecoveryToken: token,
+                    invitation: destination == 'aceptar-invitacion',
                   ),
                 );
               }

@@ -40,11 +40,29 @@ class ContigoLanguage {
     if (spanish.startsWith('Niño seleccionado: ')) {
       return 'Selected child: ${spanish.substring('Niño seleccionado: '.length)}';
     }
+    if (spanish.startsWith('Nacimiento: ')) {
+      return 'Date of birth: ${spanish.substring('Nacimiento: '.length)}';
+    }
+    if (spanish.startsWith('Solicitud ') && spanish.length > 10) {
+      return 'Request ${spanish.substring('Solicitud '.length)}';
+    }
+    if (spanish.startsWith('Tu expediente está en estado ')) {
+      final prefix = 'Tu expediente está en estado ';
+      return 'Your case is in status ${spanish.substring(prefix.length)}';
+    }
     return spanish;
   }
 
   static const Map<String, String> english = {
     'Comenzar': 'Get started',
+    'Activar cuenta': 'Activate account',
+    'Confirmo que este tutor también es responsable legal del niño o niña.': 'I confirm that this guardian is also a legal guardian of the child.',
+    'Verificando tu correo...': 'Verifying your email...',
+    'No se pudo verificar tu correo.': 'Could not verify your email address.',
+    'Crea la contraseña para activar tu cuenta de personal.': 'Create a password to activate your staff account.',
+    'Cuenta activada. Inicia sesión.': 'Account activated. Please sign in.',
+    'Abre los dos documentos para habilitar la aceptación.': 'Open both documents to enable acceptance.',
+    'No se pudo abrir el documento legal. Intenta nuevamente.': 'Could not open the legal document. Please try again.',
     'Selecciona tu\nidioma': 'Choose your\nlanguage',
     'Selecciona tu idioma': 'Choose your language',
     'Continuar': 'Continue',
@@ -222,6 +240,26 @@ class ContigoLanguage {
     'Borrador': 'Draft',
     'Documentos pendientes': 'Documents pending',
     'En revisión': 'Under review',
+    'No se pudieron cargar los departamentos.': 'Could not load departments.',
+    'No se pudieron cargar los municipios.': 'Could not load municipalities.',
+    'No se pudieron cargar los parentescos.': 'Could not load relationships.',
+    'Selecciona fecha de nacimiento, departamento y municipio.':
+        'Select a date of birth, department, and municipality.',
+    'Confirmo que este tutor también es responsable legal del niño o niña.':
+        'I confirm that this guardian is also the child’s legal guardian.',
+    'Ingresa un teléfono válido': 'Enter a valid phone number',
+    'Verificando tu correo...': 'Verifying your email...',
+    'No se pudo verificar tu correo.': 'Could not verify your email.',
+    'Activar cuenta': 'Activate account',
+    'Verificar': 'Verify',
+    'Español': 'Spanish',
+    'English': 'English',
+    'Contraseña actualizada': 'Password updated',
+    'No se pudo abrir el documento legal. Intenta nuevamente.':
+        'Could not open the legal document. Please try again.',
+    'Abre los dos documentos para habilitar la aceptación.':
+        'Open both documents before accepting.',
+    'Versión:': 'Version:',
   };
 }
 

@@ -263,10 +263,16 @@ class _NewRequestPageState extends State<NewRequestPage> {
     color: color, borderRadius: BorderRadius.circular(16),
     child: InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: saving || loading || !canEdit ? null : () async {
-        setState(() => selected = value);
-        await _choose();
-      },
+      onTap: saving || loading || (!canEdit && loadedMode != value)
+          ? null
+          : () async {
+              if (!canEdit) {
+                await _continueFlow();
+                return;
+              }
+              setState(() => selected = value);
+              await _choose();
+            },
       child: Container(padding: const EdgeInsets.all(15),
         constraints: const BoxConstraints(minHeight: 91),
         child: Row(children: [

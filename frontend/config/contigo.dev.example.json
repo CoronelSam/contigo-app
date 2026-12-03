@@ -1,0 +1,6 @@
+{
+  "API_BASE_URL": "http://127.0.0.1:3000/api/v1",
+  "CONTIGO_TERMS_URL": "",
+  "CONTIGO_PRIVACY_URL": "",
+  "CONTIGO_TERMS_VERSION": ""
+}
