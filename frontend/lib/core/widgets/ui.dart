@@ -1,3 +1,4 @@
+import '../i18n/contigo_language.dart';
 import 'package:flutter/material.dart';
 import '../theme/contigo_theme.dart';
 
@@ -12,10 +13,15 @@ class ContigoScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        if (title != 'CONTIGO') const Text('CONTIGO · Shriners Honduras',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w400)),
+      title: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.favorite_rounded, color: Colors.white, size: 22),
+        const SizedBox(width: 8),
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('CONTIGO', style: TextStyle(fontSize: 17,
+              fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+          const Text('Shriners Honduras', style: TextStyle(
+              fontSize: 10, fontWeight: FontWeight.w400)),
+        ]),
       ]),
       actions: actions,
       flexibleSpace: const DecoratedBox(decoration: BoxDecoration(
@@ -47,14 +53,14 @@ class ErrorNotice extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: ContigoPanel(color: ContigoColors.rosa,
-      child: Text(text, style: const TextStyle(color: ContigoColors.vinoOscuro))),
+      child: ContigoText(text, style: const TextStyle(color: ContigoColors.vinoOscuro))),
   );
 }
 
 void showMessage(BuildContext context, String text) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: ContigoText(text)));
 }
 
 InputDecoration fieldDecoration(String label, {IconData? icon}) => InputDecoration(
-  labelText: label, prefixIcon: icon == null ? null : Icon(icon, color: ContigoColors.vino),
+  labelText: ContigoLanguage.translate(label), prefixIcon: icon == null ? null : Icon(icon, color: ContigoColors.vino),
 );

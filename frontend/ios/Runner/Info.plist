@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>CONTIGO necesita acceder a la cámara para fotografiar documentos de la solicitud.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CONTIGO necesita seleccionar fotografías de documentos desde tu biblioteca.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

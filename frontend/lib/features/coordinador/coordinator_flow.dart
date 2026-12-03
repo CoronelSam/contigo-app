@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
@@ -842,7 +843,7 @@ class CoordinatorGeneratePage extends StatelessWidget {
       ]));
 }
 
-class CoordinatorPackageReviewPage extends StatelessWidget {
+class CoordinatorPackageReviewPage extends StatefulWidget {
   final Session session;
   final String packageId;
   final Map<String, dynamic> package;
@@ -851,6 +852,80 @@ class CoordinatorPackageReviewPage extends StatelessWidget {
       required this.session,
       required this.packageId,
       required this.package});
+
+  @override
+  State<CoordinatorPackageReviewPage> createState() =>
+      _CoordinatorPackageReviewPageState();
+}
+
+class _CoordinatorPackageReviewPageState
+    extends State<CoordinatorPackageReviewPage> {
+  int page = 1;
+  bool busy = false;
+  final Set<int> viewedPages = {};
+  String? error;
+  String? fullPdfUrl;
+
+  int get pageCount =>
+      int.tryParse(widget.package['numeroPaginas']?.toString() ?? '') ?? 0;
+
+  Future<void> _openPage() async {
+    if (busy || pageCount == 0) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final result = _obj(await widget.session.api
+          .get('/paquetes/${widget.packageId}/paginas/$page'));
+      final address = result['url']?.toString() ?? '';
+      if (address.isEmpty ||
+          !await launchUrl(Uri.parse(address),
+              mode: LaunchMode.externalApplication)) {
+        throw StateError('No se pudo abrir la página del PDF.');
+      }
+      if (mounted) setState(() => viewedPages.add(page));
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _confirmReview() async {
+    if (busy ||
+        widget.package['tipo'] != 'final' ||
+        widget.package['estado'] != 'listo' ||
+        pageCount == 0 ||
+        viewedPages.length != pageCount) {
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final result = _obj(await widget.session.api
+          .post('/paquetes/${widget.packageId}/enlace', {
+        'confirmoRevision': true,
+      }));
+      final address = result['url']?.toString() ?? '';
+      if (address.isEmpty) {
+        throw StateError('El servidor no devolvió el enlace del PDF.');
+      }
+      if (mounted) setState(() => fullPdfUrl = address);
+      if (!await launchUrl(Uri.parse(address),
+          mode: LaunchMode.externalApplication)) {
+        throw StateError(
+            'La revisión quedó registrada, pero no se pudo abrir el PDF.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ContigoScaffold(
       title: 'Revisión PDF',
@@ -861,21 +936,68 @@ class CoordinatorPackageReviewPage extends StatelessWidget {
             'Revisa anexos y advertencias antes de confirmar.',
             Icons.preview_outlined),
         const SizedBox(height: 12),
-        Text('Páginas: ${_str(package['numeroPaginas'])}'),
-        ..._items(package['avisos']).map((a) => ListTile(
+        Text('Páginas: ${pageCount == 0 ? 'No disponible' : pageCount}'),
+        ..._items(widget.package['avisos']).map((a) => ListTile(
             leading: const Icon(Icons.warning_amber, color: Colors.orange),
             title: Text(_str(a['tipo'])),
             subtitle: Text(_str(a['documento'], '')))),
-        const ContigoPanel(
-            color: ContigoColors.amarillo,
-            child: Text(
-                'La vista previa de páginas requiere abrir la URL firmada del backend. '
-                'No confirmes la revisión del documento sin leer el PDF real.')),
+        if (pageCount > 0) ...[
+          const SizedBox(height: 12),
+          Text('Página $page de $pageCount · ${viewedPages.length} revisadas'),
+          LinearProgressIndicator(value: viewedPages.length / pageCount),
+          Row(children: [
+            IconButton(
+              tooltip: 'Página anterior',
+              onPressed:
+                  busy || page <= 1 ? null : () => setState(() => page--),
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : _openPage,
+                icon: const Icon(Icons.open_in_new),
+                label: Text(busy ? 'Abriendo…' : 'Abrir página $page'),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Página siguiente',
+              onPressed: busy || page >= pageCount
+                  ? null
+                  : () => setState(() => page++),
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ]),
+        ],
+        if (error != null) ErrorNotice(error!),
         const SizedBox(height: 12),
-        const OutlinedButton(
-            onPressed: null, child: Text('Visor PDF pendiente de integración')),
-        const Text(
-            'La confirmación y obtención del enlace final se habilitarán cuando se integre un visor seguro de PDF.'),
+        if (widget.package['tipo'] != 'final')
+          const ContigoPanel(
+              color: ContigoColors.amarillo,
+              child: Text(
+                  'El paquete borrador se puede revisar, pero debes generar el paquete final para compartirlo.')),
+        if (widget.package['tipo'] == 'final' &&
+            widget.package['estado'] == 'listo')
+          FilledButton.icon(
+            onPressed: busy || pageCount == 0 || viewedPages.length != pageCount
+                ? null
+                : _confirmReview,
+            icon: const Icon(Icons.verified_outlined),
+            label: const Text('Confirmar revisión y abrir PDF completo'),
+          ),
+        if (fullPdfUrl != null)
+          OutlinedButton.icon(
+            onPressed: busy
+                ? null
+                : () async {
+                    if (!await launchUrl(Uri.parse(fullPdfUrl!),
+                            mode: LaunchMode.externalApplication) &&
+                        context.mounted) {
+                      showMessage(context, 'No se pudo abrir el PDF completo.');
+                    }
+                  },
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            label: const Text('Abrir PDF completo'),
+          ),
       ]));
 }
 

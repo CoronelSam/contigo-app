@@ -1,6 +1,6 @@
 # CONTIGO — Frontend móvil (Flutter)
 
-**Etapa inicial basada en los prototipos 01–12.** La carpeta `frontend/` es independiente del backend del compañero. Se revisó su contrato real de API antes de conectar formularios.
+**Aplicación móvil basada en los prototipos oficiales 01–56.** La carpeta `frontend/` consume la API existente en `backend/`; no duplica reglas de negocio ni permisos del servidor.
 
 ## 1. Integración sin tocar el backend
 
@@ -68,25 +68,20 @@ flutter run --dart-define=API_BASE_URL=http://127.0.0.1:3000/api/v1
 
 El valor se configura en la ejecución; **no** guardes URL ni contraseñas reales en código fuente. La API del backend monta todos sus módulos en `/api/v1`.
 
-## 4. Estado honesto de implementación
+## 4. Flujos implementados
 
 | Pantallas | Estado de esta entrega |
 | --- | --- |
-| 01 Bienvenida | Implementada |
-| 02 Idiomas | Selector mostrado; español activo, versión inglesa pendiente (se avisa al elegirla) |
-| 03 Iniciar sesión | Conecta `POST /auth/login` y guarda el refresh token en almacenamiento seguro |
-| 04 Crear cuenta | Conecta `POST /auth/register`; los términos deben publicarse legalmente antes de producción |
-| 05 Recuperar contraseña | Solicita correo con `POST /auth/password/forgot`; el enlace y la pantalla de restablecimiento quedan para etapa posterior |
-| 06 Perfil | Carga datos con `GET /me`, cambia contraseña con `PATCH /me/password` y cierra sesión |
-| 07 Inicio familiar | `GET /me/resumen` y accesos familiares; Documentos y Seguimiento se identifican como próximos módulos |
-| 08 Mis niños | `GET /pacientes` |
-| 09 Registrar niño | `POST /pacientes`, departamentos y municipios oficiales desde API |
-| 10 Responsable legal | `POST /pacientes/:id/tutores` y catálogo de parentescos |
-| 11 Nueva solicitud | `POST /solicitudes` (si existe, muestra la registrada) |
-| 12 Modalidad | `PUT /solicitudes/:id/modalidad` con `app` o `fotos` |
-| 13–56 | Pendientes: ver `PLAN_DE_TRABAJO.md` |
+| 01–06 Acceso | Bienvenida, idioma, inicio/registro de sesión, recuperación y restablecimiento de contraseña, perfil y cierre de sesión |
+| 07–12 Familia | Inicio, registro y selección de niños, responsables legales, solicitud y modalidad |
+| 13–21 Formulario médico | Secciones médicas, profesional, consentimientos oficiales, guardado y resumen del expediente |
+| 22–29 Documentos | Checklist del caso, captura/subida de páginas, revisión humana y envío idempotente |
+| 30–34 Seguimiento | Estado e historial, mensajes, notificaciones, correcciones y ayuda |
+| 35–41 Voluntariado | Casos asignados, captura, revisión/corrección de OCR y solicitud de recaptura |
+| 42–50 Coordinación | Tablero, validación, destino, generación/revisión de paquete PDF, envío y respuesta |
+| 51–56 Administración | Panel, usuarios, roles, catálogos, tipos de documento, plantillas y reportes |
 
-**Los endpoints posteriores existen en el backend, pero sus interfaces NO están implementadas aún.** Las tarjetas sin función muestran un aviso en vez de simular acciones.
+Las pantallas consumen datos y acciones del backend; la disponibilidad de cada acción depende de los permisos y el estado que devuelve la API. El coordinador y el voluntario abren los PDF reales mediante el visor disponible en el dispositivo usando enlaces firmados de corta duración.
 
 ## 5. Estructura
 
@@ -105,15 +100,14 @@ frontend/
 │   │   ├── theme/contigo_theme.dart
 │   │   └── widgets/ui.dart
 │   └── features/
-│       ├── access/access_screen.dart
-│       ├── home/family_home.dart
-│       ├── pacientes/patients_page.dart
-│       ├── solicitudes/new_request_page.dart
-│       └── perfil/profile_page.dart
-└── test/theme_test.dart
+│       ├── access/ · home/ · pacientes/ · solicitudes/
+│       ├── medico/ · documentos/ · seguimiento/
+│       ├── voluntario/ · coordinador/ · admin/
+│       └── perfil/
+└── test/
 ```
 
-Se organiza por funcionalidades para crecer con `features/documentos`, `features/ocr`, `features/voluntario`, `features/coordinador` y `features/admin`, manteniendo separados el API client, autenticación y componentes comunes.
+Se organiza por funcionalidades, con cliente API, sesión segura, idioma y componentes compartidos en `core/`.
 
 ## 6. Pruebas iniciales
 
@@ -122,14 +116,15 @@ flutter analyze
 flutter test
 ```
 
-La prueba incluida comprueba el tema y el color principal. No se afirma que los tests se hayan ejecutado aquí: este entorno no cuenta con Flutter SDK. Antes de subir a GitHub, ejecuta ambos comandos en tu computadora y revisa cualquier aviso.
+La suite cubre tema, idioma, documentos legales, selección persistida del niño y estados de solicitud. `flutter test` se ejecuta desde `frontend/`. `flutter analyze` no presenta errores de compilación, pero el SDK actual puede reportar avisos informativos de estilo que deben revisarse.
 
 Pasos de prueba manual: abrir app → seleccionar español → crear cuenta o entrar → abrir Mis niños → registrar niño → registrar tutor → crear solicitud → guardar modalidad → cerrar e iniciar sesión → verificar que los datos persisten en el backend.
 
 ## 7. Seguridad y limitaciones para producción
 
 - Los datos de salud de niños son sensibles: usa exclusivamente datos ficticios para desarrollo.
-- El refresh token se guarda con `flutter_secure_storage`; access token permanece en memoria. La API renueva sesión cuando responde 401. Validar y robustecer la gestión de renovaciones concurrentes antes de producción.
-- No incluyas la versión de términos inventada: `2026-11` procede del ejemplo de las pruebas del backend, y **debe ser reemplazada por la versión legal vigente** antes del despliegue. El frontend debe incorporar los documentos íntegros de términos y privacidad, actualmente pendientes.
-- Para un despliegue real se requiere HTTPS, política de privacidad publicada, pruebas funcionales, manejo de errores de red y validación legal y de seguridad.
+- El refresh token se guarda con `flutter_secure_storage`; el access token permanece en memoria y las renovaciones concurrentes comparten una sola petición.
+- Para habilitar el registro, configura `CONTIGO_TERMS_URL`, `CONTIGO_PRIVACY_URL` y `CONTIGO_TERMS_VERSION` con los documentos HTTPS y la versión aprobados por la organización. Sin esa configuración, la aplicación bloquea el registro en vez de inventar una aceptación legal.
+- La vista previa PDF abre enlaces firmados en el visor externo del dispositivo; no se embebe un visor PDF en Flutter.
+- Para un despliegue real se requiere HTTPS, URLs de API adecuadas al dispositivo, documentos legales vigentes y pruebas funcionales contra un backend de pruebas configurado.
 - No se modificó ninguna ruta, migración, modelo o configuración del backend.

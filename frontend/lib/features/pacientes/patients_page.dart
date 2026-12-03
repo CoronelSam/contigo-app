@@ -1,11 +1,15 @@
+import '../../core/i18n/contigo_language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
-import '../familia/widgets/step_header.dart';
+import '../familia/widgets/family_prototype_shell.dart';
 import '../solicitudes/new_request_page.dart';
+import '../solicitudes/request_lifecycle.dart';
+import 'selected_patient_store.dart';
+import '../solicitudes/open_request_repository.dart';
 
 class PatientsPage extends StatefulWidget {
   final Session session;
@@ -19,18 +23,44 @@ class PatientsPage extends StatefulWidget {
 
 class _PatientsPageState extends State<PatientsPage> {
   late Future<dynamic> patients;
+  int currentPage = 1;
+  static const int pageSize = 20;
+  Map<String, dynamic>? selectedPatient;
+  bool restoringSelection = false;
   @override
   void initState() {
     super.initState();
     _reload();
+    _restoreSelection();
     if (widget.startCreate) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _create();
       });
     }
   }
+  Future<void> _restoreSelection() async {
+    if (!widget.requestFlow) return;
+    setState(() => restoringSelection = true);
+    try {
+      final id = await SelectedPatientStore.read(widget.session);
+      if (id == null || id.isEmpty) return;
+      final detail = await widget.session.api.get('/pacientes/$id');
+      if (!mounted || detail is! Map) return;
+      final patient = Map<String, dynamic>.from(detail);
+      if (patient['id'] == null) return;
+      // El detalle no incluye ultimaSolicitud: se consulta al continuar.
+      setState(() => selectedPatient = patient);
+    } catch (_) {
+      // La selección anterior puede haber sido revocada: no bloquea la lista.
+      await SelectedPatientStore.clear(widget.session);
+    } finally {
+      if (mounted) setState(() => restoringSelection = false);
+    }
+  }
+
   void _reload() {
-    patients = widget.session.api.get('/pacientes');
+    patients = widget.session.api.get(
+      '/pacientes?page=$currentPage&limit=$pageSize');
     if (mounted) setState(() {});
   }
   Future<void> _create() async {
@@ -40,28 +70,49 @@ class _PatientsPageState extends State<PatientsPage> {
   }
 
   Future<void> _select(Map<String, dynamic> patient) async {
+    if (widget.requestFlow) {
+      setState(() => selectedPatient = patient);
+      final id = patient['id']?.toString();
+      if (id != null && id.isNotEmpty) {
+        await SelectedPatientStore.save(widget.session, id);
+      }
+      return;
+    }
+    await _openPatient(patient);
+  }
+
+  Future<void> _openPatient(Map<String, dynamic> patient) async {
     try {
-      final detail = await widget.session.api.get('/pacientes/${patient['id']}');
+      final id = patient['id']?.toString();
+      if (id == null || id.isEmpty) return;
+      final detail = await widget.session.api.get('/pacientes/$id');
       if (!mounted) return;
       final guardians = detail is Map && detail['tutores'] is List
           ? detail['tutores'] as List : <dynamic>[];
-      final hasGuardian = guardians.any((t) => t is Map && t['esResponsableLegal'] == true);
-      final id = patient['id'].toString();
-      final childName = patient['nombreCompleto'].toString();
+      final hasGuardian = guardians.any((t) =>
+          t is Map && t['esResponsableLegal'] == true);
+      final name = patient['nombreCompleto']?.toString() ?? 'Niño';
       if (!hasGuardian) {
         await Navigator.push<void>(context, MaterialPageRoute(
           builder: (_) => GuardianForm(session: widget.session,
-            patientId: id, childName: childName)));
+            patientId: id, childName: name)));
       } else {
         final latest = patient['ultimaSolicitud'] is Map
             ? Map<String, dynamic>.from(patient['ultimaSolicitud'] as Map)
-            : <String, dynamic>{};
+            : (await OpenRequestRepository(widget.session).forPatient(id) ??
+                <String, dynamic>{});
+        if (!mounted) return;
+        // El servidor permite una solicitud nueva después de cerrar la anterior.
+        // Reutilizar siempre ultimaSolicitud impedía iniciar nuevos expedientes.
+        final existingOpenRequest =
+            isOpenRequest(latest['estado']?.toString());
         await Navigator.push<void>(context, MaterialPageRoute(
           builder: (_) => NewRequestPage(session: widget.session,
-            patientId: id, patientName: childName,
-            existingRequestId: latest['id']?.toString(),
-            existingCode: latest['codigo']?.toString()),
-        ));
+            patientId: id, patientName: name,
+            existingRequestId: existingOpenRequest
+                ? latest['id']?.toString() : null,
+            existingCode: existingOpenRequest
+                ? latest['codigo']?.toString() : null)));
       }
       if (mounted) _reload();
     } catch (e) {
@@ -69,67 +120,162 @@ class _PatientsPageState extends State<PatientsPage> {
     }
   }
 
+  Color _statusColor(String state) {
+    final s = state.toLowerCase();
+    if (s.contains('revisi')) return const Color(0xFFFFE4AB);
+    if (s.contains('borrador')) return ContigoColors.lila;
+    if (s.contains('pendiente')) return const Color(0xFFFFD8D8);
+    return ContigoColors.azul;
+  }
+
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
-    title: widget.requestFlow ? 'Nueva solicitud' : 'Mis niños',
+  Widget build(BuildContext context) => FamilyPrototypeShell(
+    title: widget.requestFlow ? 'Nueva solicitud de atención' : 'Mis niños',
     child: FutureBuilder<dynamic>(future: patients, builder: (context, snap) {
       if (snap.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator());
       }
       if (snap.hasError) {
-        return Center(child: Padding(padding: const EdgeInsets.all(18),
+        return Center(child: Padding(padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ErrorNotice(snap.error.toString()),
-            TextButton(onPressed: _reload, child: const Text('Reintentar')),
+            TextButton(onPressed: _reload, child: const ContigoText('Reintentar')),
           ])));
       }
       final response = snap.data is Map
-          ? Map<String, dynamic>.from(snap.data as Map) : <String, dynamic>{};
+          ? Map<String, dynamic>.from(snap.data as Map)
+          : <String, dynamic>{};
       final values = response['datos'] is List
           ? response['datos'] as List : <dynamic>[];
+      final pagination = response['paginacion'] is Map
+          ? Map<String, dynamic>.from(response['paginacion'] as Map)
+          : <String, dynamic>{};
+      final total = pagination['total'] is num
+          ? (pagination['total'] as num).toInt()
+          : values.length;
+      final morePages = currentPage * pageSize < total;
       return RefreshIndicator(onRefresh: () async {
         _reload();
-        try { await patients; } catch (_) { /* Ver aviso de error. */ }
+        try { await patients; } catch (_) { /* Error mostrado arriba. */ }
       }, child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(18), children: [
-          FamilyStepHeader(screen: 8, icon: Icons.people_outline_rounded,
-            title: widget.requestFlow ? 'Selecciona un niño' : 'Mis niños',
-            subtitle: widget.requestFlow
-                ? 'Elige el niño para crear o continuar su solicitud.'
-                : 'Consulta los niños registrados y sus solicitudes.'),
-          const SizedBox(height: 16),
+        padding: const EdgeInsets.fromLTRB(15, 22, 15, 12),
+        children: [
+          if (widget.requestFlow) ...[
+            const ContigoText('Selecciona el niño para crear una solicitud',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900,
+                color: ContigoColors.vinoOscuro)),
+            const SizedBox(height: 15),
+          ],
           for (final raw in values)
             if (raw is Map) _patientCard(Map<String, dynamic>.from(raw)),
+          if (total > pageSize) Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton.icon(
+                  onPressed: currentPage > 1 ? () {
+                    setState(() => currentPage--);
+                    _reload();
+                  } : null,
+                  icon: const Icon(Icons.chevron_left),
+                  label: const ContigoText('Anterior')),
+                ContigoText('Página $currentPage',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+                TextButton.icon(
+                  onPressed: morePages ? () {
+                    setState(() => currentPage++);
+                    _reload();
+                  } : null,
+                  icon: const Icon(Icons.chevron_right),
+                  label: const ContigoText('Siguiente')),
+              ]),
+          ),
           if (values.isEmpty) ...[
-            const ContigoPanel(color: ContigoColors.azul,
-              child: Text('Aún no tienes niños registrados. Comienza agregando uno.')),
-            const SizedBox(height: 16),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 24),
+              child: ContigoText('Aún no hay niños registrados. Registra uno para continuar.',
+                textAlign: TextAlign.center)),
           ],
-          ElevatedButton.icon(onPressed: _create,
-            icon: const Icon(Icons.add_circle_outline),
-            label: const Text('Registrar niño')),
+          const SizedBox(height: 12),
+          if (widget.requestFlow) ...[
+            if (restoringSelection) const LinearProgressIndicator(),
+            if (selectedPatient != null) Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: ContigoText('Niño seleccionado: ${selectedPatient!['nombreCompleto'] ?? ''}',
+                style: const TextStyle(fontWeight: FontWeight.w700,
+                  color: ContigoColors.vinoOscuro)),
+            ),
+            Container(padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: ContigoColors.lila,
+                borderRadius: BorderRadius.circular(14)),
+              child: const Row(children: [
+                Icon(Icons.info_outline, color: Color(0xFF54348E)),
+                SizedBox(width: 10),
+                Expanded(child: ContigoText('Inicia una solicitud de atención para el niño seleccionado. Te guiaremos paso a paso para completar la información y los documentos necesarios.')),
+              ])),
+            const SizedBox(height: 23),
+            FamilyPrimaryButton(label: 'Crear solicitud',
+              onPressed: selectedPatient == null
+                ? null : () => _openPatient(selectedPatient!)),
+            const SizedBox(height: 12),
+            TextButton.icon(onPressed: _create,
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const ContigoText('Registrar otro niño')),
+          ] else ...[
+            FamilyPrimaryButton(label: 'Registrar niño', onPressed: _create),
+          ],
         ],
       ));
     }),
   );
 
   Widget _patientCard(Map<String, dynamic> patient) {
-    final age = patient['edad'] is Map ? patient['edad'] as Map : <String, dynamic>{};
+    final age = patient['edad'] is Map
+        ? patient['edad'] as Map : <String, dynamic>{};
     final latest = patient['ultimaSolicitud'] is Map
         ? patient['ultimaSolicitud'] as Map : <String, dynamic>{};
+    final state = latest['estadoFamilia']?.toString() ?? 'Sin solicitud';
     final name = patient['nombreCompleto']?.toString() ?? 'Niño registrado';
-    return Padding(padding: const EdgeInsets.only(bottom: 12),
-      child: Card(child: ListTile(
-        contentPadding: const EdgeInsets.all(13),
-        leading: const CircleAvatar(backgroundColor: ContigoColors.azul,
-          child: Icon(Icons.child_care_rounded, color: ContigoColors.vino)),
-        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text('${age['anios'] ?? '—'} años · '
-            '${latest['estadoFamilia'] ?? 'Sin solicitud'}'),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => _select(patient),
-      )),
+    final selected = selectedPatient?['id'] == patient['id'];
+    return Padding(padding: const EdgeInsets.only(bottom: 9),
+      child: Material(color: selected ? ContigoColors.amarillo : Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        child: InkWell(borderRadius: BorderRadius.circular(15),
+          onTap: () => _select(patient),
+          child: Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(border: Border.all(
+              color: selected ? ContigoColors.vino : const Color(0xFFD6D6D6)),
+              borderRadius: BorderRadius.circular(15)),
+            child: Row(children: [
+              _PatientPortrait(session: widget.session,
+                photoId: patient['fotoArchivoId']?.toString()),
+              const SizedBox(width: 11),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ContigoText(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  ContigoText('${age['anios'] ?? '—'} años'),
+                  if (!widget.requestFlow) ...[
+                    const SizedBox(height: 5),
+                    Container(padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: _statusColor(state),
+                        borderRadius: BorderRadius.circular(9)),
+                      child: ContigoText(state, maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11,
+                          fontWeight: FontWeight.w700))),
+                  ],
+                ])),
+              widget.requestFlow
+                ? Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                    color: ContigoColors.vino)
+                : const Icon(Icons.chevron_right_rounded),
+            ]),
+          ),
+        )),
     );
   }
 }
@@ -190,11 +336,11 @@ class _PatientFormState extends State<PatientForm> {
       final result = await widget.session.api.post('/pacientes', {
         'nombres': names.text.trim(),
         'apellidoPaterno': father.text.trim(),
-        'apellidoMaterno': mother.text.trim().isEmpty ? null : mother.text.trim(),
+        'apellidoMaterno': mother.text.trim(),
         'fechaNacimiento': _date(birth!),
         'sexo': sex, 'departamentoCodigo': department,
         'municipioCodigo': town,
-        'direccion': address.text.trim().isEmpty ? null : address.text.trim(),
+        'direccion': address.text.trim(),
         if (confirmDuplicate) 'confirmarDuplicado': true,
       });
       if (!mounted) return;
@@ -207,13 +353,13 @@ class _PatientFormState extends State<PatientForm> {
       if (!mounted) return;
       if (e.status == 409 && e.code == 'PACIENTE_POSIBLE_DUPLICADO' && !confirmDuplicate) {
         final another = await showDialog<bool>(context: context, builder: (ctx) =>
-          AlertDialog(title: const Text('Posible registro duplicado'),
-            content: const Text('Ya hay un niño con datos similares. '
+          AlertDialog(title: const ContigoText('Posible registro duplicado'),
+            content: const ContigoText('Ya hay un niño con datos similares. '
                 'Revisa antes de crear otro registro.'), actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancelar')),
+                child: const ContigoText('Cancelar')),
               TextButton(onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Es otro niño')),
+                child: const ContigoText('Es otro niño')),
             ]));
         if (another == true && mounted) {
           setState(() => saving = false);
@@ -224,28 +370,22 @@ class _PatientFormState extends State<PatientForm> {
     finally { if (mounted) setState(() => saving = false); }
   }
 
-  Widget _field(TextEditingController controller, String label, {bool mandatory = true}) =>
-    Padding(padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(controller: controller,
-        decoration: fieldDecoration(label),
-        textCapitalization: TextCapitalization.words,
-       validator: (v) => mandatory && (v == null || v.trim().isEmpty)
-    ? 'Campo obligatorio'
-    : null,));
+  Widget _field(TextEditingController controller, String label,
+      {bool mandatory = true}) => FamilyInput(controller: controller,
+        hint: label, icon: Icons.person_outline, requiredField: mandatory);
+
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(title: 'Registrar niño',
+  Widget build(BuildContext context) => FamilyPrototypeShell(title: 'Registrar niño',
     child: ListView(padding: const EdgeInsets.all(18), children: [
-      const FamilyStepHeader(screen: 9, title: 'Datos del niño',
-        subtitle: 'Completa la información del niño que solicita atención.',
-        icon: Icons.child_care_outlined),
-      const SizedBox(height: 18),
+
       Form(key: form, child: Column(children: [
         _field(names, 'Nombres *'),
         _field(father, 'Apellido paterno *'),
-        _field(mother, 'Apellido materno', mandatory: false),
+        _field(mother, 'Apellido materno *'),
         Card(child: ListTile(
-          title: Text(birth == null ? 'Fecha de nacimiento *'
+          leading: const Icon(Icons.calendar_month_outlined),
+          title: ContigoText(birth == null ? 'Fecha de nacimiento *'
             : 'Nacimiento: ${birth!.day}/${birth!.month}/${birth!.year}'),
           trailing: const Icon(Icons.calendar_month_rounded,
               color: ContigoColors.vino),
@@ -259,32 +399,32 @@ class _PatientFormState extends State<PatientForm> {
         )),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(initialValue: sex,
-          decoration: fieldDecoration('Sexo *'), items: const [
-            DropdownMenuItem(value: 'femenino', child: Text('Femenino')),
-            DropdownMenuItem(value: 'masculino', child: Text('Masculino')),
+          decoration: fieldDecoration('Sexo *', icon: Icons.wc_outlined), items: const [
+            DropdownMenuItem(value: 'femenino', child: ContigoText('Femenino')),
+            DropdownMenuItem(value: 'masculino', child: ContigoText('Masculino')),
           ], onChanged: (v) { if (v != null) setState(() => sex = v); }),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(initialValue: department,
-          isExpanded: true, decoration: fieldDecoration('Departamento *'),
+          isExpanded: true, decoration: fieldDecoration('Departamento *', icon: Icons.location_on_outlined),
           items: [for (final d in departments) DropdownMenuItem(
-            value: d['codigo'].toString(), child: Text(d['nombre'].toString()))],
+            value: d['codigo'].toString(), child: ContigoText(d['nombre'].toString()))],
           onChanged: (v) { if (v != null) _towns(v); }),
         const SizedBox(height: 12),
         if (loadingTowns) const LinearProgressIndicator(),
         DropdownButtonFormField<String>(key: ValueKey(department),
           initialValue: town, isExpanded: true,
-          decoration: fieldDecoration('Municipio *'),
+          decoration: fieldDecoration('Municipio *', icon: Icons.location_on_outlined),
           items: [for (final m in towns) DropdownMenuItem(
-            value: m['codigo'].toString(), child: Text(m['nombre'].toString()))],
+            value: m['codigo'].toString(), child: ContigoText(m['nombre'].toString()))],
           onChanged: (v) => setState(() => town = v)),
         const SizedBox(height: 12),
-        _field(address, 'Dirección', mandatory: false),
+        FamilyInput(controller: address, hint: 'Dirección *', icon: Icons.home_outlined),
       ])),
       if (error != null) ErrorNotice(error!),
       if (saving) const LinearProgressIndicator(),
       const SizedBox(height: 10),
-      ElevatedButton(onPressed: saving ? null : _save,
-        child: const Text('Continuar')),
+      FamilyPrimaryButton(label: 'Continuar',
+        onPressed: saving ? null : _save),
     ]),
   );
 }
@@ -309,6 +449,7 @@ class _GuardianFormState extends State<GuardianForm> {
   String? relationship, error;
   List<Map<String, dynamic>> relationships = [];
   bool confirmLegal = false, busy = false;
+  bool addOtherGuardian = false;
 
   @override
   void initState() { super.initState(); _load(); }
@@ -334,7 +475,10 @@ class _GuardianFormState extends State<GuardianForm> {
       {bool mandatory = true, TextInputType? keyboard}) =>
     Padding(padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(controller: controller,
-        keyboardType: keyboard, decoration: fieldDecoration(label),
+        keyboardType: keyboard, decoration: fieldDecoration(label, icon:
+          controller == phone ? Icons.phone_outlined
+          : controller == email ? Icons.mail_outline
+          : controller == address ? Icons.home_outlined : Icons.person_outline),
         inputFormatters: controller == phone
           ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9+]'))] : null,
         validator: (v) {
@@ -363,55 +507,218 @@ class _GuardianFormState extends State<GuardianForm> {
         'esLaCuentaActual': true,
         'nombres': names.text.trim(), 'apellidos': surnames.text.trim(),
         'parentesco': relationship,
-        'telefono': phone.text.trim().isEmpty ? null : phone.text.trim(),
-        'correo': email.text.trim().isEmpty ? null : email.text.trim(),
-        'direccion': address.text.trim().isEmpty ? null : address.text.trim(),
+        'telefono': phone.text.trim(),
+        'correo': email.text.trim(),
+        'direccion': address.text.trim(),
         'esResponsableLegal': true, 'confirmoResponsableLegal': true,
       });
       if (!mounted) return;
-      await Navigator.pushReplacement<void, void>(context, MaterialPageRoute(
-        builder: (_) => NewRequestPage(session: widget.session,
-          patientId: widget.patientId, patientName: widget.childName),
-      ));
+      if (addOtherGuardian) {
+        await Navigator.pushReplacement<void, void>(context,
+          MaterialPageRoute(builder: (_) => SecondaryGuardianPage(
+            session: widget.session, patientId: widget.patientId,
+            childName: widget.childName)));
+      } else {
+        await Navigator.pushReplacement<void, void>(context,
+          MaterialPageRoute(builder: (_) => NewRequestPage(
+            session: widget.session, patientId: widget.patientId,
+            patientName: widget.childName)));
+      }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => busy = false); }
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(title: 'Responsable legal',
+  Widget build(BuildContext context) => FamilyPrototypeShell(title: 'Registrar responsable legal',
     child: ListView(padding: const EdgeInsets.all(18), children: [
-      const FamilyStepHeader(screen: 10, title: 'Responsable legal',
-        subtitle: 'Confirma los datos de quien acompaña al niño.',
-        icon: Icons.family_restroom_rounded),
-      const SizedBox(height: 16),
-      ContigoPanel(color: ContigoColors.azul,
-        child: Text('Niño: ${widget.childName}')),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
       Form(key: form, child: Column(children: [
         _entry(names, 'Nombres *'),
         _entry(surnames, 'Apellidos *'),
         DropdownButtonFormField<String>(initialValue: relationship,
           isExpanded: true, decoration: fieldDecoration('Parentesco *'),
           items: [for (final r in relationships) DropdownMenuItem(
-            value: r['codigo'].toString(), child: Text(r['etiqueta'].toString()))],
+            value: r['codigo'].toString(), child: ContigoText(r['etiqueta'].toString()))],
           onChanged: (v) => setState(() => relationship = v)),
         const SizedBox(height: 12),
-        _entry(phone, 'Teléfono (+504)', mandatory: false,
+        _entry(phone, 'Teléfono (+504) *',
           keyboard: TextInputType.phone),
-        _entry(email, 'Correo electrónico', mandatory: false,
+        _entry(email, 'Correo electrónico *',
           keyboard: TextInputType.emailAddress),
-        _entry(address, 'Dirección', mandatory: false),
+        _entry(address, 'Dirección *'),
       ])),
       CheckboxListTile(contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading, value: confirmLegal,
         onChanged: (v) => setState(() => confirmLegal = v ?? false),
-        title: const Text('Confirmo que soy responsable legal del niño o niña.'),
+        title: const ContigoText('Confirmo que soy responsable legal del niño o niña.'),
       ),
+      TextButton.icon(
+        onPressed: busy ? null : () => setState(
+          () => addOtherGuardian = !addOtherGuardian),
+        icon: Icon(addOtherGuardian ? Icons.check_circle : Icons.add),
+        label: const ContigoText('Agregar otro padre o tutor'),
+        style: TextButton.styleFrom(
+          backgroundColor: ContigoColors.rosa,
+          foregroundColor: ContigoColors.vino),
+      ),
+      if (addOtherGuardian) const ContigoText(
+        'Al guardar este responsable, podrás registrar el otro tutor.',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 12)),
       if (error != null) ErrorNotice(error!),
       if (busy) const LinearProgressIndicator(),
       const SizedBox(height: 12),
-      ElevatedButton(onPressed: busy ? null : _save,
-        child: const Text('Guardar y continuar')),
+      FamilyPrimaryButton(label: 'Guardar y continuar',
+        onPressed: busy ? null : _save),
     ]),
+  );
+}
+
+/// Tutor adicional: se crea un vínculo real, nunca reemplaza al responsable legal.
+class SecondaryGuardianPage extends StatefulWidget {
+  final Session session;
+  final String patientId;
+  final String childName;
+  const SecondaryGuardianPage({super.key, required this.session,
+    required this.patientId, required this.childName});
+  @override
+  State<SecondaryGuardianPage> createState() => _SecondaryGuardianPageState();
+}
+
+class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
+  final form = GlobalKey<FormState>();
+  final names = TextEditingController();
+  final surnames = TextEditingController();
+  final phone = TextEditingController();
+  final email = TextEditingController();
+  final address = TextEditingController();
+  List<Map<String, dynamic>> relationships = [];
+  String? relationship, error;
+  bool busy = false;
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final result = await widget.session.api.get('/catalogos/parentesco');
+      if (!mounted) return;
+      setState(() => relationships = (result as List)
+        .map((e) => Map<String, dynamic>.from(e as Map)).toList());
+    } catch (e) { if (mounted) setState(() => error = '$e'); }
+  }
+  @override
+  void dispose() {
+    names.dispose(); surnames.dispose(); phone.dispose();
+    email.dispose(); address.dispose(); super.dispose();
+  }
+  void _next() => Navigator.pushReplacement<void, void>(context,
+    MaterialPageRoute(builder: (_) => NewRequestPage(
+      session: widget.session, patientId: widget.patientId,
+      patientName: widget.childName)));
+  Future<void> _save() async {
+    if (!(form.currentState?.validate() ?? false)) return;
+    if (relationship == null) {
+      setState(() => error = 'Selecciona el parentesco.');
+      return;
+    }
+    setState(() { busy = true; error = null; });
+    try {
+      await widget.session.api.post('/pacientes/${widget.patientId}/tutores', {
+        'esLaCuentaActual': false,
+        'nombres': names.text.trim(), 'apellidos': surnames.text.trim(),
+        'parentesco': relationship, 'telefono': phone.text.trim(),
+        'correo': email.text.trim(), 'direccion': address.text.trim(),
+        'esResponsableLegal': false,
+      });
+      if (mounted) _next();
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+  @override
+  Widget build(BuildContext context) => FamilyPrototypeShell(
+    title: 'Agregar otro padre o tutor',
+    child: ListView(padding: const EdgeInsets.all(16), children: [
+      const ContigoText('Datos del tutor adicional',
+        style: TextStyle(color: ContigoColors.vinoOscuro,
+          fontSize: 20, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 12),
+      Form(key: form, child: Column(children: [
+        FamilyInput(controller: names, hint: 'Nombres *', icon: Icons.person_outline),
+        FamilyInput(controller: surnames, hint: 'Apellidos *', icon: Icons.person_outline),
+        DropdownButtonFormField<String>(initialValue: relationship,
+          decoration: fieldDecoration('Parentesco *', icon: Icons.people_outline),
+          isExpanded: true,
+          items: [for (final item in relationships) DropdownMenuItem(
+            value: item['codigo'].toString(),
+            child: ContigoText(item['etiqueta'].toString()))],
+          onChanged: busy ? null : (v) => setState(() => relationship = v)),
+        const SizedBox(height: 10),
+        FamilyInput(controller: phone, hint: 'Teléfono (+504) *',
+          icon: Icons.phone_outlined, keyboard: TextInputType.phone,
+          validator: (v) => RegExp(r'^(\+504)?[0-9]{8}$')
+            .hasMatch(v?.trim() ?? '') ? null : 'Ingresa un teléfono válido'),
+        FamilyInput(controller: email, hint: 'Correo electrónico *',
+          icon: Icons.mail_outline, keyboard: TextInputType.emailAddress,
+          validator: (v) => RegExp(r'^[^@ ]+@[^@ ]+\.[^@ ]+$')
+            .hasMatch(v?.trim() ?? '') ? null : 'Correo inválido'),
+        FamilyInput(controller: address, hint: 'Dirección *', icon: Icons.home_outlined),
+      ])),
+      if (error != null) ErrorNotice(error!),
+      if (busy) const LinearProgressIndicator(),
+      const SizedBox(height: 8),
+      FamilyPrimaryButton(label: 'Guardar tutor y continuar',
+        onPressed: busy ? null : _save),
+      TextButton(onPressed: busy ? null : _next,
+        child: const ContigoText('Omitir tutor adicional')),
+    ]),
+  );
+}
+
+/// Utiliza la foto privada real del niño cuando el backend la haya registrado.
+/// La API autoriza el acceso y devuelve una URL firmada temporal.
+class _PatientPortrait extends StatefulWidget {
+  final Session session;
+  final String? photoId;
+  const _PatientPortrait({required this.session, this.photoId});
+  @override
+  State<_PatientPortrait> createState() => _PatientPortraitState();
+}
+class _PatientPortraitState extends State<_PatientPortrait> {
+  Future<String?>? photoUrl;
+  @override
+  void initState() { super.initState(); _load(); }
+  @override
+  void didUpdateWidget(covariant _PatientPortrait oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photoId != widget.photoId) _load();
+  }
+  void _load() {
+    final id = widget.photoId;
+    if (id == null || id.isEmpty) {
+      photoUrl = Future<String?>.value(null);
+    } else {
+      photoUrl = widget.session.api.get('/archivos/$id/url')
+        .then((v) => v is Map ? v['url']?.toString() : null)
+        .catchError((Object _) => null);
+    }
+  }
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: SizedBox(width: 65, height: 66,
+      child: FutureBuilder<String?>(future: photoUrl, builder: (context, snap) {
+        final url = snap.data;
+        if (url == null || url.isEmpty) {
+          return const ColoredBox(color: ContigoColors.azul,
+            child: Icon(Icons.child_care_rounded,
+              size: 34, color: ContigoColors.vino));
+        }
+        return Image.network(url, fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => const ColoredBox(
+            color: ContigoColors.azul,
+            child: Icon(Icons.child_care_rounded, color: ContigoColors.vino)));
+      })),
   );
 }

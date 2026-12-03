@@ -37,16 +37,35 @@ class FamilyStepHeader extends StatelessWidget {
             child: Icon(icon, color: ContigoColors.vino, size: 26),
           ),
           const Spacer(),
-          Text('PANTALLA ${screen.toString().padLeft(2, '0')}',
-              style: const TextStyle(color: ContigoColors.vino,
-                  fontSize: 11, fontWeight: FontWeight.w700)),
+          Text(
+              screen <= 12
+                  ? 'ÁREA FAMILIAR'
+                  : screen <= 21
+                      ? 'SOLICITUD MÉDICA'
+                      : screen <= 29
+                          ? 'DOCUMENTOS'
+                          : screen <= 34
+                              ? 'SEGUIMIENTO'
+                              : screen <= 41
+                                  ? 'VOLUNTARIADO'
+                                  : screen <= 50
+                                      ? 'COORDINACIÓN'
+                                      : 'ADMINISTRACIÓN',
+              style: const TextStyle(
+                  color: ContigoColors.vino,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700)),
         ]),
         const SizedBox(height: 12),
-        Text(title, style: const TextStyle(fontSize: 23,
-            color: ContigoColors.vinoOscuro, fontWeight: FontWeight.w800)),
+        Text(title,
+            style: const TextStyle(
+                fontSize: 23,
+                color: ContigoColors.vinoOscuro,
+                fontWeight: FontWeight.w800)),
         const SizedBox(height: 5),
-        Text(subtitle, style: const TextStyle(fontSize: 13, height: 1.4,
-            color: Color(0xFF56535C))),
+        Text(subtitle,
+            style: const TextStyle(
+                fontSize: 13, height: 1.4, color: Color(0xFF56535C))),
       ]),
     );
   }
