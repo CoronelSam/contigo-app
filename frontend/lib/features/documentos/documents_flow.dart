@@ -1,15 +1,68 @@
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
+import '../seguimiento/family_followup.dart';
+import 'document_status.dart';
 
 const _uuid = Uuid();
 
-/// Etapa 4 — el checklist viene de la API según el paquete y la ruta asignados.
+Map<String, dynamic> _map(dynamic value) =>
+    value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+
+List<Map<String, dynamic>> _maps(dynamic value) =>
+    value is List ? value.whereType<Map>().map(_map).toList() : [];
+
+String _errorText(Object error) => error.toString();
+
+/// Las vistas previas requieren una URL firmada; no se expone el JWT en URLs.
+Future<void> _openAuthorizedFile(
+    BuildContext context, Session session, String archivoId) async {
+  try {
+    final result = _map(await session.api.get('/archivos/$archivoId/url'));
+    final url = Uri.tryParse(result['url']?.toString() ?? '');
+    if (url == null || !{'https', 'http'}.contains(url.scheme)) {
+      throw StateError('La vista previa no está disponible.');
+    }
+    final success = await launchUrl(url, mode: LaunchMode.externalApplication);
+    if (!success) throw StateError('No se pudo abrir el archivo.');
+  } catch (e) {
+    if (context.mounted) showMessage(context, _errorText(e));
+  }
+}
+
+class _StageHeading extends StatelessWidget {
+  final String title, description;
+  final IconData icon;
+  const _StageHeading(this.title, this.description,
+      {this.icon = Icons.description_outlined});
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(icon, color: ContigoColors.vino, size: 27),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        color: ContigoColors.vinoOscuro,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800))),
+          ]),
+          const SizedBox(height: 6),
+          Text(description),
+          const SizedBox(height: 14),
+        ],
+      );
+}
+
+/// 22: requisitos reales del caso, calculados según etapa y ruta del backend.
 class DocumentsFlowPage extends StatefulWidget {
   final Session session;
   final String requestId, caseCode;
@@ -24,8 +77,9 @@ class DocumentsFlowPage extends StatefulWidget {
 
 class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
   Map<String, dynamic>? checklist;
-  String? error;
   bool loading = true;
+  String? error;
+
   @override
   void initState() {
     super.initState();
@@ -42,100 +96,131 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
           .get('/solicitudes/${widget.requestId}/documentos');
       if (mounted)
         setState(() {
-          checklist = Map<String, dynamic>.from(result as Map);
+          checklist = _map(result);
           loading = false;
         });
     } catch (e) {
       if (mounted)
         setState(() {
-          error = e.toString();
+          error = _errorText(e);
           loading = false;
         });
     }
   }
 
-  Future<void> _open(Map requirement) async {
+  Future<void> _open(Map<String, dynamic> requirement) async {
     await Navigator.push(
         context,
         MaterialPageRoute(
             builder: (_) => DocumentDetailPage(
                 session: widget.session,
                 requestId: widget.requestId,
-                requirement: Map<String, dynamic>.from(requirement))));
-    if (mounted) _load();
+                requirement: requirement)));
+    if (mounted) await _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final items =
-        (checklist?['requisitos'] as List? ?? []).whereType<Map>().toList();
+    final items = _maps(checklist?['requisitos']);
     final completed = items.where((r) => r['cumplido'] == true).length;
     return ContigoScaffold(
         title: 'Documentos',
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(18),
-            children: [
-              const Text('22. Documentos requeridos',
-                  style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: ContigoColors.vinoOscuro)),
-              Text('Caso: ${widget.caseCode}'),
-              const SizedBox(height: 10),
-              const ContigoPanel(
-                  color: ContigoColors.azul,
-                  child: Text(
-                      'La lista corresponde a los requisitos activos de este caso. '
-                      'Capturado no significa validado. Una persona revisará los documentos.')),
-              const SizedBox(height: 12),
-              Text('$completed de ${items.length} requisitos cumplidos',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              LinearProgressIndicator(
-                  value: items.isEmpty ? 0 : completed / items.length),
-              if (loading) const LinearProgressIndicator(),
-              if (error != null) ErrorNotice(error!),
-              ...items.map((r) {
-                final type = r['tipoDocumento'] as Map? ?? {};
-                final status = r['estado']?.toString() ?? 'FALTA';
-                final completed = r['cumplido'] == true;
-                return Card(
-                    child: ListTile(
-                  leading: Icon(
-                      completed
-                          ? Icons.check_circle
-                          : Icons.description_outlined,
-                      color:
-                          completed ? ContigoColors.verde : ContigoColors.vino),
-                  title: Text(type['nombre']?.toString() ?? 'Documento'),
-                  subtitle: Text(
-                      '${r['obligatorio'] == true ? 'Requisito' : 'Opcional'} · $status'
-                      '${r['cubiertoPorFormulario'] == true ? ' · Cubierto por formulario' : ''}'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open(r),
-                ));
-              }),
-              if (checklist != null) ...[
-                const SizedBox(height: 14),
-                ElevatedButton.icon(
-                    onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => SubmissionPage(
-                                session: widget.session,
-                                requestId: widget.requestId,
-                                caseCode: widget.caseCode))),
-                    icon: const Icon(Icons.fact_check_outlined),
-                    label: const Text('Revisar expediente y enviar')),
-              ],
-            ],
-          ),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(18),
+              children: [
+                const _StageHeading('Documentos requeridos',
+                    'Revisa la lista de documentos que necesitas para completar tu solicitud.',
+                    icon: Icons.folder_copy_outlined),
+                Text('Caso ${widget.caseCode}',
+                    style: const TextStyle(
+                        color: ContigoColors.vinoOscuro,
+                        fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                Text('$completed de ${items.length} completados'),
+                const SizedBox(height: 5),
+                LinearProgressIndicator(
+                    value: items.isEmpty ? 0 : completed / items.length,
+                    minHeight: 7,
+                    color: ContigoColors.verde,
+                    borderRadius: BorderRadius.circular(8)),
+                const SizedBox(height: 12),
+                if (loading)
+                  const Center(
+                      child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: CircularProgressIndicator())),
+                if (error != null) ...[
+                  ErrorNotice(error!),
+                  OutlinedButton.icon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Reintentar')),
+                ],
+                if (!loading && error == null && items.isEmpty)
+                  const ContigoPanel(
+                      color: ContigoColors.azul,
+                      child: Text(
+                          'El caso todavía no tiene requisitos documentales asignados.')),
+                ...items.asMap().entries.map((entry) {
+                  final r = entry.value;
+                  final type = _map(r['tipoDocumento']);
+                  final status = r['estado']?.toString();
+                  final success = r['cumplido'] == true;
+                  return Card(
+                      child: ListTile(
+                    leading: CircleAvatar(
+                        backgroundColor: success
+                            ? const Color(0xFFE5F7ED)
+                            : ContigoColors.rosa,
+                        child: Icon(
+                            success
+                                ? Icons.check_circle
+                                : Icons.description_outlined,
+                            color: success
+                                ? ContigoColors.verde
+                                : ContigoColors.vino)),
+                    title: Text(
+                        '${entry.key + 1}. ${type['nombre'] ?? 'Documento'}',
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600)),
+                    subtitle: Text('${documentStatusLabel(status)} · '
+                        '${r['obligatorio'] == true ? 'Requerido' : 'Opcional'}'
+                        '${r['cubiertoPorFormulario'] == true ? ' · Cubierto por formulario' : ''}'),
+                    trailing: const Icon(Icons.chevron_right,
+                        color: ContigoColors.vino),
+                    onTap: () => _open(r),
+                  ));
+                }),
+                const SizedBox(height: 12),
+                if (checklist != null) ...[
+                  OutlinedButton.icon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.save_outlined),
+                      label: const Text('Actualizar lista de documentos')),
+                  const SizedBox(height: 8),
+                  ElevatedButton.icon(
+                      onPressed: () async {
+                        await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => SubmissionPage(
+                                    session: widget.session,
+                                    requestId: widget.requestId,
+                                    caseCode: widget.caseCode)));
+                        if (mounted) await _load();
+                      },
+                      icon: const Icon(Icons.arrow_forward),
+                      label: const Text('Siguiente · Revisar expediente')),
+                ],
+              ]),
         ));
   }
 }
 
+/// 23: ayuda por tipo desde catálogo oficial, y acceso a la captura.
 class DocumentDetailPage extends StatefulWidget {
   final Session session;
   final String requestId;
@@ -151,8 +236,8 @@ class DocumentDetailPage extends StatefulWidget {
 
 class _DocumentDetailPageState extends State<DocumentDetailPage> {
   Map<String, dynamic>? info;
-  String? error;
   bool loading = true;
+  String? error;
   @override
   void initState() {
     super.initState();
@@ -160,18 +245,22 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
     try {
-      final id = (widget.requirement['tipoDocumento'] as Map)['id'];
+      final id = _map(widget.requirement['tipoDocumento'])['id'];
       final result = await widget.session.api.get('/tipos-documento/$id');
       if (mounted)
         setState(() {
-          info = Map<String, dynamic>.from(result as Map);
+          info = _map(result);
           loading = false;
         });
     } catch (e) {
       if (mounted)
         setState(() {
-          error = e.toString();
+          error = _errorText(e);
           loading = false;
         });
     }
@@ -179,97 +268,116 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final Map t = info ?? (widget.requirement['tipoDocumento'] as Map? ?? {});
-    final status = widget.requirement['estado']?.toString() ?? 'FALTA';
-    final current = widget.requirement['documento'] as Map?;
+    final type = info ?? _map(widget.requirement['tipoDocumento']);
+    final status = widget.requirement['estado']?.toString();
+    final current = _map(widget.requirement['documento']);
     return ContigoScaffold(
         title: 'Detalle del documento',
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            const Text('23. Detalle del documento',
-                style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: ContigoColors.vinoOscuro)),
-            const SizedBox(height: 14),
-            ContigoPanel(
-                color: ContigoColors.rosa,
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(t['nombre']?.toString() ?? '',
+        child: ListView(padding: const EdgeInsets.all(18), children: [
+          const _StageHeading('Detalle del documento',
+              'Consulta cómo preparar y fotografiar este documento.',
+              icon: Icons.article_outlined),
+          ContigoPanel(
+              color: ContigoColors.rosa,
+              child: Row(children: [
+                const Icon(Icons.description_outlined,
+                    color: ContigoColors.vino),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(type['nombre']?.toString() ?? 'Documento',
                           style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.bold)),
-                      Text('Estado: $status'),
+                              fontSize: 17, fontWeight: FontWeight.bold)),
+                      Text(documentStatusLabel(status)),
                     ])),
-            const SizedBox(height: 12),
-            const Text('¿Para qué sirve?',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            Text(info?['paraQueSirve']?.toString() ??
-                'Consulta la ayuda oficial del documento.'),
-            const SizedBox(height: 14),
-            const Text('¿Cómo fotografiarlo?',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            Text(info?['comoFotografiar']?.toString() ??
-                'Toma una foto nítida y completa de cada página, sin sombras.'),
-            const SizedBox(height: 14),
-            if (loading) const LinearProgressIndicator(),
-            if (error != null) ErrorNotice(error!),
-            if (status == 'VALIDADO')
-              const ContigoPanel(
-                  color: ContigoColors.azul,
-                  child: Text(
-                      'Documento validado. Solo el coordinador puede autorizar una sustitución.')),
-            if (status != 'VALIDADO') ...[
-              if (status == 'CAPTURADO')
-                const ContigoPanel(
-                    color: ContigoColors.amarillo,
-                    child: Text(
-                        'Este documento está capturado y espera revisión. '
-                        'Si necesitas sustituirlo, se creará una nueva versión.')),
-              const SizedBox(height: 14),
-              ElevatedButton.icon(
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: Text(current != null && status == 'FALTA'
-                      ? 'Continuar captura'
-                      : 'Tomar foto o seleccionar archivo'),
-                  onPressed: loading
-                      ? null
-                      : () async {
-                          await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => DocumentCapturePage(
-                                        session: widget.session,
-                                        requestId: widget.requestId,
-                                        documentTypeId:
-                                            t['id']?.toString() ?? '',
-                                        documentTypeCode:
-                                            t['codigo']?.toString() ?? '',
-                                        title: t['nombre']?.toString() ??
-                                            'Documento',
-                                        existingId:
-                                            status == 'FALTA' && current != null
-                                                ? current['id']?.toString()
-                                                : null,
-                                      )));
-                          if (context.mounted) Navigator.pop(context);
-                        }),
-            ],
+              ])),
+          const SizedBox(height: 14),
+          const Text('¿Para qué sirve?',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 5),
+          Text(type['paraQueSirve']?.toString() ??
+              'Consulta las indicaciones del documento en el catálogo.'),
+          const SizedBox(height: 14),
+          const Text('¿Cómo fotografiarlo?',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 7),
+          for (final tip in [
+            'Buena iluminación',
+            'Toda la hoja visible',
+            'Evita sombras'
+          ])
+            Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(children: [
+                  const Icon(Icons.check_circle,
+                      size: 18, color: ContigoColors.verde),
+                  const SizedBox(width: 8),
+                  Text(tip)
+                ])),
+          if ((type['comoFotografiar']?.toString() ?? '').isNotEmpty)
+            Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(type['comoFotografiar'].toString())),
+          if (loading) const LinearProgressIndicator(),
+          if (error != null) ...[
+            ErrorNotice(error!),
+            TextButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar ayuda')),
           ],
-        ));
+          const SizedBox(height: 18),
+          if (!mayCaptureDocument(status))
+            const ContigoPanel(
+                color: ContigoColors.azul,
+                child: Text(
+                    'Documento validado. Para sustituirlo se requiere autorización del coordinador.')),
+          if (mayCaptureDocument(status)) ...[
+            ElevatedButton.icon(
+              onPressed: loading
+                  ? null
+                  : () async {
+                      await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => DocumentCapturePage(
+                                  session: widget.session,
+                                  requestId: widget.requestId,
+                                  documentTypeId: type['id']?.toString() ?? '',
+                                  documentTypeCode:
+                                      type['codigo']?.toString() ?? '',
+                                  title:
+                                      type['nombre']?.toString() ?? 'Documento',
+                                  existingId:
+                                      status == 'FALTA' && current.isNotEmpty
+                                          ? current['id']?.toString()
+                                          : null)));
+                      if (context.mounted) Navigator.pop(context);
+                    },
+              icon: const Icon(Icons.camera_alt_outlined),
+              label: Text(current.isNotEmpty
+                  ? 'Continuar o repetir captura'
+                  : 'Tomar foto o seleccionar archivo'),
+            ),
+            const SizedBox(height: 8),
+          ],
+          OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Atrás')),
+        ]));
   }
 }
 
-class _PickedFile {
+class _LocalPage {
   final Uint8List bytes;
-  final String name, mime;
-  const _PickedFile(this.bytes, this.name, this.mime);
+  final String filename, mime, key;
+  const _LocalPage(this.bytes, this.filename, this.mime, this.key);
 }
 
-/// Pantallas 24-27: captura local, revisión de páginas, subida y finalización.
-/// No fingimos sincronización sin conexión: esa función se construirá aparte.
+/// 24–27: captura, revisión previa, carga multipart y recepción.
+/// OCR: lo inicia el servidor al finalizar; su revisión es tarea del personal.
 class DocumentCapturePage extends StatefulWidget {
   final Session session;
   final String requestId, documentTypeId, documentTypeCode, title;
@@ -287,26 +395,58 @@ class DocumentCapturePage extends StatefulWidget {
 }
 
 class _DocumentCapturePageState extends State<DocumentCapturePage> {
-  final picker = ImagePicker();
-  final List<_PickedFile> files = [];
-  String? docId, error, phase;
-  bool working = false;
-  int uploaded = 0;
+  final ImagePicker _picker = ImagePicker();
+  final List<_LocalPage> _local = [];
+  List<Map<String, dynamic>> _remote = [];
+  String? _docId, _error, _phase;
+  bool _working = false,
+      _loading = false,
+      _finished = false,
+      _allowExit = false;
+  String? _ocrStatus;
+  int _uploaded = 0;
+  final String _createKey = _uuid.v4();
+
   @override
   void initState() {
     super.initState();
-    docId = widget.existingId;
+    _docId = widget.existingId;
+    if (_docId != null) _loadRemote();
+  }
+
+  Future<void> _loadRemote() async {
+    if (_docId == null) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final detail = _map(await widget.session.api.get('/documentos/$_docId'));
+      if (mounted)
+        setState(() {
+          _remote = _maps(detail['paginas']);
+          _finished = detail['estado'] != 'FALTA';
+          _ocrStatus = _map(detail['extraccion'])['estado']?.toString();
+          _loading = false;
+        });
+    } catch (e) {
+      if (mounted)
+        setState(() {
+          _error = _errorText(e);
+          _loading = false;
+        });
+    }
   }
 
   Future<void> _take(ImageSource source) async {
+    if (_working || _finished) return;
     try {
-      final photo = await picker.pickImage(
+      final photo = await _picker.pickImage(
           source: source, maxWidth: 2200, imageQuality: 85);
       if (photo == null) return;
       final bytes = await photo.readAsBytes();
-      if (!mounted) return;
       if (bytes.lengthInBytes > 10 * 1024 * 1024) {
-        setState(() => error = 'El archivo supera 10 MB. Intenta otra imagen.');
+        if (mounted) setState(() => _error = 'La imagen supera 10 MB.');
         return;
       }
       final lower = photo.name.toLowerCase();
@@ -315,33 +455,34 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
           : lower.endsWith('.webp')
               ? 'image/webp'
               : 'image/jpeg';
-      setState(() {
-        files.add(_PickedFile(bytes, photo.name, mime));
-        error = null;
-      });
+      if (mounted)
+        setState(() {
+          _local.add(_LocalPage(bytes, photo.name, mime, _uuid.v4()));
+          _error = null;
+        });
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => _error = _errorText(e));
     }
   }
 
   Future<void> _chooseFile() async {
+    if (_working || _finished) return;
     try {
-      final picked = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.platform.pickFiles(
           type: FileType.custom,
           allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
           withData: true);
-      if (picked == null || picked.files.isEmpty) return;
-      final f = picked.files.first;
-      if (f.bytes == null) {
-        setState(() => error = 'No se pudo leer el archivo.');
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.first;
+      if (file.bytes == null) {
+        if (mounted) setState(() => _error = 'No se pudo leer el archivo.');
         return;
       }
-      if (f.size > 10 * 1024 * 1024) {
-        setState(() => error = 'El archivo supera 10 MB.');
+      if (file.size > 10 * 1024 * 1024) {
+        if (mounted) setState(() => _error = 'El archivo supera 10 MB.');
         return;
       }
-      final ext = f.extension?.toLowerCase() ?? '';
-      final mime = switch (ext) {
+      final mime = switch (file.extension?.toLowerCase()) {
         'png' => 'image/png',
         'webp' => 'image/webp',
         'pdf' => 'application/pdf',
@@ -349,140 +490,314 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
       };
       if (mounted)
         setState(() {
-          files.add(_PickedFile(f.bytes!, f.name, mime));
-          error = null;
+          _local.add(_LocalPage(file.bytes!, file.name, mime, _uuid.v4()));
+          _error = null;
         });
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => _error = _errorText(e));
+    }
+  }
+
+  Future<bool> _confirmLeave() async {
+    if (_working) return false;
+    if (_local.length <= _uploaded || _finished) return true;
+    return await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                  title: const Text('Captura sin guardar'),
+                  content: const Text(
+                      'Las páginas que todavía no subiste se perderán si regresas. '
+                      'Las páginas enviadas al servidor se conservarán.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Seguir aquí')),
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Salir')),
+                  ],
+                )) ??
+        false;
+  }
+
+  Future<void> _removeRemote(Map<String, dynamic> page) async {
+    if (_docId == null || _finished || _working) return;
+    final id = page['id']?.toString();
+    if (id == null) return;
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    try {
+      await widget.session.api.delete('/documentos/$_docId/paginas/$id');
+      await _loadRemote();
+    } catch (e) {
+      if (mounted) setState(() => _error = _errorText(e));
+    } finally {
+      if (mounted) setState(() => _working = false);
     }
   }
 
   Future<void> _upload() async {
-    if (working || files.isEmpty) return;
+    if (_working || _finished || _local.length == _uploaded && _remote.isEmpty)
+      return;
     setState(() {
-      working = true;
-      error = null;
-      phase = 'Preparando documento';
+      _working = true;
+      _error = null;
+      _phase = 'Preparando documento';
     });
     try {
-      docId ??= (await widget.session.api.request(
-              'POST', '/solicitudes/${widget.requestId}/documentos', headers: {
-        'Idempotency-Key': _uuid.v4()
-      }, data: {
-        'tipoDocumentoId': widget.documentTypeId,
-        'origen': 'app'
-      }))['id']
-          .toString();
-      for (var i = uploaded; i < files.length; i++) {
-        if (mounted)
-          setState(() => phase = 'Subiendo página ${i + 1} de ${files.length}');
-        await widget.session.api.uploadPage('/documentos/$docId/paginas',
-            files[i].bytes, files[i].name, files[i].mime, _uuid.v4());
-        uploaded = i + 1;
+      if (_docId == null) {
+        final created = _map(await widget.session.api.request(
+            'POST', '/solicitudes/${widget.requestId}/documentos',
+            headers: {'Idempotency-Key': _createKey},
+            data: {'tipoDocumentoId': widget.documentTypeId, 'origen': 'app'}));
+        _docId = created['id']?.toString();
+        if (_docId == null || _docId!.isEmpty) {
+          throw StateError('El servidor no devolvió el documento.');
+        }
       }
-      if (mounted) setState(() => phase = 'Finalizando captura');
-      // Releer del servidor: en un reintento puede haber páginas subidas antes.
-      final detail = await widget.session.api.get('/documentos/$docId');
-      final total = ((detail as Map)['paginas'] as List? ?? []).length;
-      if (total == 0) throw StateError('El documento no contiene páginas.');
-      await widget.session.api
-          .post('/documentos/$docId/finalizar', {'paginasDeclaradas': total});
-      // La certificación pertenece al expediente profesional, no solo al checklist.
+      for (var i = _uploaded; i < _local.length; i++) {
+        if (mounted)
+          setState(
+              () => _phase = 'Subiendo página ${i + 1} de ${_local.length}');
+        final page = _local[i];
+        await widget.session.api.uploadPage('/documentos/$_docId/paginas',
+            page.bytes, page.filename, page.mime, page.key);
+        _uploaded = i + 1;
+      }
+      if (mounted) setState(() => _phase = 'Procesando documento');
+      final detail = _map(await widget.session.api.get('/documentos/$_docId'));
+      final pages = _maps(detail['paginas']);
+      if (pages.isEmpty) throw StateError('El documento no tiene páginas.');
+      if (detail['estado'] == 'FALTA') {
+        await widget.session.api.post('/documentos/$_docId/finalizar',
+            {'paginasDeclaradas': pages.length});
+      }
       if (widget.documentTypeCode == 'certificacion_medica') {
         await widget.session.api.put(
             '/solicitudes/${widget.requestId}/profesional-salud',
-            {'documentoCertificacionId': docId});
+            {'documentoCertificacionId': _docId});
       }
-      if (!mounted) return;
-      setState(() => phase = 'Capturado, pendiente de revisión');
-      await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-                title: const Text('27. Captura recibida'),
-                content: Text('${widget.title}: $total páginas capturadas. '
-                    'El OCR puede procesarse después; una persona deberá revisar los datos. '
-                    'El documento aún no está validado.'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Continuar'))
-                ],
-              ));
-      if (mounted) Navigator.pop(context);
+      if (mounted)
+        setState(() {
+          _remote = pages;
+          _finished = true;
+          _phase = 'Captura recibida · pendiente de revisión';
+        });
+      await _loadRemote();
     } catch (e) {
       if (mounted)
-        setState(
-            () => error = '$e. Puedes reintentar sin cerrar esta pantalla.');
+        setState(() => _error =
+            '${_errorText(e)}. Puedes volver a intentar sin perder las páginas subidas.');
     } finally {
-      if (mounted) setState(() => working = false);
+      if (mounted) setState(() => _working = false);
     }
   }
 
+  Widget _thumbnail(_LocalPage page) => page.mime.startsWith('image/')
+      ? ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.memory(page.bytes,
+              width: 70, height: 88, fit: BoxFit.cover))
+      : const SizedBox(
+          width: 70,
+          height: 88,
+          child:
+              Icon(Icons.picture_as_pdf, size: 36, color: ContigoColors.vino));
+
+  void _preview(_LocalPage page) {
+    showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+              child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(page.filename,
+                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 8),
+                      if (page.mime.startsWith('image/'))
+                        ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 380),
+                            child: InteractiveViewer(
+                                child: Image.memory(page.bytes)))
+                      else
+                        const Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Text(
+                                'PDF seleccionado. Se conservará el archivo original '
+                                'al subirlo.')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Cerrar')),
+                    ],
+                  )),
+            ));
+  }
+
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
-      title: 'Captura de documento',
-      child: ListView(padding: const EdgeInsets.all(18), children: [
-        const Text('24–27. Capturar documento',
-            style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: ContigoColors.vinoOscuro)),
-        const SizedBox(height: 8),
-        Text(widget.title),
-        const SizedBox(height: 12),
-        const ContigoPanel(
-            color: ContigoColors.azul,
-            child: Text(
-                'Buena iluminación · Toda la hoja visible · Evita sombras. '
-                'Revisa la fotografía antes de subirla.')),
-        const SizedBox(height: 12),
-        ElevatedButton.icon(
-            onPressed: working ? null : () => _take(ImageSource.camera),
-            icon: const Icon(Icons.photo_camera_outlined),
-            label: const Text('Tomar foto')),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-            onPressed: working ? null : () => _take(ImageSource.gallery),
-            icon: const Icon(Icons.photo_library_outlined),
-            label: const Text('Elegir de galería')),
-        OutlinedButton.icon(
-            onPressed: working ? null : _chooseFile,
-            icon: const Icon(Icons.upload_file_outlined),
-            label: const Text('Seleccionar PDF o imagen')),
-        const SizedBox(height: 15),
-        Text('25. Páginas seleccionadas (${files.length})',
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        ...files.asMap().entries.map((e) => Card(
-                child: ListTile(
-              leading: e.value.mime.startsWith('image/')
-                  ? Image.memory(e.value.bytes,
-                      width: 44, height: 44, fit: BoxFit.cover)
-                  : const Icon(Icons.picture_as_pdf),
-              title: Text('Página ${e.key + 1}'),
-              subtitle: Text(e.value.name, maxLines: 1),
-              trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: working || e.key < uploaded
-                      ? null
-                      : () => setState(() => files.removeAt(e.key))),
-            ))),
-        if (uploaded > 0)
-          Text(
-              '$uploaded páginas ya subidas. No se eliminarán automáticamente.'),
-        if (phase != null)
-          ContigoPanel(
-              color: ContigoColors.amarillo, child: Text('26. $phase')),
-        if (working) const LinearProgressIndicator(),
-        if (error != null) ErrorNotice(error!),
-        const SizedBox(height: 12),
-        ElevatedButton.icon(
-            onPressed: working || files.isEmpty ? null : _upload,
-            icon: const Icon(Icons.cloud_upload_outlined),
-            label: const Text('Subir páginas y finalizar captura')),
-      ]));
+  Widget build(BuildContext context) {
+    final pending = _local.length - _uploaded;
+    return PopScope(
+        canPop: _allowExit || (!_working && (pending == 0 || _finished)),
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop || _working) return;
+          if (await _confirmLeave() && context.mounted) {
+            setState(() => _allowExit = true);
+            Navigator.pop(context);
+          }
+        },
+        child: ContigoScaffold(
+            title: _finished ? 'Captura recibida' : 'Capturar documento',
+            child: ListView(padding: const EdgeInsets.all(18), children: [
+              if (!_finished) ...[
+                _StageHeading('Capturar documento', widget.title,
+                    icon: Icons.document_scanner_outlined),
+                const ContigoPanel(
+                    color: ContigoColors.azul,
+                    child: Text(
+                        'Buena iluminación · Toda la hoja visible · Evita sombras')),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                    onPressed:
+                        _working ? null : () => _take(ImageSource.camera),
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text('Tomar foto')),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                    onPressed:
+                        _working ? null : () => _take(ImageSource.gallery),
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('Galería')),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                    onPressed: _working ? null : _chooseFile,
+                    icon: const Icon(Icons.picture_as_pdf_outlined),
+                    label: const Text('Seleccionar imagen o PDF')),
+                const SizedBox(height: 20),
+                _StageHeading('Páginas capturadas',
+                    'Revisa que estén completas y legibles antes de continuar.',
+                    icon: Icons.collections_outlined),
+              ] else ...[
+                const SizedBox(height: 24),
+                const Center(
+                    child: Icon(Icons.task_alt_rounded,
+                        size: 100, color: ContigoColors.verde)),
+                const SizedBox(height: 12),
+                const Center(
+                    child: Text('Captura recibida',
+                        style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: ContigoColors.vinoOscuro))),
+                const SizedBox(height: 12),
+                const ContigoPanel(
+                    color: Color(0xFFE6F7ED),
+                    child: Text('Documento capturado correctamente. '
+                        'El procesamiento OCR se realiza en el servidor. '
+                        'Una persona revisará la información antes de validarla.')),
+                const SizedBox(height: 10),
+                Text(ocrStatusText(_ocrStatus), textAlign: TextAlign.center),
+                TextButton.icon(
+                    onPressed: _loading ? null : _loadRemote,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Actualizar procesamiento')),
+              ],
+              if (_loading) const LinearProgressIndicator(),
+              if (_remote.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text('Páginas en el servidor: ${_remote.length}',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                ..._remote.map((page) => Card(
+                        child: ListTile(
+                      leading: const Icon(Icons.check_circle,
+                          color: ContigoColors.verde),
+                      title: Text('Página ${page['orden'] ?? ''}'),
+                      subtitle: const Text('Guardada en el expediente'),
+                      onTap: page['archivoId'] == null
+                          ? null
+                          : () => _openAuthorizedFile(context, widget.session,
+                              page['archivoId'].toString()),
+                      trailing: !_finished && !_working
+                          ? IconButton(
+                              tooltip: 'Eliminar página del servidor',
+                              icon: const Icon(Icons.delete_outline,
+                                  color: ContigoColors.vino),
+                              onPressed: () => _removeRemote(page))
+                          : const Icon(Icons.open_in_new),
+                    ))),
+              ],
+              if (!_finished) ...[
+                ..._local.asMap().entries.map((entry) => Card(
+                        child: ListTile(
+                      leading: _thumbnail(entry.value),
+                      title: Text('Página ${entry.key + 1}'),
+                      subtitle: Text(
+                          entry.key < _uploaded
+                              ? 'Subida al servidor'
+                              : entry.value.filename,
+                          maxLines: 2),
+                      onTap: () => _preview(entry.value),
+                      trailing: entry.key < _uploaded
+                          ? const Icon(Icons.check_circle,
+                              color: ContigoColors.verde)
+                          : IconButton(
+                              tooltip: 'Eliminar página',
+                              icon: const Icon(Icons.delete_outline,
+                                  color: ContigoColors.vino),
+                              onPressed: _working
+                                  ? null
+                                  : () => setState(
+                                      () => _local.removeAt(entry.key))),
+                    ))),
+                if (_local.isEmpty && _remote.isEmpty)
+                  const ContigoPanel(
+                      color: ContigoColors.amarillo,
+                      child:
+                          Text('Agrega al menos una página para continuar.')),
+              ],
+              if (_phase != null) ...[
+                const SizedBox(height: 12),
+                ContigoPanel(
+                    color: ContigoColors.amarillo, child: Text(_phase!)),
+              ],
+              if (_working) ...[
+                const SizedBox(height: 10),
+                const LinearProgressIndicator(),
+                const Text(
+                    'No cierres esta pantalla mientras se envía el archivo.'),
+              ],
+              if (_error != null) ...[
+                ErrorNotice(_error!),
+                if (_docId != null)
+                  TextButton.icon(
+                      onPressed: _working ? null : _loadRemote,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Consultar páginas en el servidor')),
+              ],
+              const SizedBox(height: 14),
+              if (!_finished)
+                ElevatedButton.icon(
+                  onPressed:
+                      _working || _loading || (pending == 0 && _remote.isEmpty)
+                          ? null
+                          : _upload,
+                  icon: const Icon(Icons.cloud_upload_outlined),
+                  label: const Text('Subir páginas y finalizar captura'),
+                )
+              else
+                ElevatedButton.icon(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.arrow_forward),
+                  label: const Text('Continuar'),
+                ),
+            ])));
+  }
 }
 
-/// Pantallas 28–29: resumen del expediente y envío a revisión humana.
+/// 28–29: resumen real, envío idempotente y seguimiento del caso.
 class SubmissionPage extends StatefulWidget {
   final Session session;
   final String requestId, caseCode;
@@ -496,9 +811,12 @@ class SubmissionPage extends StatefulWidget {
 }
 
 class _SubmissionPageState extends State<SubmissionPage> {
-  Map<String, dynamic>? data;
-  String? error;
-  bool sending = false, sent = false;
+  Map<String, dynamic>? _data;
+  Map<String, dynamic>? _guardian;
+  String? _error;
+  bool _loading = true, _sending = false, _sent = false;
+  final String _sendKey = _uuid.v4();
+
   @override
   void initState() {
     super.initState();
@@ -506,114 +824,258 @@ class _SubmissionPageState extends State<SubmissionPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final response =
-          await widget.session.api.get('/solicitudes/${widget.requestId}');
+      final response = _map(
+          await widget.session.api.get('/solicitudes/${widget.requestId}'));
+      Map<String, dynamic>? guardian;
+      final patientId = _map(response['paciente'])['id']?.toString();
+      if (patientId != null) {
+        try {
+          final patient =
+              _map(await widget.session.api.get('/pacientes/$patientId'));
+          final guardians = _maps(patient['tutores']);
+          for (final tutor in guardians) {
+            if (tutor['esResponsableLegal'] == true) {
+              guardian = tutor;
+              break;
+            }
+          }
+        } catch (_) {/* El resumen sigue disponible sin este detalle. */}
+      }
       if (mounted)
         setState(() {
-          data = Map<String, dynamic>.from(response as Map);
-          error = null;
+          _guardian = guardian;
+          _data = response;
+          _sent = response['estado'] == 'EN_REVISION';
+          _loading = false;
         });
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted)
+        setState(() {
+          _error = _errorText(e);
+          _loading = false;
+        });
     }
   }
 
   Future<void> _send() async {
+    if (_sending || _sent || _data == null) return;
     setState(() {
-      sending = true;
-      error = null;
+      _sending = true;
+      _error = null;
     });
     try {
       await widget.session.api.request(
           'POST', '/solicitudes/${widget.requestId}/enviar',
-          headers: {'Idempotency-Key': _uuid.v4()});
-      if (mounted) setState(() => sent = true);
+          headers: {'Idempotency-Key': _sendKey});
+      if (mounted) setState(() => _sent = true);
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      // El envío podría haberse confirmado mientras se perdió la conexión.
+      try {
+        final current = _map(
+            await widget.session.api.get('/solicitudes/${widget.requestId}'));
+        if (mounted)
+          setState(() {
+            _data = current;
+            _sent = current['estado'] == 'EN_REVISION';
+          });
+      } catch (_) {/* conservar el error original */}
+      if (mounted && !_sent) setState(() => _error = _errorText(e));
     } finally {
-      if (mounted) setState(() => sending = false);
+      if (mounted) setState(() => _sending = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final sections = (data?['secciones'] as List? ?? []).whereType<Map>();
-    final docs = (data?['documentos'] as List? ?? []).whereType<Map>();
-    final missing = (data?['faltantes'] as List? ?? []);
+    final sections = _maps(_data?['secciones']);
+    final docs = _maps(_data?['documentos']);
+    final missing = _maps(_data?['faltantes']);
+    final child = _map(_data?['paciente']);
+    final code = _data?['codigo']?.toString() ?? widget.caseCode;
     return ContigoScaffold(
-        title: sent ? 'Entrega confirmada' : 'Resumen del expediente',
-        child: ListView(padding: const EdgeInsets.all(18), children: [
-          Text(
-              sent
-                  ? '29. ¡Recibimos tus documentos!'
-                  : '28. Resumen del expediente',
-              style: const TextStyle(
-                  fontSize: 22,
-                  color: ContigoColors.vinoOscuro,
-                  fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          ContigoPanel(
-              color: sent ? ContigoColors.azul : ContigoColors.rosa,
-              child: Text(sent
-                  ? 'Nuestro equipo revisará la información y te notificará sobre el avance. '
-                      'No significa que Shriners haya aceptado la solicitud.'
-                  : 'Caso: ${data?['codigo'] ?? widget.caseCode}. '
-                      'Puedes enviar a revisión incluso si faltan documentos. '
-                      'El expediente NO se considera completo hasta que se valide.')),
-          if (!sent) ...[
-            const SizedBox(height: 12),
-            if (data == null) const LinearProgressIndicator(),
-            if (data != null) ...[
-              Text('Paciente: ${data?['paciente']?['nombreCompleto'] ?? ''}',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
-              const Text('Secciones',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              ...sections.map((s) => ListTile(
-                  dense: true,
-                  title: Text(s['titulo']?.toString() ?? ''),
-                  trailing: Text(s['estado']?.toString() ?? ''))),
-              const Text('Documentos',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              ...docs.map((d) => ListTile(
-                  dense: true,
-                  title: Text(
-                      d['nombre']?.toString() ?? d['codigo']?.toString() ?? ''),
-                  trailing: Text(d['estado']?.toString() ?? ''))),
-              const SizedBox(height: 9),
-              Text('Faltantes: ${missing.length}',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              ...missing.whereType<Map>().map((m) => Text(
-                  '• ${m['codigo']} — ${m['motivo']}',
-                  style: const TextStyle(fontSize: 13))),
-              const SizedBox(height: 14),
-              OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Editar / adjuntar documentos')),
-              const SizedBox(height: 10),
-              ElevatedButton(
-                  onPressed: sending ||
-                          !['CAPTURA', 'INFO_ADICIONAL', 'PAQUETE_EXTERIOR']
-                              .contains(data?['estado'])
-                      ? null
-                      : _send,
-                  child: const Text('Enviar a revisión')),
-            ],
-          ] else ...[
-            const SizedBox(height: 18),
-            Center(
-                child: Text('Caso ${widget.caseCode}',
-                    style: const TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.bold))),
-            const SizedBox(height: 16),
-            ElevatedButton(
-                onPressed: () =>
-                    Navigator.popUntil(context, (route) => route.isFirst),
-                child: const Text('Volver al inicio')),
-          ],
-          if (sending) const LinearProgressIndicator(),
-          if (error != null) ErrorNotice(error!),
-        ]));
+        title: _sent ? 'Envío confirmado' : 'Resumen del expediente',
+        child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(18),
+                children: [
+                  if (!_sent) ...[
+                    const _StageHeading('Resumen del expediente',
+                        'Revisa la información y el estado de tu solicitud antes de enviarla a revisión.',
+                        icon: Icons.fact_check_outlined),
+                    if (_loading)
+                      const Center(child: CircularProgressIndicator()),
+                    if (_data != null) ...[
+                      ContigoPanel(
+                          color: ContigoColors.rosa,
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                    child['nombreCompleto']?.toString() ??
+                                        'Niño o niña',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: ContigoColors.vinoOscuro,
+                                        fontSize: 17)),
+                                Text('Caso: $code'),
+                              ])),
+                      if (_guardian != null) ...[
+                        const SizedBox(height: 10),
+                        ContigoPanel(
+                            color: ContigoColors.rosa,
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Responsable legal',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: ContigoColors.vinoOscuro)),
+                                  Text(
+                                      '${_guardian!['nombres'] ?? ''} ${_guardian!['apellidos'] ?? ''}'),
+                                  Text(
+                                      '${_guardian!['parentesco'] ?? ''} · ${_guardian!['telefono'] ?? ''}'),
+                                ])),
+                      ],
+                      const SizedBox(height: 16),
+                      const Text('Estado de las secciones',
+                          style: TextStyle(
+                              color: ContigoColors.vinoOscuro,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 17)),
+                      for (final s in sections)
+                        ListTile(
+                          leading: Icon(
+                              s['estado'] == 'completa'
+                                  ? Icons.check_circle
+                                  : Icons.error_outline,
+                              color: s['estado'] == 'completa'
+                                  ? ContigoColors.verde
+                                  : Colors.orange),
+                          title: Text(s['titulo']?.toString() ??
+                              s['codigo']?.toString() ??
+                              ''),
+                          trailing: Text(s['estado']?.toString() ?? ''),
+                        ),
+                      const SizedBox(height: 10),
+                      const Text('Documentos',
+                          style: TextStyle(
+                              color: ContigoColors.vinoOscuro,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 17)),
+                      for (final d in docs)
+                        ListTile(
+                          leading: Icon(
+                              d['cumplido'] == true
+                                  ? Icons.check_circle
+                                  : Icons.error_outline,
+                              color: d['cumplido'] == true
+                                  ? ContigoColors.verde
+                                  : Colors.orange),
+                          title: Text(d['nombre']?.toString() ?? ''),
+                          subtitle: Text(
+                              documentStatusLabel(d['estado']?.toString())),
+                        ),
+                      const SizedBox(height: 10),
+                      if (missing.isNotEmpty)
+                        ContigoPanel(
+                            color: ContigoColors.amarillo,
+                            child: Text(
+                                'Hay ${missing.length} elementos pendientes. '
+                                'El equipo podrá solicitar información adicional.')),
+                      for (final m in missing)
+                        Text('• ${m['motivo'] ?? m['codigo'] ?? 'Pendiente'}'),
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Editar información y documentos')),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.save_outlined),
+                          label: const Text('Conservar borrador y regresar')),
+                      const SizedBox(height: 8),
+                      ElevatedButton.icon(
+                          onPressed: _sending ||
+                                  _loading ||
+                                  !canSubmitRequest(
+                                      _data?['estado']?.toString())
+                              ? null
+                              : _send,
+                          icon: const Icon(Icons.send_outlined),
+                          label: const Text('Enviar a revisión')),
+                      if (!canSubmitRequest(_data?['estado']?.toString()))
+                        Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                                'Estado actual: ${_data?['estado'] ?? ''}. '
+                                'Este expediente no permite un nuevo envío.')),
+                    ],
+                  ] else ...[
+                    const SizedBox(height: 28),
+                    const Center(
+                        child: Icon(Icons.mark_email_read_outlined,
+                            size: 110, color: ContigoColors.verde)),
+                    const SizedBox(height: 18),
+                    const Center(
+                        child: Text('¡Recibimos tus documentos!',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: ContigoColors.vinoOscuro,
+                                fontSize: 25,
+                                fontWeight: FontWeight.w800))),
+                    const SizedBox(height: 14),
+                    const Text(
+                        'Nuestro equipo revisará la información y te notificará sobre el avance.',
+                        textAlign: TextAlign.center),
+                    const SizedBox(height: 20),
+                    ContigoPanel(
+                        color: ContigoColors.rosa,
+                        child: Column(children: [
+                          const Text('Código de caso',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          Text(code,
+                              style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  color: ContigoColors.vinoOscuro)),
+                        ])),
+                    const SizedBox(height: 16),
+                    const ContigoPanel(
+                        color: ContigoColors.azul,
+                        child: Text(
+                            'Este envío corresponde a la entrega de tu información '
+                            'a CONTIGO. Aún no es la aceptación médica por parte de Shriners.')),
+                    const SizedBox(height: 20),
+                    ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => CaseFollowupPage(
+                                    session: widget.session,
+                                    requestId: widget.requestId,
+                                    caseCode: code,
+                                    childName:
+                                        child['nombreCompleto']?.toString() ??
+                                            'Niño o niña'))),
+                        icon: const Icon(Icons.arrow_forward),
+                        label: const Text('Ver seguimiento')),
+                  ],
+                  if (_sending) const LinearProgressIndicator(),
+                  if (_error != null) ...[
+                    ErrorNotice(_error!),
+                    OutlinedButton.icon(
+                        onPressed: _loading ? null : _load,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Consultar estado del expediente')),
+                  ],
+                ])));
   }
 }
