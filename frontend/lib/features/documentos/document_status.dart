@@ -17,14 +17,19 @@ bool canSubmitRequest(String? state) => const {
     }.contains(state);
 
 String ocrStatusText(String? status) => switch (status) {
-      'pendiente' || 'PENDIENTE' => 'OCR pendiente',
+      // Estados de `extracciones.estado` en el backend; los demás se conservan
+      // por compatibilidad.
+      'en_cola' || 'pendiente' || 'PENDIENTE' => 'OCR pendiente',
       'procesando' || 'PROCESANDO' => 'OCR en procesamiento',
+      'por_confirmar' ||
       'completado' ||
       'COMPLETADO' ||
       'extraido' ||
       'EXTRAIDO' =>
         'OCR procesado; revisión humana pendiente',
-      'confirmado' || 'CONFIRMADO' => 'OCR revisado',
+      'confirmada' || 'confirmado' || 'CONFIRMADO' => 'OCR revisado',
+      'cancelada' => 'OCR cancelado',
+      'fallida' ||
       'error' ||
       'ERROR' ||
       'fallido' ||

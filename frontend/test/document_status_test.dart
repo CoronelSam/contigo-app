@@ -16,5 +16,11 @@ void main() {
   test('no se muestra un avance OCR ficticio', () {
     expect(ocrStatusText('PROCESANDO'), contains('procesamiento'));
     expect(ocrStatusText(null), contains('no registrado'));
+    // Estados reales de `extracciones.estado` en el backend.
+    expect(ocrStatusText('en_cola'), 'OCR pendiente');
+    expect(ocrStatusText('por_confirmar'), contains('revisión humana'));
+    expect(ocrStatusText('confirmada'), 'OCR revisado');
+    expect(ocrStatusText('fallida'), contains('atención'));
+    expect(ocrStatusText('cancelada'), 'OCR cancelado');
   });
 }
