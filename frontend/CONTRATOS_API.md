@@ -35,6 +35,8 @@ base no debe incluir credenciales, query strings ni fragmentos.
 | 32 | PATCH `/notificaciones/:id/leida` | Sin cuerpo → `{notificacion, noLeidas}` |
 | 32 | POST `/notificaciones/leer-todas` | Sin cuerpo → `{marcadas, noLeidas: 0}` |
 | 44 (F3) | GET `/voluntarios` | Coordinador. Query `q`, `page`, `limit` → `{datos: [{id, nombres, apellidos, casosActivos}], paginacion: {...}}` |
+| 44 (F3) | GET `/solicitudes/:id/asignaciones` | Coordinador. Lista (sin paginar) de las asignaciones del caso: primero las activas, luego las cerradas, de la más reciente a la más antigua |
+| 45 | POST `/solicitudes/:id/correcciones` | Coordinador. `{seccion, motivo, observaciones?}`; `seccion` es una de las 6 secciones del formulario o `profesional_salud` |
 | 46 (F4) | GET `/solicitudes/:id/derivaciones-locales` | Coordinador. Lista (sin paginar) de las citas del caso, la más reciente primero, con `proveedor` completo y `actualizable` |
 
 ### Mensajes del caso (31)
@@ -70,6 +72,21 @@ base no debe incluir credenciales, query strings ni fragmentos.
   "paginacion": { "page": 1, "limit": 20, "total": 2 }
 }
 ```
+
+### Coordinador: asignaciones del caso (F3)
+
+`GET /solicitudes/:id/asignaciones` requiere el mismo permiso `asignacion.gestionar` (solo coordinador). Sin token responde 401; con familia, voluntario o administrador, 403. Si el id está mal formado responde 400 (`campos["params.id"] = FORMATO_INVALIDO`), y si el caso no existe, 404 `NO_ENCONTRADO`.
+
+- Devuelve todas las asignaciones del caso: primero las activas y después las cerradas, cada grupo de la más reciente a la más antigua. Si nunca se asignó a nadie, devuelve `[]`.
+- Cada asignación: `id`, `solicitudId`, `voluntario` (`{id, nombres, apellidos}`, sin correo ni teléfono), `estado`, `activa`, `notas`, `creadaEn` y `actualizadaEn`, igual que la respuesta de `POST /solicitudes/:id/asignaciones`.
+- El `id` de una asignación activa es el que usa `PATCH /asignaciones/:id` para reasignar (`{activa: false, voluntarioId}`) o cerrarla (`{activa: false}`).
+
+### Coordinador: corregir el profesional de salud (45)
+
+- En `GET /solicitudes/:id/validacion`, el bloque `{tipo: 'profesional', codigo: 'profesional_salud'}` trae la acción `solicitar_correccion_seccion`, igual que las secciones del formulario.
+- `POST /solicitudes/:id/correcciones` con `{seccion: 'profesional_salud', motivo, observaciones?}` abre los datos del profesional para la familia; en `EN_REVISION` el caso pasa a `INFO_ADICIONAL`.
+- Mientras esa corrección está abierta, la familia puede usar `PUT /solicitudes/:id/profesional-salud`; sin ella responde 409 `SOLICITUD_EDICION_BLOQUEADA`. En cuanto la familia lo guarda (aunque no cambie nada), la corrección se resuelve sola. Si lo guarda el personal, sigue abierta.
+- La familia sabe qué corregir con `GET /solicitudes/:id/correcciones?estado=abierta`: la corrección trae `tipo: 'seccion'` y `seccion: 'profesional_salud'`.
 
 ### Coordinador: citas de la ruta Honduras (F4)
 
