@@ -5,9 +5,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
+import '../medico/medical_flow.dart' show ProfessionalPage;
+import '../medico/professional_rules.dart';
 import '../seguimiento/family_followup.dart';
+import 'document_page_rules.dart';
 import 'document_status.dart';
 
 const _uuid = Uuid();
@@ -35,6 +39,49 @@ Future<void> _openAuthorizedFile(
     if (context.mounted) showMessage(context, _errorText(e));
   }
 }
+
+/// Confirmación antes de POST /documentos/:id/cancelar.
+Future<bool> _confirmCorrectPages(BuildContext context) async =>
+    await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: const ContigoText('¿Corregir las páginas?'),
+              content: const ContigoText(
+                  'La captura volverá a quedar abierta: podrás ordenar, quitar o agregar páginas. '
+                  'Las páginas ya subidas se conservan, pero el documento quedará pendiente '
+                  'hasta que vuelvas a finalizar la captura.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const ContigoText('No, conservar captura')),
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const ContigoText('Sí, corregir páginas')),
+              ],
+            )) ??
+    false;
+
+/// Botones compactos para subir o bajar una página.
+List<Widget> _moveButtons(
+        {required int index,
+        required int count,
+        required void Function(int from, int to)? onMove}) =>
+    [
+      IconButton(
+          tooltip: ContigoLanguage.translate('Mover página arriba'),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.arrow_upward, color: ContigoColors.vino),
+          onPressed: onMove == null || index == 0
+              ? null
+              : () => onMove(index, index - 1)),
+      IconButton(
+          tooltip: ContigoLanguage.translate('Mover página abajo'),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.arrow_downward, color: ContigoColors.vino),
+          onPressed: onMove == null || index >= count - 1
+              ? null
+              : () => onMove(index, index + 1)),
+    ];
 
 class _StageHeading extends StatelessWidget {
   final String title, description;
@@ -236,12 +283,44 @@ class DocumentDetailPage extends StatefulWidget {
 
 class _DocumentDetailPageState extends State<DocumentDetailPage> {
   Map<String, dynamic>? info;
-  bool loading = true;
-  String? error;
+  bool loading = true, correcting = false;
+  String? error, correctionError;
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  /// Reabre la captura (POST /documentos/:id/cancelar) y lleva a la familia a
+  /// ordenar, quitar o agregar páginas antes de finalizar de nuevo.
+  Future<void> _correctPages(
+      Map<String, dynamic> type, Map<String, dynamic> document) async {
+    final id = document['id']?.toString();
+    if (id == null || correcting) return;
+    if (!await _confirmCorrectPages(context) || !mounted) return;
+    setState(() {
+      correcting = true;
+      correctionError = null;
+    });
+    try {
+      await widget.session.api.request('POST', '/documentos/$id/cancelar');
+      if (!mounted) return;
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => DocumentCapturePage(
+                  session: widget.session,
+                  requestId: widget.requestId,
+                  documentTypeId: type['id']?.toString() ?? '',
+                  documentTypeCode: type['codigo']?.toString() ?? '',
+                  title: type['nombre']?.toString() ?? 'Documento',
+                  existingId: id)));
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) setState(() => correctionError = documentPageErrorText(e));
+    } finally {
+      if (mounted) setState(() => correcting = false);
+    }
   }
 
   Future<void> _load() async {
@@ -363,6 +442,22 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
             ),
             const SizedBox(height: 8),
           ],
+          if (status == 'CAPTURADO' &&
+              canCancelCapture(
+                  current['estado']?.toString(), ocrStateOf(current))) ...[
+            OutlinedButton.icon(
+                key: const ValueKey('correct_pages'),
+                onPressed:
+                    loading || correcting ? null : () => _correctPages(type, current),
+                icon: const Icon(Icons.edit_note_outlined),
+                label: const ContigoText('Corregir páginas')),
+            const ContigoText(
+                'Ordena, quita o agrega páginas de esta captura mientras todavía no se procesa.',
+                style: TextStyle(fontSize: 12)),
+            const SizedBox(height: 8),
+          ],
+          if (correcting) const LinearProgressIndicator(),
+          if (correctionError != null) ErrorNotice(correctionError!),
           OutlinedButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Atrás')),
@@ -408,6 +503,10 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
       _finished = false,
       _allowExit = false;
   String? _ocrStatus;
+
+  /// Estado del documento en el servidor y si es la versión vigente.
+  String? _docState;
+  bool _current = true;
   int _uploaded = 0;
   final String _createKey = _uuid.v4();
 
@@ -431,6 +530,8 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
           _remote = _maps(detail['paginas']);
           _finished = detail['estado'] != 'FALTA';
           _ocrStatus = _map(detail['extraccion'])['estado']?.toString();
+          _docState = detail['estado']?.toString();
+          _current = detail['vigente'] != false;
           _loading = false;
         });
     } catch (e) {
@@ -532,6 +633,85 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
       await _loadRemote();
     } catch (e) {
       if (mounted) setState(() => _error = _errorText(e));
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  /// PUT /documentos/:id/paginas/orden con todas las páginas en el orden nuevo.
+  Future<void> _moveRemote(int from, int to) async {
+    if (_docId == null ||
+        _working ||
+        !canReorderPages(_docState, _remote.length, current: _current)) {
+      return;
+    }
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    try {
+      final result = _map(await widget.session.api.put(
+          '/documentos/$_docId/paginas/orden',
+          pageOrderPayload(_remote, from, to)));
+      if (mounted) {
+        setState(() {
+          _remote = _maps(result['paginas']);
+          _docState = result['estado']?.toString() ?? _docState;
+        });
+      }
+    } catch (e) {
+      // Se recarga primero: _loadRemote limpia el error anterior.
+      final message = documentPageErrorText(e);
+      await _loadRemote();
+      if (mounted) setState(() => _error = message);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  /// Las páginas que aún no se suben se ordenan en el teléfono.
+  void _moveLocal(int from, int to) {
+    if (_working || from < _uploaded || to < _uploaded) return;
+    setState(() {
+      final moved = movedItem(_local, from, to);
+      _local
+        ..clear()
+        ..addAll(moved);
+    });
+  }
+
+  /// POST /documentos/:id/cancelar: la captura vuelve a FALTA y se puede
+  /// corregir aquí mismo. Si el OCR ya terminó, el backend responde 409.
+  Future<void> _correctPages() async {
+    if (_docId == null ||
+        _working ||
+        !canCancelCapture(_docState, _ocrStatus, current: _current)) {
+      return;
+    }
+    if (!await _confirmCorrectPages(context) || !mounted) return;
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    try {
+      final result = _map(await widget.session.api
+          .request('POST', '/documentos/$_docId/cancelar'));
+      if (mounted) {
+        setState(() {
+          _remote = _maps(result['paginas']);
+          _docState = result['estado']?.toString();
+          _ocrStatus = ocrStateOf(result);
+          _finished = _docState != 'FALTA';
+          _local.clear();
+          _uploaded = 0;
+          _phase = null;
+        });
+      }
+    } catch (e) {
+      // Se recarga primero: _loadRemote limpia el error anterior.
+      final message = documentPageErrorText(e);
+      await _loadRemote();
+      if (mounted) setState(() => _error = message);
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -711,30 +891,72 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                     onPressed: _loading ? null : _loadRemote,
                     icon: const Icon(Icons.refresh),
                     label: const Text('Actualizar procesamiento')),
+                if (canCancelCapture(_docState, _ocrStatus,
+                    current: _current)) ...[
+                  OutlinedButton.icon(
+                      key: const ValueKey('correct_pages_capture'),
+                      onPressed: _working || _loading ? null : _correctPages,
+                      icon: const Icon(Icons.edit_note_outlined),
+                      label: const ContigoText('Corregir páginas')),
+                  const ContigoText(
+                      'Si una página quedó en otro orden o falta alguna, puedes corregirla mientras todavía no se procesa.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12)),
+                ] else if (_docState == 'CAPTURADO')
+                  const ContigoText(
+                      'Este documento ya se procesó. Para cambiar sus páginas, vuelve a la lista de documentos y repite la captura.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12)),
               ],
               if (_loading) const LinearProgressIndicator(),
               if (_remote.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text('Páginas en el servidor: ${_remote.length}',
                     style: const TextStyle(fontWeight: FontWeight.bold)),
-                ..._remote.map((page) => Card(
-                        child: ListTile(
-                      leading: const Icon(Icons.check_circle,
-                          color: ContigoColors.verde),
-                      title: Text('Página ${page['orden'] ?? ''}'),
-                      subtitle: const Text('Guardada en el expediente'),
-                      onTap: page['archivoId'] == null
-                          ? null
-                          : () => _openAuthorizedFile(context, widget.session,
-                              page['archivoId'].toString()),
-                      trailing: !_finished && !_working
-                          ? IconButton(
-                              tooltip: 'Eliminar página del servidor',
-                              icon: const Icon(Icons.delete_outline,
-                                  color: ContigoColors.vino),
-                              onPressed: () => _removeRemote(page))
-                          : const Icon(Icons.open_in_new),
-                    ))),
+                if (!_finished &&
+                    canReorderPages(_docState, _remote.length,
+                        current: _current))
+                  const ContigoText(
+                      'Usa las flechas para cambiar el orden de las páginas.',
+                      style: TextStyle(fontSize: 12)),
+                ..._remote.asMap().entries.map((entry) {
+                  final page = entry.value;
+                  return Card(
+                      child: ListTile(
+                    leading: const Icon(Icons.check_circle,
+                        color: ContigoColors.verde),
+                    title: Text('Página ${page['orden'] ?? ''}'),
+                    subtitle: const Text('Guardada en el expediente'),
+                    onTap: page['archivoId'] == null
+                        ? null
+                        : () => _openAuthorizedFile(context, widget.session,
+                            page['archivoId'].toString()),
+                    trailing: !_finished && !_working
+                        ? Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (canReorderPages(_docState, _remote.length,
+                                current: _current))
+                              ..._moveButtons(
+                                  index: entry.key,
+                                  count: _remote.length,
+                                  onMove: _moveRemote),
+                            IconButton(
+                                tooltip: 'Eliminar página del servidor',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.delete_outline,
+                                    color: ContigoColors.vino),
+                                onPressed: () => _removeRemote(page)),
+                          ])
+                        : const Icon(Icons.open_in_new),
+                  ));
+                }),
+                if (!_finished && _docState == 'FALTA')
+                  const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: ContigoPanel(
+                          color: ContigoColors.amarillo,
+                          child: ContigoText(
+                              'Estas páginas ya están guardadas, pero el documento seguirá pendiente '
+                              'hasta que pulses «Subir páginas y finalizar captura».'))),
               ],
               if (!_finished) ...[
                 ..._local.asMap().entries.map((entry) => Card(
@@ -750,14 +972,25 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                       trailing: entry.key < _uploaded
                           ? const Icon(Icons.check_circle,
                               color: ContigoColors.verde)
-                          : IconButton(
-                              tooltip: 'Eliminar página',
-                              icon: const Icon(Icons.delete_outline,
-                                  color: ContigoColors.vino),
-                              onPressed: _working
-                                  ? null
-                                  : () => setState(
-                                      () => _local.removeAt(entry.key))),
+                          : Row(mainAxisSize: MainAxisSize.min, children: [
+                              if (pending >= 2)
+                                ..._moveButtons(
+                                    index: entry.key - _uploaded,
+                                    count: pending,
+                                    onMove: _working
+                                        ? null
+                                        : (from, to) => _moveLocal(
+                                            from + _uploaded, to + _uploaded)),
+                              IconButton(
+                                  tooltip: 'Eliminar página',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(Icons.delete_outline,
+                                      color: ContigoColors.vino),
+                                  onPressed: _working
+                                      ? null
+                                      : () => setState(
+                                          () => _local.removeAt(entry.key))),
+                            ]),
                     ))),
                 if (_local.isEmpty && _remote.isEmpty)
                   const ContigoPanel(
@@ -869,8 +1102,22 @@ class _SubmissionPageState extends State<SubmissionPage> {
     }
   }
 
+  /// F2: abre la pantalla 19 para completar al profesional antes de enviar.
+  Future<void> _completeProfessional() async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (route) => ProfessionalPage(
+                session: widget.session,
+                requestId: widget.requestId,
+                onNext: () => Navigator.pop(route),
+                onBack: () => Navigator.pop(route))));
+    if (mounted) await _load();
+  }
+
   Future<void> _send() async {
     if (_sending || _sent || _data == null) return;
+    if (professionalBlocksSubmission(_data)) return;
     setState(() {
       _sending = true;
       _error = null;
@@ -902,6 +1149,10 @@ class _SubmissionPageState extends State<SubmissionPage> {
     final sections = _maps(_data?['secciones']);
     final docs = _maps(_data?['documentos']);
     final missing = _maps(_data?['faltantes']);
+    final professional = _map(_data?['profesional']);
+    final professionalBlocks = professionalBlocksSubmission(_data);
+    final professionalIncomplete = professional['obligatorio'] == true &&
+        missingProfessionalFields(professional).isNotEmpty;
     final child = _map(_data?['paciente']);
     final code = _data?['codigo']?.toString() ?? widget.caseCode;
     return ContigoScaffold(
@@ -998,6 +1249,33 @@ class _SubmissionPageState extends State<SubmissionPage> {
                                 'El equipo podrá solicitar información adicional.')),
                       for (final m in missing)
                         Text('• ${m['motivo'] ?? m['codigo'] ?? 'Pendiente'}'),
+                      if (professionalBlocks) ...[
+                        const SizedBox(height: 10),
+                        const ContigoPanel(
+                            key: ValueKey('professional_required'),
+                            color: ContigoColors.rosa,
+                            child: ContigoText(
+                                'Faltan datos del profesional de salud: nombre, especialidad o teléfono. '
+                                'Complétalos antes de enviar; después del envío ya no podrás cambiarlos desde la app.',
+                                style: TextStyle(
+                                    color: ContigoColors.vinoOscuro,
+                                    fontWeight: FontWeight.w600))),
+                        const SizedBox(height: 8),
+                        ElevatedButton.icon(
+                            onPressed: _sending || _loading
+                                ? null
+                                : _completeProfessional,
+                            icon: const Icon(Icons.medical_services_outlined),
+                            label: const ContigoText(
+                                'Completar datos del profesional')),
+                      ] else if (professionalIncomplete &&
+                          canSubmitRequest(_data?['estado']?.toString()))
+                        const Padding(
+                            padding: EdgeInsets.only(top: 10),
+                            child: ContigoPanel(
+                                color: ContigoColors.amarillo,
+                                child: ContigoText(
+                                    'Faltan datos del profesional de salud. Escribe al Equipo Vanguardia en Mensajes para completarlos.'))),
                       const SizedBox(height: 14),
                       OutlinedButton.icon(
                           onPressed: () => Navigator.pop(context),
@@ -1012,6 +1290,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                       ElevatedButton.icon(
                           onPressed: _sending ||
                                   _loading ||
+                                  professionalBlocks ||
                                   !canSubmitRequest(
                                       _data?['estado']?.toString())
                               ? null
