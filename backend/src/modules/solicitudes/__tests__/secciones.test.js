@@ -6,7 +6,7 @@ const { limpiarBase } = require('../../../../test/helpers/db');
 const { api } = require('../../../../test/helpers/app');
 const { tokenPara } = require('../../../../test/helpers/auth');
 const eventos = require('../../../core/eventos');
-const { fusionarValoresOcr } = require('../contratos');
+const { fusionarValoresOcr, validarValoresOcr } = require('../contratos');
 const { validarSeccion } = require('../esquemas');
 const { COMPLETAS, conToken, familiaConSolicitud } = require('./ayudantes');
 
@@ -292,6 +292,44 @@ describe('contrato fusionarValoresOcr', () => {
     const prototipo = await fusionar([{ rutaDato: '/__proto__/x', valor: 1 }]).catch((e) => e);
     expect(prototipo.campos).toEqual({ '/__proto__/x': 'RUTA_INVALIDA' });
     await expect(fusionar([], 'consentimientos')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('contrato validarValoresOcr', () => {
+  beforeEach(() => limpiarBase());
+
+  test('dice qué valores rechazaría la sección, cada uno solo, sin guardar nada', async () => {
+    expect(
+      await validarValoresOcr({
+        seccion: 'embarazo_nacimiento',
+        valores: [{ rutaDato: '/pesoNacerKg', valor: 3.2 }],
+      }),
+    ).toEqual({});
+    expect(
+      await validarValoresOcr({
+        seccion: 'embarazo_nacimiento',
+        valores: [{ rutaDato: '/pesoNacerKg', valor: 32 }],
+      }),
+    ).toEqual({ '/pesoNacerKg': 'MUY_GRANDE' });
+    expect(
+      await validarValoresOcr({
+        seccion: 'informacion_medica',
+        valores: [
+          { rutaDato: '/diagnostico', valor: 'Diagnóstico ficticio' },
+          { rutaDato: '/atencionSolicitada', valor: 'no_es_un_codigo' },
+          { rutaDato: '/fechaInicio', valor: '2999-01-01' },
+          { rutaDato: 'diagnostico', valor: 'x' },
+        ],
+      }),
+    ).toEqual({
+      '/atencionSolicitada': 'VALOR_NO_PERMITIDO',
+      '/fechaInicio': 'FECHA_FUTURA',
+      diagnostico: 'RUTA_INVALIDA',
+    });
+    expect(await db.SolicitudSeccion.count()).toBe(0);
+    await expect(
+      validarValoresOcr({ seccion: 'consentimientos', valores: [] }),
+    ).rejects.toMatchObject({ status: 404 });
   });
 });
 

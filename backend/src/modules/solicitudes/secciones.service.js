@@ -271,10 +271,36 @@ async function fusionarValoresOcr({ solicitudId, seccion, valores, usuarioId, tr
   return { seccion, version: fila.version, estado: fila.estado };
 }
 
+/**
+ * Implementación del contrato `validarValoresOcr` (ver contratos.js). No escribe nada: valida
+ * cada valor solo, en una sección que no tiene nada más, en nivel borrador.
+ */
+async function validarValoresOcr({ seccion, valores, transaction }) {
+  exigirSeccionJson(seccion);
+  const rechazados = {};
+  for (const { rutaDato, valor } of valores) {
+    const datos = {};
+    const tokens = tokensDePuntero(rutaDato);
+    if (!tokens || !asignar(datos, tokens, valor)) {
+      rechazados[String(rutaDato)] = 'RUTA_INVALIDA';
+      continue;
+    }
+    try {
+      await validarSeccion(seccion, datos, { transaction, formato: 'puntero' });
+    } catch (err) {
+      if (err.status !== 400 || !err.campos) throw err;
+      // Solo cuenta el error de esa ruta: el valor está solo en la sección.
+      if (err.campos[rutaDato]) rechazados[rutaDato] = err.campos[rutaDato];
+    }
+  }
+  return rechazados;
+}
+
 module.exports = {
   obtenerSeccion,
   guardarSeccion,
   fusionarValoresOcr,
+  validarValoresOcr,
   versionDeIfMatch,
   etag,
 };

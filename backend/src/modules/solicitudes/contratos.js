@@ -29,4 +29,22 @@ async function fusionarValoresOcr({ solicitudId, seccion, valores, usuarioId, tr
   return fusionar({ solicitudId, seccion, valores, usuarioId, transaction });
 }
 
-module.exports = { fusionarValoresOcr };
+/**
+ * Sin escribir nada: qué valores rechazaría la sección. Cada valor se valida solo, en nivel
+ * borrador (tipos, formatos, rangos, fechas futuras y catálogos; los obligatorios no cuentan).
+ * El OCR lo usa para marcar como dudoso un valor leído que el formulario no aceptaría, por
+ * ejemplo un peso al nacer de 32 kg, aunque Tesseract lo haya leído con confianza alta.
+ *
+ * @param {object} p
+ * @param {string} p.seccion Código de una de las 6 secciones con JSON.
+ * @param {Array<{ rutaDato: string, valor: unknown }>} p.valores Valores ya con su tipo de JSON.
+ * @param {import('sequelize').Transaction} [p.transaction]
+ * @returns {Promise<Record<string, string>>} rutaDato → código del error (por ejemplo
+ *   `MUY_GRANDE`, `VALOR_NO_PERMITIDO` o `RUTA_INVALIDA`). Vacío si todos pasan.
+ */
+async function validarValoresOcr({ seccion, valores, transaction }) {
+  const { validarValoresOcr: validar } = require('./secciones.service');
+  return validar({ seccion, valores, transaction });
+}
+
+module.exports = { fusionarValoresOcr, validarValoresOcr };
