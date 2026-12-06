@@ -6,7 +6,7 @@ const Map<String, String> coordinadorAccionesEnglish = {
   'Captura': 'Capture',
   'En revisión': 'Under review',
   'Información adicional': 'Additional information',
-  'En evaluación': 'Under evaluation',
+  'En evaluación': 'In evaluation',
   'Paquete al exterior': 'Package for abroad',
   'Completo': 'Complete',
   'Enviado': 'Sent',

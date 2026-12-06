@@ -395,6 +395,8 @@ class CoordinatorCasePage extends StatelessWidget {
             final data = _obj(snap.data);
             final solicitud = _obj(data['solicitud']);
             final estado = _str(solicitud['estado'], _str(data['estado'], ''));
+            // El detalle del caso es plano; `solicitud` se conserva por compatibilidad.
+            final ruta = solicitud['rutaDecidida'] ?? data['rutaDecidida'];
             final panel = ContigoPanel(
               color: ContigoColors.crema,
               child: Column(
@@ -402,8 +404,7 @@ class CoordinatorCasePage extends StatelessWidget {
                   children: [
                     Text('Estado del expediente: $estado',
                         style: const TextStyle(fontWeight: FontWeight.w600)),
-                    if (solicitud['rutaDecidida'] != null)
-                      Text('Destino: ${_str(solicitud['rutaDecidida'])}'),
+                    if (ruta != null) Text('Destino: ${_str(ruta)}'),
                   ]),
             );
             return Column(children: [
