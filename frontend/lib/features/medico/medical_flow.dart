@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../documentos/documents_flow.dart';
 import 'medical_prototype_widgets.dart';
 import 'medical_field_values.dart';
+import 'professional_rules.dart';
 
 /// Secciones oficiales de la API; no usar campos inventados.
 const medicalSections = <(String, String)>[
@@ -658,12 +660,14 @@ class ProfessionalPage extends StatefulWidget {
 }
 
 class _ProfessionalPageState extends State<ProfessionalPage> {
+  final form = GlobalKey<FormState>();
   final name = TextEditingController(),
       phone = TextEditingController(),
       email = TextEditingController();
-  String? speciality, error;
+  String? speciality, error, certificationId;
+  Map<String, dynamic>? saved;
   List<dynamic> options = [];
-  bool saving = false, loading = true;
+  bool saving = false, loading = true, attempted = false;
   String caseCode = '';
   @override
   void initState() {
@@ -671,31 +675,43 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
     _load();
   }
 
-  Future<void> _load() async {
+  /// `keepInput` conserva lo que la familia escribió (por ejemplo, al volver
+  /// de adjuntar la certificación) y solo actualiza el vínculo del documento.
+  Future<void> _load({bool keepInput = false}) async {
     setState(() {
-      loading = true;
+      loading = !keepInput;
       error = null;
     });
     try {
       final results = await Future.wait([
         widget.session.api.get('/solicitudes/${widget.requestId}'),
-        widget.session.api.get('/catalogos/especialidad_medica?idioma=es')
+        widget.session.api.get(
+            '/catalogos/especialidad_medica?idioma=${ContigoLanguage.current.value}')
       ]);
-      final professional = (results[0] as Map)['profesional'] as Map? ?? {};
-      name.text = professional['nombre']?.toString() ?? '';
-      phone.text = professional['telefono']?.toString() ?? '';
-      email.text = professional['correo']?.toString() ?? '';
+      final detail = Map<String, dynamic>.from(results[0] as Map);
+      final professional = detail['profesional'] is Map
+          ? Map<String, dynamic>.from(detail['profesional'] as Map)
+          : <String, dynamic>{};
+      if (!keepInput) {
+        name.text = professional['nombre']?.toString() ?? '';
+        phone.text = professional['telefono']?.toString() ?? '';
+        email.text = professional['correo']?.toString() ?? '';
+      }
       if (mounted)
         setState(() {
-          speciality = professional['especialidad']?.toString();
+          saved = professional;
+          certificationId = certificationDocumentIdFrom(detail);
+          if (!keepInput) {
+            speciality = professional['especialidad']?.toString();
+          }
           options = results[1] as List;
-          caseCode = (results[0] as Map)['codigo']?.toString() ?? '';
+          caseCode = detail['codigo']?.toString() ?? '';
           loading = false;
         });
     } catch (e) {
       if (mounted)
         setState(() {
-          error = e.toString();
+          error = professionalErrorText(e);
           loading = false;
         });
     }
@@ -703,10 +719,26 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
 
   Future<void> _save() async {
     if (saving) return;
-    final contact = email.text.trim();
-    if (contact.isNotEmpty &&
-        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(contact)) {
-      setState(() => error = 'Escribe un correo electrónico válido.');
+    setState(() => attempted = true);
+    final valid = form.currentState?.validate() ?? false;
+    if (!valid ||
+        !isProfessionalComplete(
+            name: name.text,
+            speciality: speciality,
+            phone: phone.text,
+            email: email.text)) {
+      setState(() => error =
+          'Completa el nombre, la especialidad y el teléfono del profesional para continuar.');
+      return;
+    }
+    final payload = buildProfessionalPayload(
+        name: name.text,
+        speciality: speciality!,
+        phone: phone.text,
+        email: email.text,
+        certificationDocumentId: certificationId);
+    if (professionalPayloadUnchanged(saved, payload)) {
+      widget.onNext();
       return;
     }
     setState(() {
@@ -714,20 +746,19 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
       error = null;
     });
     try {
-      await widget.session.api
-          .put('/solicitudes/${widget.requestId}/profesional-salud', {
-        'nombre': name.text.trim().isEmpty ? null : name.text.trim(),
-        'especialidad': speciality,
-        'telefono': phone.text.trim().isEmpty ? null : phone.text.trim(),
-        'correo': email.text.trim().isEmpty ? null : email.text.trim(),
-      });
+      await widget.session.api.put(
+          '/solicitudes/${widget.requestId}/profesional-salud', payload);
+      saved = {...?saved, ...payload};
       if (mounted) widget.onNext();
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = professionalErrorText(e));
     } finally {
       if (mounted) setState(() => saving = false);
     }
   }
+
+  String? _translated(String? message) =>
+      message == null ? null : ContigoLanguage.translate(message);
 
   @override
   void dispose() {
@@ -743,48 +774,87 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
       child: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(18), children: [
-              const MedicalPrototypeHeader(
+              MedicalPrototypeHeader(
                   step: 6,
                   stageLabel: 'Validación médica',
-                  title: 'Profesional de salud y certificación',
-                  description:
-                      'Datos del médico que conoce el caso y certificación médica.',
+                  title: ContigoLanguage.translate(
+                      'Profesional de salud y certificación'),
+                  description: ContigoLanguage.translate(
+                      'Datos del médico que conoce el caso y certificación médica.'),
                   icon: Icons.medical_services_outlined),
               const SizedBox(height: 14),
               const ContigoPanel(
                   color: ContigoColors.azul,
-                  child: Text(
+                  child: ContigoText(
                       'La certificación médica debe completarla o firmarla un profesional autorizado. '
                       'Se adjuntará como documento en la siguiente etapa; la familia no puede certificarla.')),
-              const SizedBox(height: 15),
-              TextField(
-                  controller: name,
-                  decoration: fieldDecoration('Nombre del profesional')),
+              const SizedBox(height: 10),
+              const ContigoText(
+                  'El nombre, la especialidad y el teléfono del profesional son obligatorios. '
+                  'El equipo los necesita para revisar tu solicitud.',
+                  style: TextStyle(
+                      color: ContigoColors.vinoOscuro,
+                      fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                  initialValue: options.any((o) => o['codigo'] == speciality)
-                      ? speciality
-                      : null,
-                  isExpanded: true,
-                  decoration: fieldDecoration('Especialidad'),
-                  items: options
-                      .whereType<Map>()
-                      .map((o) => DropdownMenuItem<String>(
-                          value: o['codigo'].toString(),
-                          child: Text(o['etiqueta'].toString())))
-                      .toList(),
-                  onChanged: (v) => setState(() => speciality = v)),
-              const SizedBox(height: 12),
-              TextField(
-                  controller: phone,
-                  keyboardType: TextInputType.phone,
-                  decoration:
-                      fieldDecoration('Teléfono de contacto (con prefijo)')),
-              const SizedBox(height: 12),
-              TextField(
-                  controller: email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: fieldDecoration('Correo electrónico')),
+              Form(
+                  key: form,
+                  autovalidateMode: attempted
+                      ? AutovalidateMode.onUserInteraction
+                      : AutovalidateMode.disabled,
+                  child: Column(children: [
+                    TextFormField(
+                        key: const ValueKey('professional_name'),
+                        controller: name,
+                        maxLength: professionalNameMaxLength,
+                        textCapitalization: TextCapitalization.words,
+                        decoration:
+                            fieldDecoration('Nombre del profesional *'),
+                        validator: (v) =>
+                            _translated(validateProfessionalName(v))),
+                    const SizedBox(height: 4),
+                    DropdownButtonFormField<String>(
+                        key: const ValueKey('professional_speciality'),
+                        initialValue:
+                            options.any((o) => o['codigo'] == speciality)
+                                ? speciality
+                                : null,
+                        isExpanded: true,
+                        decoration: fieldDecoration('Especialidad *'),
+                        items: options
+                            .whereType<Map>()
+                            .map((o) => DropdownMenuItem<String>(
+                                value: o['codigo'].toString(),
+                                child: Text(o['etiqueta'].toString())))
+                            .toList(),
+                        validator: (v) =>
+                            _translated(validateProfessionalSpeciality(v)),
+                        onChanged: (v) => setState(() => speciality = v)),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                        key: const ValueKey('professional_phone'),
+                        controller: phone,
+                        keyboardType: TextInputType.phone,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9+\s().-]'))
+                        ],
+                        decoration: fieldDecoration('Teléfono de contacto *')
+                            .copyWith(
+                                helperMaxLines: 2,
+                                helperText: ContigoLanguage.translate(
+                                    'Honduras: 8 dígitos. Otro país: + y el código del país.')),
+                        validator: (v) =>
+                            _translated(validateProfessionalPhone(v))),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                        key: const ValueKey('professional_email'),
+                        controller: email,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration:
+                            fieldDecoration('Correo electrónico (opcional)'),
+                        validator: (v) =>
+                            _translated(validateProfessionalEmail(v))),
+                  ])),
               const SizedBox(height: 14),
               OutlinedButton.icon(
                 onPressed: saving || caseCode.isEmpty
@@ -797,29 +867,31 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
                                     session: widget.session,
                                     requestId: widget.requestId,
                                     caseCode: caseCode)));
-                        if (mounted) _load();
+                        if (mounted) _load(keepInput: true);
                       },
                 icon: const Icon(Icons.upload_file_outlined),
-                label:
-                    const Text('Adjuntar certificación médica en documentos'),
+                label: const ContigoText(
+                    'Adjuntar certificación médica en documentos'),
               ),
               if (error != null) ErrorNotice(error!),
               if (!loading && options.isEmpty)
                 OutlinedButton.icon(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Reintentar carga de especialidades')),
+                    label: const ContigoText(
+                        'Reintentar carga de especialidades')),
               if (saving) const LinearProgressIndicator(),
               Row(children: [
                 Expanded(
                     child: OutlinedButton(
-                        onPressed: widget.onBack, child: const Text('Atrás'))),
+                        onPressed: widget.onBack,
+                        child: const ContigoText('Atrás'))),
                 const SizedBox(width: 10),
                 Expanded(
                     child: ElevatedButton(
                         onPressed:
                             saving || options.isEmpty ? null : () => _save(),
-                        child: const Text('Guardar y seguir'))),
+                        child: const ContigoText('Guardar y seguir'))),
               ]),
             ]));
 }
