@@ -58,6 +58,62 @@ const Map<String, String> familiaEnglish = {
   'Faltan datos del profesional de salud. Escribe al Equipo Vanguardia en Mensajes para completarlos.':
       'Health professional details are missing. Write to the Vanguardia Team in Messages to complete them.',
 
+  // F9: datos del niño, foto y tutores (pacientes/patient_detail_page.dart).
+  'Datos del niño o niña': 'Child details',
+  'año': 'year',
+  'años': 'years',
+  'Tomar foto': 'Take photo',
+  'Elegir de la galería': 'Choose from gallery',
+  'Cambiar foto': 'Change photo',
+  'Agregar foto': 'Add photo',
+  'Foto actualizada': 'Photo updated',
+  'Solo tu familia y el equipo que atiende el caso pueden ver esta foto.':
+      'Only your family and the team handling the case can see this photo.',
+  'Padres, madres y tutores': 'Parents and guardians',
+  'Todavía no hay un responsable legal registrado.':
+      'No legal guardian has been registered yet.',
+  'Responsable legal': 'Legal guardian',
+  'Tu cuenta': 'Your account',
+  'Editar': 'Edit',
+  'Quitar': 'Remove',
+  'Ver o iniciar solicitud': 'View or start request',
+  '¿Quitar a este tutor?': 'Remove this guardian?',
+  'Dejará de estar vinculado a este niño o niña. Sus datos no se borran y puedes volver a agregarlo después.':
+      'They will no longer be linked to this child. Their details are not deleted and you can add them again later.',
+  'Sí, quitar': 'Yes, remove',
+  'Tutor quitado': 'Guardian removed',
+  'Datos del tutor actualizados': 'Guardian details updated',
+  'Editar datos del tutor': 'Edit guardian details',
+  'Guardar cambios': 'Save changes',
+  'Guardar tutor': 'Save guardian',
+  'No hay cambios para guardar.': 'There are no changes to save.',
+  'Eres tú: no puedes quitar tu propio vínculo con el niño o niña.':
+      'This is you: you cannot remove your own link to the child.',
+  'Tiene su propia cuenta: solo esa persona o el Equipo Vanguardia pueden cambiar sus datos o quitarla.':
+      'This person has their own account: only they or the Vanguardia Team can change their details or remove them.',
+  'Es el único responsable legal: agrega otro responsable legal antes de quitarlo.':
+      'This is the only legal guardian: add another legal guardian before removing them.',
+  'El niño o niña debe tener al menos un responsable legal. Agrega otro responsable legal antes de quitar a esta persona.':
+      'The child must have at least one legal guardian. Add another legal guardian before removing this person.',
+  'No puedes quitar tu propio vínculo: perderías el acceso a la información del niño o niña.':
+      'You cannot remove your own link: you would lose access to the child’s information.',
+  'Esta persona tiene su propia cuenta. Solo ella o el Equipo Vanguardia pueden cambiar sus datos.':
+      'This person has their own account. Only they or the Vanguardia Team can change their details.',
+  'No encontramos a esta persona entre los tutores del niño o niña. Actualiza la pantalla.':
+      'We could not find this person among the child’s guardians. Refresh the screen.',
+  'Revisa los datos: hay un campo con un formato que no se acepta.':
+      'Check the details: one field has a format that is not accepted.',
+  'No se pudo leer la imagen. Toma otra foto o elige otra imagen.':
+      'The image could not be read. Take another photo or choose another image.',
+  'La foto es demasiado grande. Elige una imagen de menos de 10 MB.':
+      'The photo is too large. Choose an image smaller than 10 MB.',
+  'La foto debe ser una imagen JPG, PNG o WebP.':
+      'The photo must be a JPG, PNG, or WebP image.',
+  'No se pudo recibir la foto. Inténtalo de nuevo.':
+      'The photo could not be received. Please try again.',
+  'No encontramos los datos de este niño o niña. Actualiza la pantalla.':
+      'We could not find this child’s details. Refresh the screen.',
+
   // F9: ordenar y corregir páginas (documentos/document_page_rules.dart, 23–27).
   '¿Corregir las páginas?': 'Correct the pages?',
   'La captura volverá a quedar abierta: podrás ordenar, quitar o agregar páginas. Las páginas ya subidas se conservan, pero el documento quedará pendiente hasta que vuelvas a finalizar la captura.':

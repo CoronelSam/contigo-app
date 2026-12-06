@@ -8,6 +8,7 @@ import '../../core/widgets/ui.dart';
 import '../familia/widgets/family_prototype_shell.dart';
 import '../solicitudes/new_request_page.dart';
 import '../solicitudes/request_lifecycle.dart';
+import 'patient_detail_page.dart';
 import 'selected_patient_store.dart';
 import '../solicitudes/open_request_repository.dart';
 
@@ -88,7 +89,23 @@ class _PatientsPageState extends State<PatientsPage> {
       }
       return;
     }
-    await _openPatient(patient);
+    await _showDetail(patient);
+  }
+
+  /// "Mis niños": la pantalla del niño muestra su foto y sus tutores, y desde
+  /// ahí se sigue a la solicitud con el mismo recorrido de antes.
+  Future<void> _showDetail(Map<String, dynamic> patient) async {
+    final id = patient['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => PatientDetailPage(
+                session: widget.session,
+                patientId: id,
+                initialName: patient['nombreCompleto']?.toString() ?? 'Niño',
+                onOpenRequest: () => _openPatient(patient))));
+    if (mounted) _reload();
   }
 
   Future<void> _openPatient(Map<String, dynamic> patient) async {
@@ -852,11 +869,16 @@ class SecondaryGuardianPage extends StatefulWidget {
   final Session session;
   final String patientId;
   final String childName;
+
+  /// Desde la pantalla del niño: al guardar regresa con `true` en lugar de
+  /// seguir a la solicitud.
+  final bool returnOnSave;
   const SecondaryGuardianPage(
       {super.key,
       required this.session,
       required this.patientId,
-      required this.childName});
+      required this.childName,
+      this.returnOnSave = false});
   @override
   State<SecondaryGuardianPage> createState() => _SecondaryGuardianPageState();
 }
@@ -907,13 +929,20 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
     super.dispose();
   }
 
-  void _next() => Navigator.pushReplacement<void, void>(
-      context,
-      MaterialPageRoute(
-          builder: (_) => NewRequestPage(
-              session: widget.session,
-              patientId: widget.patientId,
-              patientName: widget.childName)));
+  void _next() {
+    if (widget.returnOnSave) {
+      Navigator.pop(context, true);
+      return;
+    }
+    Navigator.pushReplacement<void, void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => NewRequestPage(
+                session: widget.session,
+                patientId: widget.patientId,
+                patientName: widget.childName)));
+  }
+
   Future<void> _save() async {
     if (busy || loadingRelationships || relationships.isEmpty) return;
     if (!(form.currentState?.validate() ?? false)) return;
@@ -1027,13 +1056,16 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
           if (busy) const LinearProgressIndicator(),
           const SizedBox(height: 8),
           FamilyPrimaryButton(
-              label: 'Guardar tutor y continuar',
+              label: widget.returnOnSave
+                  ? 'Guardar tutor'
+                  : 'Guardar tutor y continuar',
               onPressed: busy || loadingRelationships || relationships.isEmpty
                   ? null
                   : _save),
-          TextButton(
-              onPressed: busy ? null : _next,
-              child: const ContigoText('Omitir tutor adicional')),
+          if (!widget.returnOnSave)
+            TextButton(
+                onPressed: busy ? null : _next,
+                child: const ContigoText('Omitir tutor adicional')),
         ]),
       );
 }
