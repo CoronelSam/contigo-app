@@ -103,7 +103,49 @@ async function umbralConfianza(transaction) {
   return Number.isFinite(valor) && valor >= 0 && valor <= 1 ? valor : UMBRAL_POR_DEFECTO;
 }
 
-const esDudoso = (campo, umbral) => campo.confianza === null || Number(campo.confianza) < umbral;
+/**
+ * Campos cuyo valor leído rechazaría el formulario: no se interpreta (fecha, número u opción) o la
+ * sección no lo acepta (por ejemplo, un peso al nacer de 32 kg). id del campo → código.
+ * La confianza de Tesseract no basta: un número sin su punto decimal puede llegar con 0.8.
+ */
+async function leidosInvalidos(extraccion, campos, transaction) {
+  const invalidos = new Map();
+  const porSeccion = new Map();
+  for (const c of campos) {
+    const zona = zonaDe(extraccion, c);
+    if (zona.tipo === 'casilla') continue;
+    const leido = normalizarValor(zona, c.valorLeido);
+    if (!leido.ok) {
+      invalidos.set(c.id, leido.codigo);
+      continue;
+    }
+    if (leido.valor === null || !zona.seccion || !zona.rutaDato) continue;
+    if (!porSeccion.has(zona.seccion)) porSeccion.set(zona.seccion, []);
+    porSeccion
+      .get(zona.seccion)
+      .push({ id: c.id, rutaDato: zona.rutaDato, valor: valorParaSeccion(zona, leido.valor) });
+  }
+  for (const [seccion, valores] of porSeccion) {
+    const rechazados = await solicitudes.validarValoresOcr({
+      seccion,
+      valores: valores.map(({ rutaDato, valor }) => ({ rutaDato, valor })),
+      transaction,
+    });
+    for (const v of valores)
+      if (rechazados[v.rutaDato]) invalidos.set(v.id, rechazados[v.rutaDato]);
+  }
+  return invalidos;
+}
+
+/**
+ * Por qué un campo es dudoso, o null: el código de validación si el formulario rechazaría lo
+ * leído, o `CONFIANZA_BAJA` si la confianza no llega al umbral.
+ */
+function motivoDudoso(campo, umbral, invalidos) {
+  if (invalidos.has(campo.id)) return invalidos.get(campo.id);
+  if (campo.confianza === null || Number(campo.confianza) < umbral) return 'CONFIANZA_BAJA';
+  return null;
+}
 
 /**
  * Extracción con su documento y su solicitud, si el usuario tiene relación con el caso.
@@ -152,8 +194,9 @@ async function camposDe(extraccion, transaction) {
   return campos;
 }
 
-function formatearCampo(extraccion, campo, umbral) {
+function formatearCampo(extraccion, campo, umbral, invalidos) {
   const zona = zonaDe(extraccion, campo);
+  const motivo = motivoDudoso(campo, umbral, invalidos);
   return {
     id: campo.id,
     campo: campo.campo,
@@ -162,7 +205,8 @@ function formatearCampo(extraccion, campo, umbral) {
     tipo: campo.tipo,
     valorLeido: campo.valorLeido ?? null,
     confianza: campo.confianza === null ? null : Number(campo.confianza),
-    dudoso: esDudoso(campo, umbral),
+    dudoso: motivo !== null,
+    motivoDudoso: motivo,
     pagina: campo.pagina ?? null,
     coordenadas: campo.coordenadas ?? null,
     grupo: zona.grupo ?? null,
@@ -186,6 +230,7 @@ async function formatearExtraccion(extraccion, transaction) {
     }),
     await umbralConfianza(transaction),
   ];
+  const invalidos = await leidosInvalidos(extraccion, campos, transaction);
   return {
     id: extraccion.id,
     documentoId: extraccion.documentoId,
@@ -197,7 +242,7 @@ async function formatearExtraccion(extraccion, transaction) {
     error: extraccion.error ?? null,
     revisadoEn: extraccion.revisadoEn ? extraccion.revisadoEn.toISOString() : null,
     paginas: paginas.map((p) => ({ numero: p.orden, archivoId: p.archivoId })),
-    campos: campos.map((c) => formatearCampo(extraccion, c, umbral)),
+    campos: campos.map((c) => formatearCampo(extraccion, c, umbral, invalidos)),
   };
 }
 
@@ -270,7 +315,12 @@ async function revisarCampo(usuario, extraccionId, campoId, cuerpo) {
       { valorFinal, estado, revisadoPor: usuario.id, revisadoEn: new Date() },
       { transaction },
     );
-    return formatearCampo(extraccion, campo, await umbralConfianza(transaction));
+    return formatearCampo(
+      extraccion,
+      campo,
+      await umbralConfianza(transaction),
+      await leidosInvalidos(extraccion, [campo], transaction),
+    );
   });
 }
 
@@ -291,7 +341,12 @@ async function confirmarEnBloque(usuario, extraccionId, { campoIds }) {
     if (ids.some((id) => !porId.has(id))) throw errores.campoNoEncontrado();
 
     const umbral = await umbralConfianza(transaction);
-    const dudosos = ids.filter((id) => esDudoso(porId.get(id), umbral));
+    const invalidosLeidos = await leidosInvalidos(
+      extraccion,
+      ids.map((id) => porId.get(id)),
+      transaction,
+    );
+    const dudosos = ids.filter((id) => motivoDudoso(porId.get(id), umbral, invalidosLeidos));
     if (dudosos.length) throw errores.dudosoEnBloque(dudosos);
 
     const pendientes = ids.map((id) => porId.get(id)).filter((c) => c.estado === 'propuesto');

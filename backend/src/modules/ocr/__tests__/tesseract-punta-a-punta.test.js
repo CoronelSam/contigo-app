@@ -132,8 +132,10 @@ conTesseract('OCR con Tesseract de punta a punta', () => {
     expect(leido.fecha_inicio.valorLeido).toBe('03/15/2024');
     expect(leido.atencion_solicitada.valorLeido).toBe('escoliosis');
     // El punto decimal es lo más frágil: según cómo se dibuje, Tesseract lee "3.2" o "32" con
-    // confianza 0.8. Por eso el voluntario revisa cada campo antes de confirmar.
+    // confianza 0.8. Si se pierde, el formulario no acepta 32 kg y el campo sale dudoso.
     expect(leido.peso_nacer.valorLeido).toMatch(/^3[.,]?2$/);
+    const peso = leido.peso_nacer;
+    expect(peso.valorLeido !== '32' || peso.motivoDudoso === 'MUY_GRANDE').toBe(true);
     expect(leido.alergias.valorLeido).toBe('no');
     expect(leido.tipo_parto_cesarea.valorLeido).toBe('true');
     expect(leido.tipo_parto_vaginal.valorLeido).toBe('false');

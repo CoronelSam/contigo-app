@@ -26,8 +26,9 @@ registrarRuta({
   resumen: 'Revisión de OCR de un documento',
   descripcion:
     'Progreso, páginas y campos propuestos con su confianza. `dudoso` marca los de confianza ' +
-    'menor al umbral; las coordenadas permiten recortar la zona de la imagen (39). El acceso ' +
-    'queda registrado.',
+    'menor al umbral y los que el formulario rechazaría tal como se leyeron (una fecha que no ' +
+    'existe, un número fuera de rango), aunque la confianza sea alta; `motivoDudoso` dice cuál. ' +
+    'Las coordenadas permiten recortar la zona de la imagen (39). El acceso queda registrado.',
   params: entrada.paramsExtraccion,
   respuestas: { 200: { descripcion: 'Extracción', esquema: salida.extraccion } },
 });

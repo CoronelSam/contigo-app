@@ -45,7 +45,19 @@ const campo = z
     tipo: z.enum(['texto', 'fecha', 'numero', 'casilla', 'opcion']),
     valorLeido: z.string().nullable(),
     confianza: z.number().nullable(),
-    dudoso: z.boolean().openapi({ description: 'Confianza menor a `ocr.umbral_confianza`' }),
+    dudoso: z.boolean().openapi({
+      description:
+        'Confianza menor a `ocr.umbral_confianza`, o un valor leído que el formulario rechazaría',
+    }),
+    motivoDudoso: z
+      .string()
+      .nullable()
+      .openapi({
+        description:
+          '`CONFIANZA_BAJA`, o el código con el que el formulario rechazaría el valor leído ' +
+          '(por ejemplo `FECHA_INVALIDA`, `NUMERO_INVALIDO`, `VALOR_NO_PERMITIDO` o `MUY_GRANDE`). ' +
+          'null si no es dudoso',
+      }),
     pagina: z.number().int().nullable(),
     coordenadas: z
       .object({ x: z.number(), y: z.number(), ancho: z.number(), alto: z.number() })

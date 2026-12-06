@@ -44,13 +44,13 @@ describe('GET /extracciones/:id', () => {
       umbralConfianza: 0.8,
       paginas: [{ numero: 1 }, { numero: 2 }],
     });
-    expect(res.body.campos.map((c) => [c.campo, c.dudoso])).toEqual([
-      ['diagnostico', false],
-      ['fecha_inicio', true],
-      ['peso_nacer', true],
-      ['tipo_parto_vaginal', false],
-      ['tipo_parto_cesarea', false],
-      ['tipo_parto_no_se', false],
+    expect(res.body.campos.map((c) => [c.campo, c.dudoso, c.motivoDudoso])).toEqual([
+      ['diagnostico', false, null],
+      ['fecha_inicio', true, 'CONFIANZA_BAJA'],
+      ['peso_nacer', true, 'CONFIANZA_BAJA'],
+      ['tipo_parto_vaginal', false, null],
+      ['tipo_parto_cesarea', false, null],
+      ['tipo_parto_no_se', false, null],
     ]);
     expect(res.body.campos[1]).toMatchObject({ tipo: 'fecha', formato: 'DD/MM/AAAA' });
     expect(res.body.campos[4]).toMatchObject({ grupo: 'tipo_parto', valorCasilla: 'cesarea' });
@@ -135,6 +135,45 @@ describe('revisar campos', () => {
       tipo_parto_vaginal: 'confirmado',
       tipo_parto_cesarea: 'confirmado',
       tipo_parto_no_se: 'propuesto',
+    });
+  });
+
+  test('lo que el formulario rechazaría es dudoso aunque la confianza sea alta', async () => {
+    // Tesseract puede leer "3.2" como "32" con confianza 0.8: el formulario admite hasta 8 kg.
+    await ctx.campo('peso_nacer').update({ valorLeido: '32', confianza: 0.95 });
+    await ctx.campo('fecha_inicio').update({ valorLeido: '31/02/2020', confianza: 0.95 });
+    const res = await con(api().get(ruta())).expect(200);
+    expect(res.body.campos.map((c) => [c.campo, c.dudoso, c.motivoDudoso])).toEqual([
+      ['diagnostico', false, null],
+      ['fecha_inicio', true, 'FECHA_INVALIDA'],
+      ['peso_nacer', true, 'MUY_GRANDE'],
+      ['tipo_parto_vaginal', false, null],
+      ['tipo_parto_cesarea', false, null],
+      ['tipo_parto_no_se', false, null],
+    ]);
+
+    const enBloque = await con(api().post(ruta('/campos/confirmar')))
+      .send({ campoIds: [ctx.campo('diagnostico').id, ctx.campo('peso_nacer').id] })
+      .expect(409);
+    expect(enBloque.body.campos).toEqual({ [ctx.campo('peso_nacer').id]: 'DUDOSO' });
+    expect(await db.CampoExtraido.count({ where: { estado: 'propuesto' } })).toBe(6);
+
+    // Una fecha futura la rechaza la sección, no el formato.
+    await ctx.campo('fecha_inicio').update({ valorLeido: '01/01/2999' });
+    const futura = await revisar('diagnostico', { confirmar: true }).expect(200);
+    expect(futura.body).toMatchObject({ dudoso: false, motivoDudoso: null });
+    const otra = await con(api().get(ruta())).expect(200);
+    expect(otra.body.campos.find((c) => c.campo === 'fecha_inicio').motivoDudoso).toBe(
+      'FECHA_FUTURA',
+    );
+
+    // Revisado a mano, el campo conserva el aviso de cómo se leyó.
+    const corregido = await revisar('peso_nacer', { valor: '3.2' }).expect(200);
+    expect(corregido.body).toMatchObject({
+      estado: 'corregido',
+      valorFinal: '3.2',
+      dudoso: true,
+      motivoDudoso: 'MUY_GRANDE',
     });
   });
 
