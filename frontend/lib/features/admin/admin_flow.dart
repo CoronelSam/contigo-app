@@ -4,6 +4,7 @@ import 'admin_templates_page.dart';
 import 'admin_catalog_items_page.dart';
 import 'admin_configuration_page.dart';
 import 'admin_local_providers_page.dart';
+import 'admin_route_rules_page.dart';
 import 'admin_route_requirements_page.dart';
 import 'package:flutter/material.dart';
 import '../../core/auth/session.dart';
@@ -267,16 +268,8 @@ class AdminCatalogsPage extends StatelessWidget {
             () => _next(context, AdminRouteRequirementsPage(session: session))),
         _tile('Proveedores locales', Icons.local_hospital_outlined,
             () => _next(context, AdminLocalProvidersPage(session: session))),
-        _tile(
-            'Reglas de ruta',
-            Icons.alt_route_outlined,
-            () => _next(
-                context,
-                AdminResourcesPage(
-                    session: session,
-                    title: 'Reglas de ruta',
-                    path: '/admin/reglas-ruta',
-                    screen: 54))),
+        _tile('Reglas de ruta', Icons.alt_route_outlined,
+            () => _next(context, AdminRouteRulesPage(session: session))),
         _tile('Plantillas oficiales', Icons.picture_as_pdf_outlined,
             () => _next(context, AdminTemplatesPage(session: session))),
       ]));
