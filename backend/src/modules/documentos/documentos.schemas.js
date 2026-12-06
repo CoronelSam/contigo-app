@@ -83,9 +83,13 @@ const nuevaCaptura = z
   .strictObject({ motivo: z.enum(MOTIVOS_NUEVA_CAPTURA), observaciones })
   .openapi('NuevaCaptura');
 
+// Además de las secciones del formulario, el coordinador puede pedir que la familia corrija los
+// datos del profesional de salud: es lo único que no se puede cambiar de otra forma tras el envío.
+const SECCIONES_CORREGIBLES = [...CODIGOS_SECCIONES_JSON, 'profesional_salud'];
+
 const correccionSeccion = z
   .strictObject({
-    seccion: z.enum(CODIGOS_SECCIONES_JSON),
+    seccion: z.enum(SECCIONES_CORREGIBLES),
     motivo: z.enum(MOTIVOS_SECCION),
     observaciones,
   })

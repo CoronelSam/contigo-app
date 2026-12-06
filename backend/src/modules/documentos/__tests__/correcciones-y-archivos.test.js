@@ -194,6 +194,52 @@ describe('correcciones de sección', () => {
     expect((await db.SolicitudCorreccion.findOne()).estado).toBe('abierta');
   });
 
+  test('profesional_salud: lo ofrece la validación y la familia lo corrige tras el envío', async () => {
+    const validacion = async () =>
+      (
+        await conToken(
+          api().get(`/api/v1/solicitudes/${ctx.solicitud.id}/validacion`),
+          coordinador,
+        ).expect(200)
+      ).body.bloques.find((b) => b.tipo === 'profesional');
+    expect((await validacion()).acciones).toEqual(['solicitar_correccion_seccion']);
+
+    const guardarProfesional = (datos, t = ctx.token) =>
+      conToken(api().put(`/api/v1/solicitudes/${ctx.solicitud.id}/profesional-salud`), t).send(
+        datos,
+      );
+    const bloqueada = await guardarProfesional({ nombre: 'Dra. Ficticia Prueba' }).expect(409);
+    expect(bloqueada.body.codigo).toBe('SOLICITUD_EDICION_BLOQUEADA');
+
+    const res = await corregir({
+      seccion: 'profesional_salud',
+      motivo: 'dato_incorrecto',
+      observaciones: 'El teléfono no responde (prueba)',
+    }).expect(201);
+    expect(res.body).toMatchObject({
+      solicitud: { estado: 'INFO_ADICIONAL' },
+      correccion: { tipo: 'seccion', seccion: 'profesional_salud', estado: 'abierta' },
+    });
+
+    // Otra sección sigue cerrada; el personal guarda sin resolverla.
+    await guardarSeccion('educacion', { gradoEscolar: 'basica_1' }).expect(409);
+    await guardarProfesional({ telefono: '9999 0000' }, coordinador).expect(200);
+    await eventos.esperarEventos();
+    expect((await db.SolicitudCorreccion.findOne()).estado).toBe('abierta');
+
+    await guardarProfesional({ nombre: 'Dra. Ficticia Prueba', telefono: '9876 0000' }).expect(200);
+    await eventos.esperarEventos();
+    const correccion = await db.SolicitudCorreccion.findOne();
+    expect(correccion.estado).toBe('resuelta');
+    expect(
+      await db.Bitacora.count({
+        where: { accion: 'correcciones.resolver', solicitudId: ctx.solicitud.id },
+      }),
+    ).toBe(1);
+    // Resuelta la corrección, la familia ya no puede volver a cambiarlo.
+    await guardarProfesional({ nombre: 'Otra Ficticia' }).expect(409);
+  });
+
   test('solo el coordinador; secciones con formulario', async () => {
     const voluntario = await f.crearUsuario({ rol: 'voluntario' });
     await f.crearAsignacion({ solicitud: ctx.solicitud, voluntario });

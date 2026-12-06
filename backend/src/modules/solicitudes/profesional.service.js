@@ -5,6 +5,7 @@
 
 const { obtenerSolicitudConAcceso, exigirEdicion } = require('../../core/acceso');
 const { auditarCambio } = require('../../core/auditoria');
+const { emitirTrasCommit, EVENTOS } = require('../../core/eventos');
 const { estadoExpediente } = require('../../core/expediente');
 const errores = require('./solicitudes.errores');
 const { filaBloqueada } = require('./solicitudes.util');
@@ -96,6 +97,15 @@ async function guardarProfesional(usuario, solicitudId, cambios) {
       transaction,
       accion: 'profesionales_salud.guardar',
       solicitudId: solicitud.id,
+    });
+    // Cierra la corrección de profesional_salud que tuviera abierta la familia (agente 06).
+    emitirTrasCommit(transaction, EVENTOS.SECCION_GUARDADA, {
+      solicitudId: solicitud.id,
+      seccion: 'profesional_salud',
+      version: null,
+      estado: null,
+      origen: null,
+      usuarioId: usuario.id,
     });
     return formatear(fila, transaction);
   });

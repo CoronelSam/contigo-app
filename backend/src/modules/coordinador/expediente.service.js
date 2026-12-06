@@ -247,7 +247,7 @@ function armarBloques(expediente, idioma) {
         estado: s.estado,
         motivo: motivo.get(`profesional:${s.codigo}`) ?? null,
         documentoId: null,
-        acciones: [],
+        acciones: ['solicitar_correccion_seccion'],
       });
     } else if (s.codigo === 'consentimientos') {
       for (const c of expediente.consentimientos) {

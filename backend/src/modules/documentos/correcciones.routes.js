@@ -44,7 +44,8 @@ registrarRuta({
   resumen: 'Pedir la corrección de una sección',
   descripcion:
     'Solo el coordinador (45). Abre la edición de esa sección para la familia y se resuelve sola ' +
-    'cuando la familia la guarda. En EN_REVISION el caso pasa a INFO_ADICIONAL.',
+    'cuando la familia la guarda. `profesional_salud` abre los datos del profesional de salud ' +
+    '(`PUT /solicitudes/{id}/profesional-salud`). En EN_REVISION el caso pasa a INFO_ADICIONAL.',
   params: entrada.paramsId,
   body: entrada.correccionSeccion,
   respuestas: { 201: { descripcion: 'Corrección abierta', esquema: salida.resultadoCorreccion } },
