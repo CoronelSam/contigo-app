@@ -34,7 +34,7 @@ const Map<String, String> hondurasEnglish = {
   'Atendido en Honduras': 'Seen in Honduras',
   'Preparando el paquete para el exterior':
       'Preparing the package for care abroad',
-  'Denegada': 'Declined',
+  'Denegada': 'Denied',
   'Programada': 'Scheduled',
   'Atendida': 'Attended',
   'No asistió': 'Did not attend',
@@ -174,7 +174,7 @@ const Map<String, String> hondurasEnglish = {
   'Esta cita ya no está programada. Actualiza la información.':
       'This appointment is no longer scheduled. Refresh the information.',
   'La evaluación solo se reabre si el caso está derivado a Honduras, preparando el paquete para el exterior o denegado.':
-      'The evaluation can only be reopened if the case is referred in Honduras, preparing the package for care abroad, or declined.',
+      'The evaluation can only be reopened if the case is referred in Honduras, preparing the package for care abroad, or denied.',
   'Algunos datos no son válidos. Revisa el formulario e inténtalo de nuevo.':
       'Some information is not valid. Review the form and try again.',
   'No se encontró el caso o la cita. Actualiza la información.':
