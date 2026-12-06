@@ -5,6 +5,7 @@ import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
 import 'coordinator_assignment_page.dart';
+import 'coordinator_corrections.dart';
 import 'coordinator_rules.dart';
 import 'coordinator_package_store.dart';
 
@@ -640,6 +641,11 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
                   'Revisa la información y confirma que el expediente esté completo.',
                   Icons.fact_check_outlined),
               const SizedBox(height: 14),
+              CoordinatorCorrectionsSummary(
+                  key: ObjectKey(snap.data),
+                  session: widget.session,
+                  requestId: widget.requestId,
+                  validation: data),
               ...blocks.map((b) => Card(
                       child: Column(children: [
                     ListTile(
@@ -664,6 +670,13 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
                                   validateDocument(b['documentoId'].toString()),
                           icon: const Icon(Icons.check),
                           label: const Text('Validar documento')),
+                    CoordinatorCorrectionActions(
+                        session: widget.session,
+                        requestId: widget.requestId,
+                        caseState: data['estado']?.toString(),
+                        block: b,
+                        enabled: !busy,
+                        onDone: reload),
                   ]))),
               if (missing.isNotEmpty)
                 ContigoPanel(

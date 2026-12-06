@@ -99,6 +99,49 @@ const Map<String, String> coordinadorAccionesEnglish = {
   'Hay información incorrecta': 'Some information is incorrect',
   'Otro motivo': 'Other reason',
 
+  // F5: pantallas de corrección
+  'Rechazar': 'Reject',
+  'Rechazar documento': 'Reject document',
+  'Pedir nueva captura': 'Request new capture',
+  'Pedir corrección': 'Request correction',
+  'Corregir sección': 'Correct section',
+  'Corrección': 'Correction',
+  'Motivo': 'Reason',
+  'Enviar solicitud': 'Send request',
+  'Enviando…': 'Sending…',
+  'Indica a la familia qué debe corregir, en lenguaje claro.':
+      'Tell the family what they need to correct, in plain language.',
+  'Indicaciones para la familia (obligatorias)':
+      'Instructions for the family (required)',
+  'Indicaciones para la familia (opcional)':
+      'Instructions for the family (optional)',
+  'El documento quedará rechazado y la familia recibirá un aviso para enviarlo de nuevo. Rechazar un documento no es rechazar la solicitud.':
+      'The document will be rejected and the family will be notified to send it again. Rejecting a document does not reject the request.',
+  'La familia recibirá un aviso para volver a fotografiar o subir este documento.':
+      'The family will be notified to photograph or upload this document again.',
+  'La familia podrá editar solo esta sección y recibirá un aviso. La corrección se cierra cuando la familia guarda la sección.':
+      'The family will be able to edit only this section and will be notified. The correction closes when the family saves the section.',
+  'Al enviarla, el caso pasará a Información adicional.':
+      'Once sent, the case will move to Additional information.',
+  '¿Rechazar este documento?': 'Reject this document?',
+  '¿Pedir una nueva captura?': 'Request a new capture?',
+  '¿Pedir la corrección de esta sección?':
+      'Request a correction for this section?',
+  'El caso pasará a Información adicional y la familia recibirá un aviso.':
+      'The case will move to Additional information and the family will be notified.',
+  'La familia recibirá un aviso.': 'The family will be notified.',
+  'Una corrección no es una decisión médica ni rechaza la atención del niño.':
+      'A correction is not a medical decision and does not deny care for the child.',
+  'Puedes devolver documentos o secciones a la familia para que los corrija.':
+      'You can send documents or sections back to the family for correction.',
+  'En este estado no se pueden devolver documentos ni pedir correcciones.':
+      'In this status, documents cannot be sent back and corrections cannot be requested.',
+  'No se pudieron cargar las correcciones abiertas.':
+      'Could not load the open corrections.',
+  'No hay correcciones abiertas en este caso.':
+      'There are no open corrections in this case.',
+  'Correcciones abiertas': 'Open corrections',
+
   // F5: validación y resultado
   'Elige un motivo.': 'Choose a reason.',
   'Esta sección no admite correcciones desde la app.':

@@ -18,7 +18,10 @@ bool _hasEnglish(String spanish) =>
     coordinadorAccionesEnglish.containsKey(spanish);
 
 void main() {
-  const screens = ['lib/features/coordinador/coordinator_assignment_page.dart'];
+  const screens = [
+    'lib/features/coordinador/coordinator_assignment_page.dart',
+    'lib/features/coordinador/coordinator_corrections.dart',
+  ];
 
   for (final path in screens) {
     test('todos los textos de $path tienen inglés', () {
