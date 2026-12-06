@@ -390,6 +390,7 @@ class _HondurasCaseSectionState extends State<HondurasCaseSection> {
                           session: widget.session,
                           requestId: widget.requestId,
                           reschedule: true,
+                          replacesCurrent: updatable != null,
                           initialSpecialty: _text(
                             (updatable ??
                                 (appointments.isEmpty
@@ -515,17 +516,20 @@ class _HondurasDecisionNextStepState extends State<HondurasDecisionNextStep> {
 }
 
 /// Derivar a un proveedor local (`POST /solicitudes/:id/derivaciones-locales`). En DERIVADA_HN
-/// el mismo POST reprograma: cancela la cita vigente y crea otra. Devuelve `true` al guardar.
+/// (`reschedule`) el mismo POST programa una nueva cita y, si hay una vigente
+/// (`replacesCurrent`), la cancela. Devuelve `true` al guardar.
 class CoordinatorHondurasReferralPage extends StatefulWidget {
   final Session session;
   final String requestId;
   final bool reschedule;
+  final bool replacesCurrent;
   final String? initialSpecialty;
   const CoordinatorHondurasReferralPage({
     super.key,
     required this.session,
     required this.requestId,
     this.reschedule = false,
+    this.replacesCurrent = false,
     this.initialSpecialty,
   });
 
@@ -662,7 +666,9 @@ class _CoordinatorHondurasReferralPageState
       '${_t('Fecha de la cita')}: ${_when(payload['fechaCita'] as String, hour)}',
     ].join('\n');
     final consequence = widget.reschedule
-        ? 'La cita programada actual se cancelará y la familia recibirá un aviso con la nueva fecha y el lugar.'
+        ? widget.replacesCurrent
+              ? 'La cita programada actual se cancelará y la familia recibirá un aviso con la nueva fecha y el lugar.'
+              : 'La familia recibirá un aviso con la nueva fecha y el lugar de la cita.'
         : 'El caso pasará a "Derivado a atención en Honduras" y la familia recibirá un aviso con la fecha y el lugar de la cita.';
     final ok = await _confirm(
       context,
@@ -778,7 +784,7 @@ class _CoordinatorHondurasReferralPageState
               ),
             ),
           ),
-          if (reschedule) ...[
+          if (reschedule && widget.replacesCurrent) ...[
             const SizedBox(height: 8),
             ContigoPanel(
               color: ContigoColors.amarillo,

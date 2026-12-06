@@ -229,6 +229,16 @@ void main() {
       expect(find.text('Cancelada'), findsOneWidget);
       // El detalle ya trajo el caso: no se vuelve a pedir al abrir.
       expect(backend.count('GET', '/solicitudes/$_caseId'), 0);
+
+      // Reprogramar avisa que la cita vigente se cancela.
+      backend.on('GET', '/catalogos/departamentos', []);
+      await tester.tap(find.text('Reprogramar con otro proveedor'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('la cita programada actual se cancela'),
+        findsOneWidget,
+      );
+      expect(find.text('Ortopedia pediátrica'), findsOneWidget);
     });
 
     testWidgets('EN_EVALUACION con ruta Honduras: invita a derivar', (
@@ -256,6 +266,19 @@ void main() {
 
       expect(find.text('Programar nueva cita'), findsOneWidget);
       expect(find.text('Gestionar cita'), findsNothing);
+
+      // Sin cita vigente no hay nada que cancelar.
+      backend.on('GET', '/catalogos/departamentos', []);
+      await tester.tap(find.text('Programar nueva cita'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Elige un proveedor local y la fecha de la cita.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('la cita programada actual se cancela'),
+        findsNothing,
+      );
     });
 
     testWidgets('ATENDIDA_HN: solo historial, sin acciones', (tester) async {

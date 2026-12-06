@@ -100,6 +100,8 @@ const Map<String, String> hondurasEnglish = {
       'The current scheduled appointment will be cancelled and the family will receive a notice with the new date and place.',
   'El caso pasará a "Derivado a atención en Honduras" y la familia recibirá un aviso con la fecha y el lugar de la cita.':
       'The case will move to "Referred for care in Honduras" and the family will receive a notice with the appointment date and place.',
+  'La familia recibirá un aviso con la nueva fecha y el lugar de la cita.':
+      'The family will receive a notice with the new appointment date and place.',
   'Cita programada. Se avisará a la familia.':
       'Appointment scheduled. The family will be notified.',
   'Nueva cita programada. Se avisará a la familia.':
