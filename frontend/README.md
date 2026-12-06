@@ -68,6 +68,24 @@ flutter run --dart-define=API_BASE_URL=http://127.0.0.1:3000/api/v1
 
 El valor se configura en la ejecución; **no** guardes URL ni contraseñas reales en código fuente. La API del backend monta todos sus módulos en `/api/v1`.
 
+**Con archivo de configuración (recomendado para la prueba conjunta):** copia el ejemplo y completa los valores. `config/contigo.dev.json` está en `.gitignore`, así que no se sube al repositorio.
+
+```bash
+cp config/contigo.dev.example.json config/contigo.dev.json
+```
+
+```bash
+flutter run --dart-define-from-file=config/contigo.dev.json
+```
+
+| Clave | Valor |
+| --- | --- |
+| `API_BASE_URL` | `http://127.0.0.1:3000/api/v1` (simulador iOS), `http://10.0.2.2:3000/api/v1` (emulador Android) o `http://IP_DE_TU_COMPUTADORA:3000/api/v1` (teléfono) |
+| `CONTIGO_TERMS_URL` y `CONTIGO_PRIVACY_URL` | Direcciones **HTTPS** de los términos y del aviso de privacidad que aprobó la organización |
+| `CONTIGO_TERMS_VERSION` | Versión de esos documentos, por ejemplo `2026-11`; el backend la guarda al registrar la cuenta |
+
+Sin las tres claves legales, la pantalla de registro queda deshabilitada a propósito (la app no registra la aceptación de documentos que no existen). Para la prueba conjunta, usa las páginas HTTPS que el equipo acuerde para ese fin y una versión que deje claro que es de prueba. Iniciar sesión con usuarios ya creados, como los `*.demo@vanguardia.test`, no necesita esas claves.
+
 ## 4. Flujos implementados
 
 | Pantallas | Estado de esta entrega |
