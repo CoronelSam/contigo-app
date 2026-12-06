@@ -4,6 +4,7 @@ import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+import 'coordinator_assignment_page.dart';
 import 'coordinator_rules.dart';
 import 'coordinator_package_store.dart';
 
@@ -419,6 +420,16 @@ class CoordinatorCasePage extends StatelessWidget {
             () => _go(
                 context,
                 CoordinatorValidationPage(
+                    session: session,
+                    requestId: requestId,
+                    code: code,
+                    name: name))),
+        _link(
+            coordinatorAssignmentLinkTitle(),
+            Icons.volunteer_activism_outlined,
+            () => _go(
+                context,
+                CoordinatorAssignmentPage(
                     session: session,
                     requestId: requestId,
                     code: code,
