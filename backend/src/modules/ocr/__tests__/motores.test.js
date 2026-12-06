@@ -1,6 +1,9 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const sharp = require('sharp');
+const { config } = require('../../../config/env');
 const { preprocesar, leerCasilla, ImagenNoSoportada } = require('../motores/preprocesar');
 const nube = require('../motores/nube');
 const simulado = require('../motores/simulado');
@@ -143,6 +146,9 @@ conTesseract(
     });
     expect(r.campos[0].valor.toUpperCase()).toContain('FICTICIO');
     expect(r.campos[0].confianza).toBeGreaterThan(0.5);
+    // Deja los datos de idioma en la caché para no descargarlos de nuevo.
+    const { cache, idioma } = config().ocr.tesseract;
+    expect(fs.existsSync(path.resolve(cache, `${idioma}.traineddata`))).toBe(true);
   },
   120_000,
 );

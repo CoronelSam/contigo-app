@@ -5,15 +5,20 @@
 // oscuros (preprocesar.js). Los datos de idioma vienen de OCR_TESSERACT_DATOS o, si no se indica,
 // del CDN de Tesseract.js la primera vez, y se guardan en OCR_TESSERACT_CACHE.
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { config } = require('../../../config/env');
 const { preprocesar, recortar, leerCasilla } = require('./preprocesar');
 
 function opciones() {
   const { datos, cache } = config().ocr.tesseract;
+  // Tesseract.js no crea la carpeta: sin ella no guarda la caché y vuelve a descargar los datos
+  // de idioma en cada trabajo.
+  const cachePath = path.resolve(cache);
+  fs.mkdirSync(cachePath, { recursive: true });
   return {
     ...(datos ? { langPath: datos } : {}),
-    cachePath: path.resolve(cache),
+    cachePath,
     logger: () => {},
     errorHandler: () => {},
   };
