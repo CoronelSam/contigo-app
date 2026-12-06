@@ -1,4 +1,6 @@
 import 'package:contigo_frontend/core/api/api_client.dart';
+import 'package:contigo_frontend/core/i18n/contigo_language.dart';
+import 'package:contigo_frontend/core/i18n/traducciones/admin_configuracion_en.dart';
 import 'package:contigo_frontend/features/admin/admin_config_values.dart';
 import 'package:contigo_frontend/features/admin/admin_route_payloads.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -489,6 +491,36 @@ void main() {
     expect(
       adminErrorMessage(StateError('x')).mensaje,
       'No se pudo completar la acción.',
+    );
+  });
+
+  test('los textos fijos de estas pantallas tienen su inglés', () {
+    final textos = <String>[
+      for (final spec in adminConfigSpecs.values) ...[
+        spec.etiqueta,
+        spec.ayuda,
+      ],
+      ...adminCodeLabels.values,
+      ...adminRouteLabels.values,
+      ...adminProviderTypes.values,
+      ...adminErrorMessages.values,
+      'Sí',
+      'No',
+      'Ninguno',
+      'Sin valor cargado',
+    ];
+    final faltan = textos
+        .where((t) => !adminConfiguracionEnglish.containsKey(t))
+        .toList();
+    expect(faltan, isEmpty);
+    addTearDown(() => ContigoLanguage.current.value = 'es');
+    ContigoLanguage.current.value = 'en';
+    expect(ContigoLanguage.translate('Reglas de ruta'), 'Route rules');
+    expect(
+      adminConfigPreview(adminConfigSpecs['consentimientos.requieren_firma']!, [
+        'telesalud',
+      ], tr: ContigoLanguage.translate),
+      'Telehealth',
     );
   });
 }
