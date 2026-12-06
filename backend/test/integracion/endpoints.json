@@ -190,6 +190,11 @@
     "ruta": "/solicitudes/:id"
   },
   {
+    "modulo": "voluntario",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/asignaciones"
+  },
+  {
     "modulo": "coordinador",
     "metodo": "GET",
     "ruta": "/solicitudes/:id/bitacora"

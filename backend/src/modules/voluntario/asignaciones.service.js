@@ -186,6 +186,27 @@ async function cambiarAsignacion(coordinador, asignacionId, { activa, voluntario
   });
 }
 
+/**
+ * GET /solicitudes/:id/asignaciones (coordinador): todas las asignaciones del caso, primero las
+ * activas y luego las cerradas, de la más reciente a la más antigua.
+ * @param {{ id: string, rol: string }} usuario
+ * @param {string} solicitudId
+ */
+async function listarDelCaso(usuario, solicitudId) {
+  const { Asignacion } = modelos();
+  const solicitud = await obtenerSolicitudConAcceso(usuario, solicitudId);
+  const filas = await Asignacion.findAll({
+    where: { solicitudId: solicitud.id },
+    include: [{ association: 'voluntario', attributes: ['id', 'nombres', 'apellidos'] }],
+    order: [
+      ['activa', 'DESC'],
+      ['createdAt', 'DESC'],
+      ['id', 'ASC'],
+    ],
+  });
+  return filas.map((a) => formatear(a, a.voluntario));
+}
+
 /** Escapa los comodines de LIKE para buscar el texto tal cual. */
 const textoLiteralLike = (texto) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
@@ -236,4 +257,4 @@ async function listarVoluntarios({ q, page, limit }) {
   };
 }
 
-module.exports = { crearAsignacion, cambiarAsignacion, listarVoluntarios };
+module.exports = { crearAsignacion, cambiarAsignacion, listarDelCaso, listarVoluntarios };

@@ -73,6 +73,8 @@ const asignacion = z
   })
   .openapi('Asignacion');
 
+const asignacionesDelCaso = z.array(asignacion).openapi('AsignacionesDelCaso');
+
 const resultadoCambio = asignacion
   .extend({ reemplazo: asignacion.nullable() })
   .openapi('AsignacionCambiada');
@@ -130,5 +132,5 @@ const voluntarioDisponible = z
 
 module.exports = {
   entrada: { paramsId, crearAsignacion, cambiarAsignacion, listarCasos, listarVoluntarios },
-  salida: { asignacion, resultadoCambio, resumen, caso, voluntarioDisponible },
+  salida: { asignacion, asignacionesDelCaso, resultadoCambio, resumen, caso, voluntarioDisponible },
 };

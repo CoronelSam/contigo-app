@@ -178,6 +178,58 @@ describe('PATCH /asignaciones/:id', () => {
   });
 });
 
+describe('GET /solicitudes/:id/asignaciones', () => {
+  const listar = (t = tc, id = solicitud.id) =>
+    con(api().get(`/api/v1/solicitudes/${id}/asignaciones`), t);
+
+  test('lista vacía si nunca se asignó a nadie', async () => {
+    expect((await listar().expect(200)).body).toEqual([]);
+  });
+
+  test('primero las activas con su id y luego las cerradas, de otros casos no', async () => {
+    const primera = (await asignar({ voluntarioId: voluntario.id }).expect(201)).body;
+    const nuevo = await f.crearUsuario({
+      rol: 'voluntario',
+      nombres: 'Nuevo',
+      apellidos: 'Ficticio',
+    });
+    const { reemplazo } = (
+      await cambiar(primera.id, { activa: false, voluntarioId: nuevo.id }).expect(200)
+    ).body;
+    const otroCaso = await f.crearSolicitud({ estado: 'CAPTURA', modalidad: 'fotos' });
+    await asignar({ voluntarioId: voluntario.id }, tc, otroCaso.id).expect(201);
+
+    const res = await listar().expect(200);
+    expect(res.body).toEqual([
+      expect.objectContaining({
+        id: reemplazo.id,
+        solicitudId: solicitud.id,
+        voluntario: { id: nuevo.id, nombres: 'Nuevo', apellidos: 'Ficticio' },
+        activa: true,
+      }),
+      expect.objectContaining({
+        id: primera.id,
+        voluntario: { id: voluntario.id, nombres: 'Voluntaria', apellidos: 'Prueba' },
+        activa: false,
+      }),
+    ]);
+    expect(JSON.stringify(res.body)).not.toMatch(/correo|telefono/);
+  });
+
+  test('id inválido → 400; sin sesión → 401; otros roles → 403; caso inexistente → 404', async () => {
+    expect((await listar(tc, 'no-es-uuid').expect(400)).body).toMatchObject({
+      codigo: 'VALIDACION',
+      campos: { 'params.id': 'FORMATO_INVALIDO' },
+    });
+    await api().get(`/api/v1/solicitudes/${solicitud.id}/asignaciones`).expect(401);
+    await asignar({ voluntarioId: voluntario.id }).expect(201);
+    await listar(await tokenPara(voluntario)).expect(403);
+    await listar(await tokenPara(await f.crearUsuario())).expect(403);
+    await listar(await tokenPara(await f.crearUsuario({ rol: 'administrador' }))).expect(403);
+    await listar(tc, crypto.randomUUID()).expect(404);
+  });
+});
+
 describe('integración con el agente 06', () => {
   test('el voluntario asignado captura en jornada; el no asignado recibe 404', async () => {
     const tipoDocumentoId = await f.idTipoDocumento('fotos_condicion');

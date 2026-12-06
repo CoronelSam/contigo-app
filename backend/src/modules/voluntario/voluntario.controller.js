@@ -17,6 +17,10 @@ async function cambiar(req, res) {
   );
 }
 
+async function listarDelCaso(req, res) {
+  res.json(await asignaciones.listarDelCaso(req.usuario, req.validado.params.id));
+}
+
 async function listarVoluntarios(req, res) {
   res.json(await asignaciones.listarVoluntarios(req.validado.query));
 }
@@ -29,4 +33,4 @@ async function listar(req, res) {
   res.json(await casos.listarCasos(req.usuario, req.validado.query));
 }
 
-module.exports = { crear, cambiar, listarVoluntarios, resumen, listar };
+module.exports = { crear, cambiar, listarDelCaso, listarVoluntarios, resumen, listar };

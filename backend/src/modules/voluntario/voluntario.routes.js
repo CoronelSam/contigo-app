@@ -33,6 +33,25 @@ registrarRuta({
   errores: [409],
 });
 
+router.get(
+  '/solicitudes/:id/asignaciones',
+  ...gestionar,
+  validar({ params: entrada.paramsId }),
+  c.listarDelCaso,
+);
+registrarRuta({
+  metodo: 'get',
+  ruta: '/solicitudes/:id/asignaciones',
+  etiquetas: ['Asignaciones'],
+  resumen: 'Asignaciones del caso',
+  descripcion:
+    'Coordinador. Todas las asignaciones del caso: primero las activas y luego las cerradas, de la ' +
+    'más reciente a la más antigua. El `id` sirve para reasignar o cerrar con ' +
+    '`PATCH /asignaciones/{id}`. Lista vacía si nunca se asignó un voluntario.',
+  params: entrada.paramsId,
+  respuestas: { 200: { descripcion: 'Asignaciones', esquema: salida.asignacionesDelCaso } },
+});
+
 router.patch(
   '/asignaciones/:id',
   ...gestionar,
