@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+import 'admin_document_type_template.dart';
 
 class AdminDocumentTypesPage extends StatefulWidget {
   final Session session;
@@ -276,7 +278,31 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                     subtitle: Text(
                                         '${item['codigo'] ?? ''} · ${item['categoria'] ?? ''} · '
                                         '${item['activo'] == false ? 'Inactivo' : 'Activo'}'),
-                                    trailing: const Icon(Icons.edit_outlined),
+                                    trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                              tooltip:
+                                                  ContigoLanguage.translate(
+                                                      item['plantillaId'] ==
+                                                              null
+                                                          ? 'Sin plantilla: el OCR no corre'
+                                                          : 'Plantilla para OCR vinculada'),
+                                              icon: Icon(
+                                                  item['plantillaId'] == null
+                                                      ? Icons.link_off
+                                                      : Icons.link,
+                                                  color: ContigoColors.vino),
+                                              onPressed: () async {
+                                                if (await showAdminDocumentTypeTemplateDialog(
+                                                    context,
+                                                    widget.session,
+                                                    item)) {
+                                                  _load();
+                                                }
+                                              }),
+                                          const Icon(Icons.edit_outlined),
+                                        ]),
                                     onTap: () => _edit(item),
                                   ))),
                             ]));
