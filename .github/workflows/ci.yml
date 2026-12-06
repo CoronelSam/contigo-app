@@ -38,13 +38,13 @@ jobs:
       JWT_SECRET: secreto-de-ci-solo-para-pruebas-automaticas-0123456789
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         with:
           package_json_file: backend/package.json
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: backend/.node-version
           cache: pnpm
