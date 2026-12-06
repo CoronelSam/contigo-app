@@ -32,6 +32,45 @@ describe('preprocesado y casillas (sin Tesseract)', () => {
     expect(marcada.confianza).toBeGreaterThan(0.5);
   });
 
+  test('una hoja casi en blanco conserva el fondo claro y sus casillas vacías', async () => {
+    // Formulario con poco escrito: casi todos los píxeles son papel.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1275" height="1650">
+      <text x="520" y="300" font-family="Arial, Helvetica, sans-serif" font-size="30">Texto ficticio</text>
+      <rect x="520" y="740" width="25" height="25" fill="none" stroke="black" stroke-width="2"/>
+    </svg>`;
+    const hoja = await sharp({
+      create: { width: 1275, height: 1650, channels: 3, background: '#fbfaf6' },
+    })
+      .composite([{ input: Buffer.from(svg) }])
+      .jpeg({ quality: 88 })
+      .toBuffer();
+    const imagen = await preprocesar(hoja, 'image/jpeg');
+    const { channels } = await sharp(imagen.buffer).stats();
+    expect(channels[0].mean).toBeGreaterThan(200);
+    const casilla = await leerCasilla(imagen, {
+      x: 520 / 1275,
+      y: 740 / 1650,
+      ancho: 25 / 1275,
+      alto: 25 / 1650,
+    });
+    expect(casilla.marcada).toBe(false);
+  });
+
+  test('una foto con poco contraste se estira hasta el negro y el blanco', async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">
+      <rect x="40" y="40" width="200" height="60" fill="#6e6e6e"/>
+    </svg>`;
+    const gris = await sharp({
+      create: { width: 400, height: 200, channels: 3, background: '#aaaaaa' },
+    })
+      .composite([{ input: Buffer.from(svg) }])
+      .png()
+      .toBuffer();
+    // Grises de 110 a 170 (60 niveles) antes de preprocesar.
+    const { channels } = await sharp((await preprocesar(gris, 'image/png')).buffer).stats();
+    expect(channels[0].max - channels[0].min).toBeGreaterThan(200);
+  });
+
   test('un PDF no se lee como imagen', async () => {
     await expect(preprocesar(Buffer.from('%PDF-1.4'), 'application/pdf')).rejects.toBeInstanceOf(
       ImagenNoSoportada,

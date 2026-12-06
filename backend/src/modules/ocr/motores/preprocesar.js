@@ -3,6 +3,10 @@
 // Preprocesado con sharp antes de recortar zonas: orientación por EXIF, escala de grises,
 // normalización del contraste y un ancho objetivo. El recorte y la perspectiva ya vienen hechos
 // desde el teléfono.
+//
+// El contraste se estira entre el píxel más oscuro y el más claro. Con los percentiles por
+// defecto de sharp (1 y 99), en una hoja casi en blanco los dos caen sobre el papel: el fondo
+// queda gris oscuro, el ruido del JPEG se vuelve halos y Tesseract no lee nada.
 
 const sharp = require('sharp');
 
@@ -31,7 +35,7 @@ async function preprocesar(buffer, mime) {
   const { data, info } = await sharp(buffer)
     .rotate()
     .grayscale()
-    .normalise()
+    .normalise({ lower: 0, upper: 100 })
     .resize({ width: ANCHO_OBJETIVO })
     .png()
     .toBuffer({ resolveWithObject: true });
