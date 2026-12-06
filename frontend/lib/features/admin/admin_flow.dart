@@ -2,8 +2,11 @@ import 'document_types_page.dart';
 import 'admin_real_pages.dart';
 import 'admin_templates_page.dart';
 import 'admin_catalog_items_page.dart';
+import 'admin_configuration_page.dart';
+import 'admin_route_requirements_page.dart';
 import 'package:flutter/material.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
@@ -24,7 +27,7 @@ Widget _step(int n, String title, String subtitle, IconData icon) =>
 Widget _tile(String title, IconData icon, VoidCallback onTap) => Card(
     child: ListTile(
         leading: Icon(icon, color: ContigoColors.vino),
-        title: Text(title),
+        title: ContigoText(title),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap));
 
@@ -221,6 +224,11 @@ class _AdminHomePageState extends State<AdminHomePage> {
                           () => _next(context,
                               AdminCatalogsPage(session: widget.session))),
                       _tile(
+                          'Configuración del sistema',
+                          Icons.settings_outlined,
+                          () => _next(context,
+                              AdminConfigurationPage(session: widget.session))),
+                      _tile(
                           '55 · Plantillas oficiales',
                           Icons.picture_as_pdf_outlined,
                           () => _next(context,
@@ -254,6 +262,8 @@ class AdminCatalogsPage extends StatelessWidget {
             () => _next(context, AdminCatalogItemsPage(session: session))),
         _tile('Tipos de documento', Icons.description_outlined,
             () => _next(context, AdminDocumentTypesPage(session: session))),
+        _tile('Requisitos por ruta', Icons.checklist_outlined,
+            () => _next(context, AdminRouteRequirementsPage(session: session))),
         _tile(
             'Proveedores locales',
             Icons.local_hospital_outlined,
