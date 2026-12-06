@@ -47,4 +47,14 @@ void main() {
         ]),
         true);
   });
+
+  test('explica por qué un campo del OCR es dudoso', () {
+    expect(ocrDoubtReason(null), isNull);
+    expect(ocrDoubtReason(''), isNull);
+    expect(ocrDoubtReason('CONFIANZA_BAJA'), contains('foto'));
+    expect(ocrDoubtReason('MUY_GRANDE'), contains('punto decimal'));
+    expect(ocrDoubtReason('FECHA_INVALIDA'), contains('fecha'));
+    expect(ocrDoubtReason('VALOR_NO_PERMITIDO'), contains('opciones'));
+    expect(ocrDoubtReason('CODIGO_NUEVO'), contains('no aceptaría'));
+  });
 }

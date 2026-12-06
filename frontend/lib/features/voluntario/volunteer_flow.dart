@@ -932,6 +932,9 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                   final reviewed =
                       f['estado'] == 'confirmado' || f['estado'] == 'corregido';
                   final suspicious = f['dudoso'] == true;
+                  final doubt = reviewed
+                      ? null
+                      : ocrDoubtReason(f['motivoDudoso']?.toString());
                   return Card(
                       child: Padding(
                           padding: const EdgeInsets.all(12),
@@ -961,6 +964,11 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                 Text('Revisado: ${f['valorFinal']}'),
                               Text(
                                   'Estado: ${f['estado'] ?? 'propuesto'}${suspicious ? ' · requiere comprobación' : ''}'),
+                              if (doubt != null)
+                                Text(doubt,
+                                    style: TextStyle(
+                                        color: Colors.deepOrange.shade900,
+                                        fontWeight: FontWeight.w600)),
                               if (!reviewed && !finished)
                                 Wrap(spacing: 8, children: [
                                   OutlinedButton(

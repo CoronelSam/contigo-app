@@ -27,3 +27,21 @@ bool ocrReviewComplete(List<Map<String, dynamic>> fields) {
         return state == 'confirmado' || state == 'corregido';
       });
 }
+
+/// Por qué el OCR marcó un campo como dudoso (`motivoDudoso` del backend), en
+/// palabras para el voluntario. `null` si no hay motivo. Un número sin su
+/// punto decimal (32 en vez de 3.2) llega como fuera de rango.
+String? ocrDoubtReason(String? reason) => switch (reason) {
+      null || '' => null,
+      'CONFIANZA_BAJA' =>
+        'El OCR no está seguro de esta lectura. Compárala con la foto.',
+      'FECHA_INVALIDA' =>
+        'La fecha leída no existe o no tiene el formato del formulario.',
+      'FECHA_FUTURA' => 'La fecha leída está en el futuro.',
+      'NUMERO_INVALIDO' => 'El número leído no es válido.',
+      'MUY_GRANDE' || 'MUY_PEQUENO' =>
+        'El número leído está fuera del rango que acepta el formulario. Revisa el punto decimal.',
+      'VALOR_NO_PERMITIDO' =>
+        'El valor leído no es una de las opciones del formulario.',
+      _ => 'El formulario no aceptaría el valor leído. Corrígelo con la foto.',
+    };
