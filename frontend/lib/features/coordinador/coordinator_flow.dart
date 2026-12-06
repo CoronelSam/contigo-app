@@ -8,6 +8,7 @@ import 'coordinator_assignment_page.dart';
 import 'coordinator_corrections.dart';
 import 'coordinator_rules.dart';
 import 'coordinator_package_store.dart';
+import 'coordinator_honduras_page.dart';
 
 Map<String, dynamic> _obj(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -394,7 +395,7 @@ class CoordinatorCasePage extends StatelessWidget {
             final data = _obj(snap.data);
             final solicitud = _obj(data['solicitud']);
             final estado = _str(solicitud['estado'], _str(data['estado'], ''));
-            return ContigoPanel(
+            final panel = ContigoPanel(
               color: ContigoColors.crema,
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,6 +406,11 @@ class CoordinatorCasePage extends StatelessWidget {
                       Text('Destino: ${_str(solicitud['rutaDecidida'])}'),
                   ]),
             );
+            return Column(children: [
+              panel,
+              HondurasCaseSection(
+                  session: session, requestId: requestId, caseData: data),
+            ]);
           },
         ),
         const SizedBox(height: 12),
@@ -835,6 +841,9 @@ class _CoordinatorDestinationPageState
             onPressed: busy || saved ? null : save,
             icon: const Icon(Icons.check_circle_outline),
             label: Text(saved ? 'Destino confirmado' : 'Confirmar destino')),
+        if (saved && route == 'HONDURAS')
+          HondurasDecisionNextStep(
+              session: widget.session, requestId: widget.requestId),
       ]));
 }
 
