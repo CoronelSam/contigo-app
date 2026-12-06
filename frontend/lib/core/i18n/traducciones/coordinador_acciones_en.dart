@@ -54,10 +54,6 @@ const Map<String, String> coordinadorAccionesEnglish = {
   'Este caso no tiene voluntario asignado.':
       'This case has no assigned volunteer.',
   'Voluntario asignado': 'Assigned volunteer',
-  'Esta asignación no se puede cambiar desde la app.':
-      'This assignment cannot be changed from the app.',
-  'No se pudo confirmar la lista completa de voluntarios del caso.':
-      'The full list of volunteers for this case could not be confirmed.',
   'Asignar voluntario': 'Assign volunteer',
   'Asignar otro voluntario': 'Assign another volunteer',
   'Asignar': 'Assign',

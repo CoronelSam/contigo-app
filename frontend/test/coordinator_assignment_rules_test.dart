@@ -103,136 +103,54 @@ void main() {
   });
 
   group('asignación vigente', () {
-    test('busca la fila del caso por código y con su estado', () {
-      expect(
-        CoordinatorAssignmentRules.boardQueryForCase('HN-0003', 'ACEPTADA'),
-        {'page': '1', 'limit': '5', 'q': 'HN-0003', 'estado': 'ACEPTADA'},
-      );
-      expect(
-        CoordinatorAssignmentRules.boardQueryForCase(' ', 'CAPTURA'),
-        isNull,
-      );
-      final board = {
-        'datos': [
-          {'id': 'otra', 'voluntarios': []},
-          {
-            'id': 's1',
-            'voluntarios': [
-              {'id': 'v1', 'nombre': 'Voluntario Demo'},
-            ],
+    test('solo las activas, con el id que usa PATCH /asignaciones/:id', () {
+      final respuesta = [
+        {
+          'id': 'a2',
+          'activa': true,
+          'voluntario': {'id': 'v2', 'nombres': 'Otra', 'apellidos': 'Persona'},
+        },
+        {
+          'id': 'a3',
+          'activa': true,
+          'voluntario': {'id': 'v3', 'nombres': '', 'apellidos': ''},
+        },
+        {
+          'id': 'a1',
+          'activa': false,
+          'voluntario': {
+            'id': 'v1',
+            'nombres': 'Voluntario',
+            'apellidos': 'Demo',
           },
-        ],
-      };
-      expect(CoordinatorAssignmentRules.boardRowFor(board, 's1')?['id'], 's1');
-      expect(CoordinatorAssignmentRules.boardRowFor(board, 'nada'), isNull);
-      expect(CoordinatorAssignmentRules.boardRowFor(null, 's1'), isNull);
-    });
-
-    test('la bitácora da el id de las asignaciones que siguen activas', () {
-      final log = [
-        {
-          'accion': 'asignaciones.asignar',
-          'entidad': 'asignaciones',
-          'entidadId': 'a3',
-          'despues': {'voluntarioId': 'v3', 'estado': 'asignado'},
         },
         {
-          'accion': 'asignaciones.reasignar',
-          'entidad': 'asignaciones',
-          'entidadId': 'a1',
-          'despues': {'activa': false, 'voluntarioId': 'v3'},
+          'id': '',
+          'activa': true,
+          'voluntario': {'id': 'v4'},
         },
-        {
-          'accion': 'asignaciones.actualizar',
-          'entidad': 'asignaciones',
-          'entidadId': 'a2',
-          'despues': {'activa': true, 'notas': 'x'},
-        },
-        {
-          'accion': 'asignaciones.asignar',
-          'entidad': 'asignaciones',
-          'entidadId': 'a2',
-          'despues': {'voluntarioId': 'v2'},
-        },
-        {
-          'accion': 'asignaciones.cerrar',
-          'entidad': 'asignaciones',
-          'entidadId': 'a0',
-          'despues': {'activa': false},
-        },
-        {
-          'accion': 'asignaciones.asignar',
-          'entidad': 'asignaciones',
-          'entidadId': 'a0',
-          'despues': {'voluntarioId': 'v0'},
-        },
-        {
-          'accion': 'asignaciones.asignar',
-          'entidad': 'asignaciones',
-          'entidadId': 'a1',
-          'despues': {'voluntarioId': 'v1'},
-        },
-        {
-          'accion': 'documentos.rechazar',
-          'entidad': 'documentos',
-          'entidadId': 'd1',
-          'despues': {'estado': 'RECHAZADO'},
-        },
+        {'id': 'a5', 'activa': true, 'voluntario': null},
       ];
-      expect(CoordinatorAssignmentRules.activeAssignmentIdsFromLog(log), {
-        'v3': 'a3',
-        'v2': 'a2',
-      });
-    });
-
-    test('el tablero manda quién está asignado; la bitácora aporta el id', () {
-      final row = {
-        'voluntarios': [
-          {'id': 'v1', 'nombre': 'Voluntario Demo'},
-          {'id': 'v2', 'nombre': 'Otra Persona'},
-        ],
-      };
-      expect(
-        CoordinatorAssignmentRules.currentAssignments(
-          boardRow: row,
-          idsByVolunteer: {'v2': 'a2', 'v9': 'a9'},
+      expect(CoordinatorAssignmentRules.activeAssignments(respuesta), const [
+        CoordinatorCurrentAssignment(
+          volunteerId: 'v2',
+          assignmentId: 'a2',
+          name: 'Otra Persona',
         ),
-        const [
-          CoordinatorCurrentAssignment(
-            volunteerId: 'v1',
-            name: 'Voluntario Demo',
-          ),
-          CoordinatorCurrentAssignment(
-            volunteerId: 'v2',
-            name: 'Otra Persona',
-            assignmentId: 'a2',
-          ),
-        ],
-      );
-    });
-
-    test('sin la fila del tablero se usa solo la bitácora', () {
-      expect(
-        CoordinatorAssignmentRules.currentAssignments(
-          boardRow: null,
-          idsByVolunteer: {'v2': 'a2'},
+        CoordinatorCurrentAssignment(
+          volunteerId: 'v3',
+          assignmentId: 'a3',
+          name: 'Voluntario',
         ),
-        const [
-          CoordinatorCurrentAssignment(volunteerId: 'v2', assignmentId: 'a2'),
-        ],
-      );
+      ]);
     });
 
-    test('la bitácora solo se lee si hace falta', () {
-      expect(CoordinatorAssignmentRules.needsLog(null), isTrue);
-      expect(CoordinatorAssignmentRules.needsLog({'voluntarios': []}), isFalse);
+    test('sin asignaciones o con una respuesta inesperada, lista vacía', () {
+      expect(CoordinatorAssignmentRules.activeAssignments([]), isEmpty);
+      expect(CoordinatorAssignmentRules.activeAssignments(null), isEmpty);
       expect(
-        CoordinatorAssignmentRules.needsLog({
-          'voluntarios': [
-            {'id': 'v1'},
-          ],
-        }),
-        isTrue,
+        CoordinatorAssignmentRules.activeAssignments({'datos': []}),
+        isEmpty,
       );
     });
   });

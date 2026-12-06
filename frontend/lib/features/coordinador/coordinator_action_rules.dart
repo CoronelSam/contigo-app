@@ -235,16 +235,16 @@ class CoordinatorCorrectionRules {
 // ---------------------------------------------------------------------------
 // F3: asignar, reasignar o cerrar la asignación de un voluntario.
 
-/// Una asignación activa del caso. `assignmentId` es `null` cuando la app no
-/// puede saberlo (el backend no lo expone fuera de la bitácora).
+/// Una asignación activa del caso, de `GET /solicitudes/:id/asignaciones`.
+/// `assignmentId` es el que usa `PATCH /asignaciones/:id`.
 class CoordinatorCurrentAssignment {
   final String volunteerId;
   final String? name;
-  final String? assignmentId;
+  final String assignmentId;
   const CoordinatorCurrentAssignment({
     required this.volunteerId,
+    required this.assignmentId,
     this.name,
-    this.assignmentId,
   });
 
   @override
@@ -267,8 +267,6 @@ class CoordinatorAssignmentRules {
 
   static const pageSize = 20;
   static const maxNotes = 1000;
-  static const logPageSize = 100;
-  static const maxLogPages = 10;
 
   /// Query de `GET /voluntarios`. `q` vacío responde 400: se omite.
   static Map<String, String> volunteerQuery({
@@ -285,31 +283,6 @@ class CoordinatorAssignmentRules {
   }
 
   static bool hasMore(int page, int total) => page * pageSize < total;
-
-  /// Query del tablero para encontrar la fila del caso por su código. Se pasa
-  /// el estado para que no lo oculte `tablero.estados_ocultos`.
-  static Map<String, String>? boardQueryForCase(String code, String? state) {
-    final text = code.trim();
-    if (text.length < 2) return null;
-    return {
-      'page': '1',
-      'limit': '5',
-      'q': text,
-      if (state != null && state.isNotEmpty) 'estado': state,
-    };
-  }
-
-  /// Fila del caso en la respuesta del tablero, o `null` si no aparece.
-  static Map<String, dynamic>? boardRowFor(dynamic board, String requestId) {
-    final rows = board is Map ? board['datos'] : null;
-    if (rows is! List) return null;
-    for (final row in rows) {
-      if (row is Map && row['id']?.toString() == requestId) {
-        return Map<String, dynamic>.from(row);
-      }
-    }
-    return null;
-  }
 
   static bool canAssign(String? caseState) =>
       caseState != null &&
@@ -358,69 +331,25 @@ class CoordinatorAssignmentRules {
   /// `PATCH /asignaciones/:id`: cerrar sin reemplazo.
   static Map<String, dynamic> closePayload() => {'activa': false};
 
-  /// Asignaciones activas por voluntario (id del voluntario → id de la
-  /// asignación), reconstruidas desde `GET /solicitudes/:id/bitacora`. Una
-  /// asignación cerrada no se reabre, así que el orden no importa.
-  static Map<String, String> activeAssignmentIdsFromLog(
-    Iterable<Map<String, dynamic>> entries,
+  /// Asignaciones activas de `GET /solicitudes/:id/asignaciones`, en el
+  /// orden del backend. Las cerradas y las filas sin id se ignoran.
+  static List<CoordinatorCurrentAssignment> activeAssignments(
+    dynamic response,
   ) {
-    final created = <String, String>{};
-    final closed = <String>{};
-    for (final entry in entries) {
-      if (entry['entidad'] != 'asignaciones') continue;
-      final id = entry['entidadId']?.toString() ?? '';
-      if (id.isEmpty) continue;
-      final after = entry['despues'] is Map
-          ? Map<String, dynamic>.from(entry['despues'] as Map)
-          : const <String, dynamic>{};
-      switch (entry['accion']) {
-        case 'asignaciones.asignar':
-          final volunteer = after['voluntarioId']?.toString() ?? '';
-          if (volunteer.isNotEmpty) created[id] = volunteer;
-        case 'asignaciones.cerrar' || 'asignaciones.reasignar':
-          closed.add(id);
-        default:
-          if (after['activa'] == false) closed.add(id);
-      }
-    }
-    return {
-      for (final entry in created.entries)
-        if (!closed.contains(entry.key)) entry.value: entry.key,
-    };
-  }
-
-  /// Asignaciones vigentes. Si se encontró la fila del tablero, manda su
-  /// lista de voluntarios; la bitácora solo aporta el id de cada asignación.
-  static List<CoordinatorCurrentAssignment> currentAssignments({
-    required Map<String, dynamic>? boardRow,
-    required Map<String, String> idsByVolunteer,
-  }) {
-    final volunteers = boardRow?['voluntarios'];
-    if (volunteers is List) {
-      return [
-        for (final v in volunteers.whereType<Map>())
-          if ((v['id']?.toString() ?? '').isNotEmpty)
-            CoordinatorCurrentAssignment(
-              volunteerId: v['id'].toString(),
-              name: v['nombre']?.toString(),
-              assignmentId: idsByVolunteer[v['id'].toString()],
-            ),
-      ];
-    }
+    if (response is! List) return const [];
     return [
-      for (final entry in idsByVolunteer.entries)
-        CoordinatorCurrentAssignment(
-          volunteerId: entry.key,
-          assignmentId: entry.value,
-        ),
+      for (final a in response.whereType<Map>())
+        if (a['activa'] == true &&
+            (a['id']?.toString() ?? '').isNotEmpty &&
+            a['voluntario'] is Map &&
+            ((a['voluntario'] as Map)['id']?.toString() ?? '').isNotEmpty)
+          CoordinatorCurrentAssignment(
+            volunteerId: (a['voluntario'] as Map)['id'].toString(),
+            assignmentId: a['id'].toString(),
+            name: volunteerName(
+              Map<String, dynamic>.from(a['voluntario'] as Map),
+            ),
+          ),
     ];
-  }
-
-  /// Hace falta leer la bitácora si hay voluntarios en el tablero o si no se
-  /// encontró la fila del caso.
-  static bool needsLog(Map<String, dynamic>? boardRow) {
-    if (boardRow == null) return true;
-    final volunteers = boardRow['voluntarios'];
-    return volunteers is List && volunteers.isNotEmpty;
   }
 }

@@ -47,7 +47,6 @@ class _CoordinatorAssignmentPageState extends State<CoordinatorAssignmentPage> {
   bool busy = false;
   String? error;
   String? caseState;
-  bool boardRowFound = false;
   List<CoordinatorCurrentAssignment> current = const [];
 
   @override
@@ -56,9 +55,6 @@ class _CoordinatorAssignmentPageState extends State<CoordinatorAssignmentPage> {
     _load();
   }
 
-  String _query(Map<String, String> params) =>
-      Uri(queryParameters: params).query;
-
   Future<void> _load() async {
     setState(() {
       loading = true;
@@ -66,57 +62,14 @@ class _CoordinatorAssignmentPageState extends State<CoordinatorAssignmentPage> {
     });
     try {
       final api = widget.session.api;
-      final detail = _obj(await api.get('/solicitudes/${widget.requestId}'));
-      final state = detail['estado']?.toString();
-      final code = (detail['codigo'] ?? widget.code).toString();
-
-      Map<String, dynamic>? row;
-      final boardQuery = CoordinatorAssignmentRules.boardQueryForCase(
-        code,
-        state,
-      );
-      if (boardQuery != null) {
-        row = CoordinatorAssignmentRules.boardRowFor(
-          await api.get('/solicitudes?${_query(boardQuery)}'),
-          widget.requestId,
-        );
-      }
-
-      var ids = const <String, String>{};
-      if (CoordinatorAssignmentRules.needsLog(row)) {
-        final entries = <Map<String, dynamic>>[];
-        for (
-          var page = 1;
-          page <= CoordinatorAssignmentRules.maxLogPages;
-          page++
-        ) {
-          final log = _obj(
-            await api.get(
-              '/solicitudes/${widget.requestId}/bitacora?page=$page&limit=${CoordinatorAssignmentRules.logPageSize}',
-            ),
-          );
-          final data = log['datos'];
-          if (data is List) {
-            entries.addAll(data.whereType<Map>().map(_obj));
-          }
-          final total =
-              int.tryParse(
-                _obj(log['paginacion'])['total']?.toString() ?? '',
-              ) ??
-              0;
-          if (page * CoordinatorAssignmentRules.logPageSize >= total) break;
-        }
-        ids = CoordinatorAssignmentRules.activeAssignmentIdsFromLog(entries);
-      }
-
+      final results = await Future.wait([
+        api.get('/solicitudes/${widget.requestId}'),
+        api.get('/solicitudes/${widget.requestId}/asignaciones'),
+      ]);
       if (!mounted) return;
       setState(() {
-        caseState = state;
-        boardRowFound = row != null;
-        current = CoordinatorAssignmentRules.currentAssignments(
-          boardRow: row,
-          idsByVolunteer: ids,
-        );
+        caseState = _obj(results[0])['estado']?.toString();
+        current = CoordinatorAssignmentRules.activeAssignments(results[1]);
       });
     } catch (e) {
       if (mounted) setState(() => error = _errorText(e));
@@ -257,9 +210,6 @@ class _CoordinatorAssignmentPageState extends State<CoordinatorAssignmentPage> {
               color: ContigoColors.vino,
             ),
             title: Text(a.name ?? _tr('Voluntario asignado')),
-            subtitle: a.assignmentId == null
-                ? Text(_tr('Esta asignación no se puede cambiar desde la app.'))
-                : null,
           ),
           if (canReassign || canClose)
             Padding(
@@ -347,15 +297,6 @@ class _CoordinatorAssignmentPageState extends State<CoordinatorAssignmentPage> {
                   child: Text(_tr('Este caso no tiene voluntario asignado.')),
                 ),
               ...current.map(_assignmentCard),
-              if (!boardRowFound)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    _tr(
-                      'No se pudo confirmar la lista completa de voluntarios del caso.',
-                    ),
-                  ),
-                ),
               const SizedBox(height: 14),
               if (CoordinatorAssignmentRules.canAssign(caseState))
                 FilledButton.icon(
