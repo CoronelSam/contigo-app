@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'traducciones/admin_configuracion_en.dart';
+import 'traducciones/coordinador_acciones_en.dart';
+import 'traducciones/familia_en.dart';
+import 'traducciones/honduras_en.dart';
+import 'traducciones/push_en.dart';
 
 /// Idioma elegido en CONTIGO. Se comparte entre rutas y se recupera al abrir la app.
 /// Nunca modifica el idioma de un usuario remoto sin confirmar PATCH /me.
@@ -21,7 +26,7 @@ class ContigoLanguage {
 
   static String translate(String spanish) {
     if (current.value != 'en') return spanish;
-    final exact = english[spanish];
+    final exact = english[spanish] ?? _porArea[spanish];
     if (exact != null) return exact;
     if (spanish.startsWith('¡Hola, ')) {
       return 'Hello, ${spanish.substring('¡Hola, '.length)}';
@@ -52,6 +57,15 @@ class ContigoLanguage {
     }
     return spanish;
   }
+
+  /// Traducciones de cada área, en `traducciones/`. `english` tiene prioridad.
+  static final Map<String, String> _porArea = {
+    ...familiaEnglish,
+    ...coordinadorAccionesEnglish,
+    ...hondurasEnglish,
+    ...adminConfiguracionEnglish,
+    ...pushEnglish,
+  };
 
   static const Map<String, String> english = {
     'Comenzar': 'Get started',
