@@ -93,8 +93,7 @@ class CoordinatorCorrectionRules {
   /// `MOTIVOS_SECCION`.
   static const sectionReasons = ['dato_incompleto', 'dato_incorrecto', 'otro'];
 
-  /// Las 6 secciones JSON (`CODIGOS_SECCIONES_JSON`). Profesional de salud y
-  /// consentimientos no admiten esta corrección.
+  /// Las 6 secciones JSON (`CODIGOS_SECCIONES_JSON`).
   static const formSections = [
     'informacion_medica',
     'embarazo_nacimiento',
@@ -103,6 +102,12 @@ class CoordinatorCorrectionRules {
     'crecimiento_movilidad',
     'educacion',
   ];
+
+  /// Los datos del profesional de salud también se piden como corrección de
+  /// sección. Los consentimientos no admiten esta corrección.
+  static const professionalSection = 'profesional_salud';
+
+  static const correctableSections = [...formSections, professionalSection];
 
   static const reasonLabels = <String, String>{
     'imagen_borrosa': 'La imagen está borrosa',
@@ -155,9 +160,11 @@ class CoordinatorCorrectionRules {
         result.add(CoordinatorCorrectionKind.rejectDocument);
       }
     }
-    if (block['tipo'] == 'seccion' &&
-        actions.contains('solicitar_correccion_seccion') &&
-        formSections.contains(block['codigo'])) {
+    final code = block['codigo'];
+    final correctable =
+        (block['tipo'] == 'seccion' && formSections.contains(code)) ||
+        (block['tipo'] == 'profesional' && code == professionalSection);
+    if (correctable && actions.contains('solicitar_correccion_seccion')) {
       result.add(CoordinatorCorrectionKind.section);
     }
     return result;
@@ -186,7 +193,7 @@ class CoordinatorCorrectionRules {
       return 'Elige un motivo.';
     }
     if (kind == CoordinatorCorrectionKind.section &&
-        !formSections.contains(section)) {
+        !correctableSections.contains(section)) {
       return 'Esta sección no admite correcciones desde la app.';
     }
     final notes = observations.trim();

@@ -104,7 +104,7 @@ void main() {
       expect(body.containsKey('observaciones'), isFalse);
     });
 
-    test('sección: incluye la sección y solo admite las 6 del formulario', () {
+    test('sección: las 6 del formulario y el profesional de salud', () {
       expect(
         CoordinatorCorrectionRules.payload(
           _section,
@@ -115,11 +115,20 @@ void main() {
         {'seccion': 'informacion_medica', 'motivo': 'dato_incompleto'},
       );
       expect(
+        CoordinatorCorrectionRules.payload(
+          _section,
+          'dato_incorrecto',
+          '',
+          section: 'profesional_salud',
+        ),
+        {'seccion': 'profesional_salud', 'motivo': 'dato_incorrecto'},
+      );
+      expect(
         () => CoordinatorCorrectionRules.payload(
           _section,
           'dato_incompleto',
           '',
-          section: 'profesional_salud',
+          section: 'consentimientos',
         ),
         throwsArgumentError,
       );
@@ -224,13 +233,31 @@ void main() {
       );
     });
 
-    test('secciones del formulario sí; profesional y consentimientos no', () {
+    test('secciones del formulario y profesional sí; consentimientos no', () {
       expect(
         CoordinatorCorrectionRules.actionsFor(
           _formSection('antecedentes_medicos'),
           'EN_REVISION',
         ),
         [_section],
+      );
+      expect(
+        CoordinatorCorrectionRules.actionsFor({
+          'tipo': 'profesional',
+          'codigo': 'profesional_salud',
+          'documentoId': null,
+          'acciones': ['solicitar_correccion_seccion'],
+        }, 'EN_REVISION'),
+        [_section],
+      );
+      // Un backend anterior no ofrecía la acción en el bloque del profesional.
+      expect(
+        CoordinatorCorrectionRules.actionsFor({
+          'tipo': 'profesional',
+          'codigo': 'profesional_salud',
+          'acciones': <String>[],
+        }, 'EN_REVISION'),
+        isEmpty,
       );
       expect(
         CoordinatorCorrectionRules.actionsFor(

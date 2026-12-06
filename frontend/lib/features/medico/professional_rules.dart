@@ -5,7 +5,8 @@ import '../pacientes/family_errors.dart';
 ///
 /// Nombre, especialidad y teléfono son obligatorios en la app: sin ellos el
 /// coordinador no puede confirmar el expediente y, una vez enviado, la familia
-/// ya no puede corregirlos.
+/// solo puede corregirlos si el coordinador abre una corrección de
+/// `profesional_salud`.
 
 /// Tipo de documento de la certificación médica.
 const certificationDocumentType = 'certificacion_medica';
@@ -154,6 +155,19 @@ bool professionalBlocksSubmission(Map<String, dynamic>? requestDetail) {
         Map<String, dynamic>.from(professional),
       ).isNotEmpty;
 }
+
+/// Código de la corrección que abre los datos del profesional tras el envío.
+const professionalCorrectionSection = 'profesional_salud';
+
+/// Con la respuesta de `GET /solicitudes/:id/correcciones?estado=abierta`:
+/// ¿el equipo pidió corregir los datos del profesional de salud?
+bool professionalCorrectionOpen(dynamic corrections) =>
+    corrections is List &&
+    corrections.whereType<Map>().any(
+      (c) =>
+          c['seccion'] == professionalCorrectionSection &&
+          c['estado'] == 'abierta',
+    );
 
 /// Error del backend al guardar el profesional, en palabras para la familia.
 String professionalErrorText(Object error) => familyErrorText(error, const {

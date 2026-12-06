@@ -1055,6 +1055,9 @@ class _SubmissionPageState extends State<SubmissionPage> {
   Map<String, dynamic>? _guardian;
   String? _error;
   bool _loading = true, _sending = false, _sent = false;
+
+  /// INFO_ADICIONAL con una corrección abierta de `profesional_salud`.
+  bool _professionalCorrection = false;
   final String _sendKey = _uuid.v4();
 
   @override
@@ -1086,9 +1089,18 @@ class _SubmissionPageState extends State<SubmissionPage> {
           }
         } catch (_) {/* El resumen sigue disponible sin este detalle. */}
       }
+      var professionalCorrection = false;
+      if (response['estado'] == 'INFO_ADICIONAL') {
+        try {
+          professionalCorrection = professionalCorrectionOpen(await widget
+              .session.api
+              .get('/solicitudes/${widget.requestId}/correcciones?estado=abierta'));
+        } catch (_) {/* Sin la lista se muestra el aviso de Mensajes. */}
+      }
       if (mounted)
         setState(() {
           _guardian = guardian;
+          _professionalCorrection = professionalCorrection;
           _data = response;
           _sent = response['estado'] == 'EN_REVISION';
           _loading = false;
@@ -1103,16 +1115,31 @@ class _SubmissionPageState extends State<SubmissionPage> {
   }
 
   /// F2: abre la pantalla 19 para completar al profesional antes de enviar.
-  Future<void> _completeProfessional() async {
+  /// Con `correction`, la familia responde a la corrección de
+  /// `profesional_salud`: se guarda aunque no cambie nada para resolverla.
+  Future<void> _completeProfessional({bool correction = false}) async {
+    var saved = false;
     await Navigator.push(
         context,
         MaterialPageRoute(
             builder: (route) => ProfessionalPage(
                 session: widget.session,
                 requestId: widget.requestId,
-                onNext: () => Navigator.pop(route),
+                alwaysSave: correction,
+                onNext: () {
+                  saved = true;
+                  Navigator.pop(route);
+                },
                 onBack: () => Navigator.pop(route))));
-    if (mounted) await _load();
+    if (!mounted) return;
+    await _load();
+    if (correction && saved && mounted) {
+      // La corrección se resuelve justo después del guardado; no se vuelve a
+      // ofrecer aunque la lista todavía no lo refleje.
+      setState(() => _professionalCorrection = false);
+      showMessage(
+          context, 'Datos del profesional enviados al Equipo Vanguardia.');
+    }
   }
 
   Future<void> _send() async {
@@ -1256,7 +1283,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             color: ContigoColors.rosa,
                             child: ContigoText(
                                 'Faltan datos del profesional de salud: nombre, especialidad o teléfono. '
-                                'Complétalos antes de enviar; después del envío ya no podrás cambiarlos desde la app.',
+                                'Complétalos antes de enviar; después del envío solo podrás cambiarlos si el Equipo Vanguardia te lo pide.',
                                 style: TextStyle(
                                     color: ContigoColors.vinoOscuro,
                                     fontWeight: FontWeight.w600))),
@@ -1268,6 +1295,25 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             icon: const Icon(Icons.medical_services_outlined),
                             label: const ContigoText(
                                 'Completar datos del profesional')),
+                      ] else if (_professionalCorrection) ...[
+                        const SizedBox(height: 10),
+                        const ContigoPanel(
+                            key: ValueKey('professional_correction'),
+                            color: ContigoColors.rosa,
+                            child: ContigoText(
+                                'El Equipo Vanguardia pidió corregir los datos del profesional de salud. '
+                                'Revísalos y guárdalos para avisarle.',
+                                style: TextStyle(
+                                    color: ContigoColors.vinoOscuro,
+                                    fontWeight: FontWeight.w600))),
+                        const SizedBox(height: 8),
+                        ElevatedButton.icon(
+                            onPressed: _sending || _loading
+                                ? null
+                                : () => _completeProfessional(correction: true),
+                            icon: const Icon(Icons.medical_services_outlined),
+                            label: const ContigoText(
+                                'Corregir datos del profesional')),
                       ] else if (professionalIncomplete &&
                           canSubmitRequest(_data?['estado']?.toString()))
                         const Padding(

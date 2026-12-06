@@ -222,6 +222,36 @@ void main() {
     );
   });
 
+  group('corrección del profesional tras el envío', () {
+    test('solo cuenta una corrección abierta de profesional_salud', () {
+      expect(
+        professionalCorrectionOpen([
+          {'tipo': 'seccion', 'seccion': 'educacion', 'estado': 'abierta'},
+          {
+            'tipo': 'seccion',
+            'seccion': 'profesional_salud',
+            'estado': 'abierta',
+          },
+        ]),
+        isTrue,
+      );
+      expect(
+        professionalCorrectionOpen([
+          {
+            'tipo': 'seccion',
+            'seccion': 'profesional_salud',
+            'estado': 'resuelta',
+          },
+          {'tipo': 'documento', 'seccion': null, 'estado': 'abierta'},
+        ]),
+        isFalse,
+      );
+      expect(professionalCorrectionOpen([]), isFalse);
+      expect(professionalCorrectionOpen(null), isFalse);
+      expect(professionalCorrectionOpen({'datos': []}), isFalse);
+    });
+  });
+
   group('mensajes para la familia', () {
     test('traduce los códigos del backend', () {
       expect(

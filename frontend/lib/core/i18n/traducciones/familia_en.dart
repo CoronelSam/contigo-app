@@ -52,11 +52,16 @@ const Map<String, String> familiaEnglish = {
       'We could not find this request. Go back to Home and try again.',
 
   // F2: resumen antes de enviar (documentos/documents_flow.dart, 28).
-  'Faltan datos del profesional de salud: nombre, especialidad o teléfono. Complétalos antes de enviar; después del envío ya no podrás cambiarlos desde la app.':
-      'Health professional details are missing: name, specialty, or phone number. Complete them before submitting; after submission you will not be able to change them in the app.',
+  'Faltan datos del profesional de salud: nombre, especialidad o teléfono. Complétalos antes de enviar; después del envío solo podrás cambiarlos si el Equipo Vanguardia te lo pide.':
+      'Health professional details are missing: name, specialty, or phone number. Complete them before submitting; after submission you can only change them if the Vanguardia Team asks you to.',
   'Completar datos del profesional': 'Complete professional details',
   'Faltan datos del profesional de salud. Escribe al Equipo Vanguardia en Mensajes para completarlos.':
       'Health professional details are missing. Write to the Vanguardia Team in Messages to complete them.',
+  'El Equipo Vanguardia pidió corregir los datos del profesional de salud. Revísalos y guárdalos para avisarle.':
+      'The Vanguardia Team asked you to correct the health professional details. Review and save them to let the team know.',
+  'Corregir datos del profesional': 'Correct professional details',
+  'Datos del profesional enviados al Equipo Vanguardia.':
+      'Professional details sent to the Vanguardia Team.',
 
   // F9: datos del niño, foto y tutores (pacientes/patient_detail_page.dart).
   'Datos del niño o niña': 'Child details',

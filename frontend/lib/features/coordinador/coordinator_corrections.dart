@@ -63,7 +63,8 @@ class _CoordinatorCorrectionsSummaryState
     final blocks = widget.validation['bloques'];
     if (blocks is List) {
       for (final b in blocks.whereType<Map>()) {
-        if (b['tipo'] == 'seccion' && b['codigo'] == section) {
+        if ((b['tipo'] == 'seccion' || b['tipo'] == 'profesional') &&
+            b['codigo'] == section) {
           return (b['titulo'] ?? section).toString();
         }
       }

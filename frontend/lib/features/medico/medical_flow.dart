@@ -649,12 +649,17 @@ class ProfessionalPage extends StatefulWidget {
   final Session session;
   final String requestId;
   final VoidCallback onNext, onBack;
+
+  /// Envía el PUT aunque no haya cambios. Lo usa la corrección de
+  /// `profesional_salud`: el backend la resuelve cuando la familia guarda.
+  final bool alwaysSave;
   const ProfessionalPage(
       {super.key,
       required this.session,
       required this.requestId,
       required this.onNext,
-      required this.onBack});
+      required this.onBack,
+      this.alwaysSave = false});
   @override
   State<ProfessionalPage> createState() => _ProfessionalPageState();
 }
@@ -737,7 +742,7 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
         phone: phone.text,
         email: email.text,
         certificationDocumentId: certificationId);
-    if (professionalPayloadUnchanged(saved, payload)) {
+    if (!widget.alwaysSave && professionalPayloadUnchanged(saved, payload)) {
       widget.onNext();
       return;
     }
