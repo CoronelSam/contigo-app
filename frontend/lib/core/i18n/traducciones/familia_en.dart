@@ -44,24 +44,24 @@ const Map<String, String> familiaEnglish = {
   'Escribe un correo electrónico válido.': 'Enter a valid email address.',
   'Completa el nombre, la especialidad y el teléfono del profesional para continuar.':
       'Complete the professional’s name, specialty, and phone number to continue.',
-  'Tu solicitud ya fue enviada y estos datos no se pueden cambiar desde la app. Si necesitas corregirlos, escribe al Equipo Vanguardia en Mensajes.':
-      'Your request has already been submitted and this information cannot be changed in the app. If you need to correct it, write to the Vanguardia Team in Messages.',
+  'Tu solicitud ya fue enviada y estos datos no se pueden cambiar desde la app. Si necesitas corregirlos, escribe al Equipo CONTIGO en Mensajes.':
+      'Your request has already been submitted and this information cannot be changed in the app. If you need to correct it, write to the CONTIGO Team in Messages.',
   'Revisa los datos del profesional: el teléfono, el correo o la especialidad no tienen un formato válido.':
       'Check the professional’s details: the phone number, email, or specialty is not in a valid format.',
   'No encontramos esta solicitud. Vuelve al inicio e inténtalo de nuevo.':
       'We could not find this request. Go back to Home and try again.',
 
   // F2: resumen antes de enviar (documentos/documents_flow.dart, 28).
-  'Faltan datos del profesional de salud: nombre, especialidad o teléfono. Complétalos antes de enviar; después del envío solo podrás cambiarlos si el Equipo Vanguardia te lo pide.':
-      'Health professional details are missing: name, specialty, or phone number. Complete them before submitting; after submission you can only change them if the Vanguardia Team asks you to.',
+  'Faltan datos del profesional de salud: nombre, especialidad o teléfono. Complétalos antes de enviar; después del envío solo podrás cambiarlos si el Equipo CONTIGO te lo pide.':
+      'Health professional details are missing: name, specialty, or phone number. Complete them before submitting; after submission you can only change them if the CONTIGO Team asks you to.',
   'Completar datos del profesional': 'Complete professional details',
-  'Faltan datos del profesional de salud. Escribe al Equipo Vanguardia en Mensajes para completarlos.':
-      'Health professional details are missing. Write to the Vanguardia Team in Messages to complete them.',
-  'El Equipo Vanguardia pidió corregir los datos del profesional de salud. Revísalos y guárdalos para avisarle.':
-      'The Vanguardia Team asked you to correct the health professional details. Review and save them to let the team know.',
+  'Faltan datos del profesional de salud. Escribe al Equipo CONTIGO en Mensajes para completarlos.':
+      'Health professional details are missing. Write to the CONTIGO Team in Messages to complete them.',
+  'El Equipo CONTIGO pidió corregir los datos del profesional de salud. Revísalos y guárdalos para avisarle.':
+      'The CONTIGO Team asked you to correct the health professional details. Review and save them to let the team know.',
   'Corregir datos del profesional': 'Correct professional details',
-  'Datos del profesional enviados al Equipo Vanguardia.':
-      'Professional details sent to the Vanguardia Team.',
+  'Datos del profesional enviados al Equipo CONTIGO.':
+      'Professional details sent to the CONTIGO Team.',
 
   // F9: datos del niño, foto y tutores (pacientes/patient_detail_page.dart).
   'Datos del niño o niña': 'Child details',
@@ -94,16 +94,16 @@ const Map<String, String> familiaEnglish = {
   'No hay cambios para guardar.': 'There are no changes to save.',
   'Eres tú: no puedes quitar tu propio vínculo con el niño o niña.':
       'This is you: you cannot remove your own link to the child.',
-  'Tiene su propia cuenta: solo esa persona o el Equipo Vanguardia pueden cambiar sus datos o quitarla.':
-      'This person has their own account: only they or the Vanguardia Team can change their details or remove them.',
+  'Tiene su propia cuenta: solo esa persona o el Equipo CONTIGO pueden cambiar sus datos o quitarla.':
+      'This person has their own account: only they or the CONTIGO Team can change their details or remove them.',
   'Es el único responsable legal: agrega otro responsable legal antes de quitarlo.':
       'This is the only legal guardian: add another legal guardian before removing them.',
   'El niño o niña debe tener al menos un responsable legal. Agrega otro responsable legal antes de quitar a esta persona.':
       'The child must have at least one legal guardian. Add another legal guardian before removing this person.',
   'No puedes quitar tu propio vínculo: perderías el acceso a la información del niño o niña.':
       'You cannot remove your own link: you would lose access to the child’s information.',
-  'Esta persona tiene su propia cuenta. Solo ella o el Equipo Vanguardia pueden cambiar sus datos.':
-      'This person has their own account. Only they or the Vanguardia Team can change their details.',
+  'Esta persona tiene su propia cuenta. Solo ella o el Equipo CONTIGO pueden cambiar sus datos.':
+      'This person has their own account. Only they or the CONTIGO Team can change their details.',
   'No encontramos a esta persona entre los tutores del niño o niña. Actualiza la pantalla.':
       'We could not find this person among the child’s guardians. Refresh the screen.',
   'Revisa los datos: hay un campo con un formato que no se acepta.':
@@ -146,8 +146,8 @@ const Map<String, String> familiaEnglish = {
       'The document status changed. Refresh the screen and try again.',
   'Esta es una versión anterior del documento y ya no se puede cambiar.':
       'This is an earlier version of the document and can no longer be changed.',
-  'Tu solicitud ya fue enviada y este documento no se puede cambiar desde la app. Si necesitas corregirlo, escribe al Equipo Vanguardia en Mensajes.':
-      'Your request has already been submitted and this document cannot be changed in the app. If you need to correct it, write to the Vanguardia Team in Messages.',
+  'Tu solicitud ya fue enviada y este documento no se puede cambiar desde la app. Si necesitas corregirlo, escribe al Equipo CONTIGO en Mensajes.':
+      'Your request has already been submitted and this document cannot be changed in the app. If you need to correct it, write to the CONTIGO Team in Messages.',
   'Las páginas del documento cambiaron. Actualiza la pantalla e inténtalo de nuevo.':
       'The document pages changed. Refresh the screen and try again.',
   'No encontramos este documento. Actualiza la pantalla e inténtalo de nuevo.':

@@ -45,7 +45,7 @@ String guardianLockText(GuardianLock lock) => switch (lock) {
   GuardianLock.ownAccount =>
     'Eres tú: no puedes quitar tu propio vínculo con el niño o niña.',
   GuardianLock.otherAccount =>
-    'Tiene su propia cuenta: solo esa persona o el Equipo Vanguardia pueden cambiar sus datos o quitarla.',
+    'Tiene su propia cuenta: solo esa persona o el Equipo CONTIGO pueden cambiar sus datos o quitarla.',
   GuardianLock.lastLegalGuardian =>
     'Es el único responsable legal: agrega otro responsable legal antes de quitarlo.',
 };
@@ -135,7 +135,7 @@ String guardianErrorText(Object error) => familyErrorText(error, const {
   'TUTOR_VINCULO_PROPIO':
       'No puedes quitar tu propio vínculo: perderías el acceso a la información del niño o niña.',
   'TUTOR_DE_OTRA_CUENTA':
-      'Esta persona tiene su propia cuenta. Solo ella o el Equipo Vanguardia pueden cambiar sus datos.',
+      'Esta persona tiene su propia cuenta. Solo ella o el Equipo CONTIGO pueden cambiar sus datos.',
   'NO_ENCONTRADO':
       'No encontramos a esta persona entre los tutores del niño o niña. Actualiza la pantalla.',
   'VALIDACION':

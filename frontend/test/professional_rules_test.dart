@@ -262,7 +262,7 @@ void main() {
             'SOLICITUD_EDICION_BLOQUEADA',
           ),
         ),
-        contains('Equipo Vanguardia'),
+        contains('Equipo CONTIGO'),
       );
       expect(
         professionalErrorText(

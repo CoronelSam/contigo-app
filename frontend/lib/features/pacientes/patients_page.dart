@@ -1,4 +1,6 @@
 import '../../core/i18n/contigo_language.dart';
+import '../../core/i18n/family_status.dart';
+import 'patient_portrait.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/api/api_client.dart';
@@ -154,12 +156,22 @@ class _PatientsPageState extends State<PatientsPage> {
     }
   }
 
-  Color _statusColor(String state) {
-    final s = state.toLowerCase();
-    if (s.contains('revisi')) return const Color(0xFFFFE4AB);
-    if (s.contains('borrador')) return ContigoColors.lila;
-    if (s.contains('pendiente')) return const Color(0xFFFFD8D8);
-    return ContigoColors.azul;
+  Color _statusColor(String code) {
+    switch (familyStatusCode(code)) {
+      case 'BORRADOR':
+        return ContigoColors.lila;
+      case 'EN_REVISION':
+      case 'EN_EVALUACION':
+        return const Color(0xFFFFE4AB);
+      case 'DOCUMENTOS_PENDIENTES':
+        return const Color(0xFFFFD8D8);
+      case 'COMPLETA':
+      case 'ACEPTADA':
+      case 'ATENDIDA_HN':
+        return const Color(0xFFE2F3E5);
+      default:
+        return ContigoColors.azul;
+    }
   }
 
   @override
@@ -307,7 +319,7 @@ class _PatientsPageState extends State<PatientsPage> {
     final latest = patient['ultimaSolicitud'] is Map
         ? patient['ultimaSolicitud'] as Map
         : <String, dynamic>{};
-    final state = latest['estadoFamilia']?.toString() ?? 'Sin solicitud';
+    final state = familyStatusCode(latest['estadoFamilia'], latest['estado']);
     final name = patient['nombreCompleto']?.toString() ?? 'Niño registrado';
     final selected = selectedPatient?['id'] == patient['id'];
     return Padding(
@@ -327,7 +339,7 @@ class _PatientsPageState extends State<PatientsPage> {
                           : const Color(0xFFD6D6D6)),
                   borderRadius: BorderRadius.circular(15)),
               child: Row(children: [
-                _PatientPortrait(
+                FamilyPatientPortrait(
                     session: widget.session,
                     photoId: patient['fotoArchivoId']?.toString()),
                 const SizedBox(width: 11),
@@ -349,7 +361,7 @@ class _PatientsPageState extends State<PatientsPage> {
                             decoration: BoxDecoration(
                                 color: _statusColor(state),
                                 borderRadius: BorderRadius.circular(9)),
-                            child: ContigoText(state,
+                            child: ContigoText(familyStatusLabel(state),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1072,63 +1084,3 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
 
 /// Utiliza la foto privada real del niño cuando el backend la haya registrado.
 /// La API autoriza el acceso y devuelve una URL firmada temporal.
-class _PatientPortrait extends StatefulWidget {
-  final Session session;
-  final String? photoId;
-  const _PatientPortrait({required this.session, this.photoId});
-  @override
-  State<_PatientPortrait> createState() => _PatientPortraitState();
-}
-
-class _PatientPortraitState extends State<_PatientPortrait> {
-  Future<String?>? photoUrl;
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  @override
-  void didUpdateWidget(covariant _PatientPortrait oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.photoId != widget.photoId) _load();
-  }
-
-  void _load() {
-    final id = widget.photoId;
-    if (id == null || id.isEmpty) {
-      photoUrl = Future<String?>.value(null);
-    } else {
-      photoUrl = widget.session.api
-          .get('/archivos/$id/url')
-          .then((v) => v is Map ? v['url']?.toString() : null)
-          .catchError((Object _) => null);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-            width: 65,
-            height: 66,
-            child: FutureBuilder<String?>(
-                future: photoUrl,
-                builder: (context, snap) {
-                  final url = snap.data;
-                  if (url == null || url.isEmpty) {
-                    return const ColoredBox(
-                        color: ContigoColors.azul,
-                        child: Icon(Icons.child_care_rounded,
-                            size: 34, color: ContigoColors.vino));
-                  }
-                  return Image.network(url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const ColoredBox(
-                              color: ContigoColors.azul,
-                              child: Icon(Icons.child_care_rounded,
-                                  color: ContigoColors.vino)));
-                })),
-      );
-}

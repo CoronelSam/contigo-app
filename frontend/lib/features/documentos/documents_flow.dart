@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
+import '../familia/widgets/family_prototype_shell.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../medico/medical_flow.dart' show ProfessionalPage;
@@ -170,7 +171,8 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
   Widget build(BuildContext context) {
     final items = _maps(checklist?['requisitos']);
     final completed = items.where((r) => r['cumplido'] == true).length;
-    return ContigoScaffold(
+    final captured = items.where((r) => r['estado']?.toString().toUpperCase() == 'CAPTURADO').length;
+    return FamilyPrototypeShell(
         title: 'Documentos',
         child: RefreshIndicator(
           onRefresh: _load,
@@ -186,7 +188,7 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
                         color: ContigoColors.vinoOscuro,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
-                Text('$completed de ${items.length} completados'),
+                Text('$captured enviados para revisión · $completed aprobados de ${items.length}'),
                 const SizedBox(height: 5),
                 LinearProgressIndicator(
                     value: items.isEmpty ? 0 : completed / items.length,
@@ -245,7 +247,7 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
                 if (checklist != null) ...[
                   OutlinedButton.icon(
                       onPressed: _load,
-                      icon: const Icon(Icons.save_outlined),
+                      icon: const Icon(Icons.refresh),
                       label: const Text('Actualizar lista de documentos')),
                   const SizedBox(height: 8),
                   ElevatedButton.icon(
@@ -350,7 +352,7 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
     final type = info ?? _map(widget.requirement['tipoDocumento']);
     final status = widget.requirement['estado']?.toString();
     final current = _map(widget.requirement['documento']);
-    return ContigoScaffold(
+    return FamilyPrototypeShell(
         title: 'Detalle del documento',
         child: ListView(padding: const EdgeInsets.all(18), children: [
           const _StageHeading('Detalle del documento',
@@ -1138,7 +1140,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
       // ofrecer aunque la lista todavía no lo refleje.
       setState(() => _professionalCorrection = false);
       showMessage(
-          context, 'Datos del profesional enviados al Equipo Vanguardia.');
+          context, 'Datos del profesional enviados al Equipo CONTIGO.');
     }
   }
 
@@ -1182,7 +1184,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
         missingProfessionalFields(professional).isNotEmpty;
     final child = _map(_data?['paciente']);
     final code = _data?['codigo']?.toString() ?? widget.caseCode;
-    return ContigoScaffold(
+    return FamilyPrototypeShell(
         title: _sent ? 'Envío confirmado' : 'Resumen del expediente',
         child: RefreshIndicator(
             onRefresh: _load,
@@ -1283,7 +1285,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             color: ContigoColors.rosa,
                             child: ContigoText(
                                 'Faltan datos del profesional de salud: nombre, especialidad o teléfono. '
-                                'Complétalos antes de enviar; después del envío solo podrás cambiarlos si el Equipo Vanguardia te lo pide.',
+                                'Complétalos antes de enviar; después del envío solo podrás cambiarlos si el Equipo CONTIGO te lo pide.',
                                 style: TextStyle(
                                     color: ContigoColors.vinoOscuro,
                                     fontWeight: FontWeight.w600))),
@@ -1301,7 +1303,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             key: ValueKey('professional_correction'),
                             color: ContigoColors.rosa,
                             child: ContigoText(
-                                'El Equipo Vanguardia pidió corregir los datos del profesional de salud. '
+                                'El Equipo CONTIGO pidió corregir los datos del profesional de salud. '
                                 'Revísalos y guárdalos para avisarle.',
                                 style: TextStyle(
                                     color: ContigoColors.vinoOscuro,
@@ -1321,7 +1323,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             child: ContigoPanel(
                                 color: ContigoColors.amarillo,
                                 child: ContigoText(
-                                    'Faltan datos del profesional de salud. Escribe al Equipo Vanguardia en Mensajes para completarlos.'))),
+                                    'Faltan datos del profesional de salud. Escribe al Equipo CONTIGO en Mensajes para completarlos.'))),
                       const SizedBox(height: 14),
                       OutlinedButton.icon(
                           onPressed: () => Navigator.pop(context),

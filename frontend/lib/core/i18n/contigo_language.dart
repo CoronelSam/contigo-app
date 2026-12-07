@@ -132,6 +132,17 @@ class ContigoLanguage {
     'Documentos': 'Documents',
     'Seguimiento': 'Case tracking',
     'Mi perfil': 'My profile',
+    'Preferencias de avisos': 'Notification preferences',
+    'Teléfono *': 'Phone *',
+    'Dirección (opcional)': 'Address (optional)',
+    'Faltan documentos': 'Documents needed',
+    'Expediente completo': 'Case file complete',
+    'Preparando documentación': 'Preparing documents',
+    'En evaluación': 'Under evaluation',
+    'Derivada en Honduras': 'Referred in Honduras',
+    'Atendida en Honduras': 'Treated in Honduras',
+    'Estado no disponible': 'Status unavailable',
+
     'Ayuda y recursos': 'Help and resources',
     'Guía pendiente de publicación.': 'Guide pending publication.',
     'Los contactos oficiales de apoyo están pendientes de publicación.':

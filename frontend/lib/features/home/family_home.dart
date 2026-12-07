@@ -1,5 +1,8 @@
 import '../../core/i18n/contigo_language.dart';
+import '../../core/i18n/family_status.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../familia/widgets/family_prototype_shell.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../pacientes/patients_page.dart';
@@ -26,17 +29,32 @@ class _FamilyHomeState extends State<FamilyHome> {
 
   /// Las pestañas se construyen la primera vez que se abren y luego se conservan.
   final Set<int> _opened = {_inicio};
+  late Future<dynamic> _homeSummary;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHomeSummary();
+  }
+
+  void _loadHomeSummary() {
+    _homeSummary = widget.session.api.get('/me/resumen');
+  }
 
   void _goTo(int tab) => setState(() {
+        if (tab == _inicio) _loadHomeSummary();
         _tab = tab;
         _opened.add(tab);
       });
 
-  void _newRequest() => Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-          builder: (_) =>
-              PatientsPage(session: widget.session, requestFlow: true)));
+  Future<void> _newRequest() async {
+    await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                PatientsPage(session: widget.session, requestFlow: true)));
+    if (mounted) setState(_loadHomeSummary);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +65,9 @@ class _FamilyHomeState extends State<FamilyHome> {
       () => FamilyDocumentsPage(session: widget.session),
       () => ProfilePage(session: widget.session),
     ];
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: IndexedStack(index: _tab, children: [
         for (var i = 0; i < tabs.length; i++)
@@ -68,7 +88,7 @@ class _FamilyHomeState extends State<FamilyHome> {
               _nav(_perfil, 'Mi perfil', Icons.person_outline),
             ]),
           )),
-    );
+    ));
   }
 
   Widget _home() {
@@ -77,10 +97,9 @@ class _FamilyHomeState extends State<FamilyHome> {
     final firstName = name.isEmpty ? 'familia' : name.split(' ').first;
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-          child: Column(children: [
+      body: Column(children: [
         SizedBox(
-          height: 108,
+          height: 108 + MediaQuery.paddingOf(context).top,
           width: double.infinity,
           child: Stack(children: [
             Positioned.fill(
@@ -92,7 +111,7 @@ class _FamilyHomeState extends State<FamilyHome> {
                     clipper: const _FamilyHeaderCurve(extraDip: 0),
                     child: Container(
                       alignment: Alignment.topCenter,
-                      padding: const EdgeInsets.only(top: 12, bottom: 24),
+                      padding: EdgeInsets.only(top: 12 + MediaQuery.paddingOf(context).top, bottom: 24),
                       decoration: const BoxDecoration(
                           gradient: LinearGradient(colors: [
                         ContigoColors.vinoOscuro,
@@ -195,11 +214,56 @@ class _FamilyHomeState extends State<FamilyHome> {
                     const SizedBox(height: 12),
                   ]),
                 )),
+            _activeRequestCard(),
           ],
         )),
-      ])),
+      ]),
     );
   }
+
+  Widget _activeRequestCard() => FutureBuilder<dynamic>(
+        future: _homeSummary,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData || snapshot.data is! Map) {
+            return const SizedBox.shrink();
+          }
+          final info = Map<String, dynamic>.from(snapshot.data as Map);
+          final children = info['ninos'] is List
+              ? (info['ninos'] as List).whereType<Map>().toList()
+              : <Map>[];
+          final withCases = children
+              .where((child) => child['ultimaSolicitud'] is Map)
+              .toList();
+          if (withCases.isEmpty) return const SizedBox.shrink();
+          // Prioriza la solicitud que necesita documentos sobre un borrador.
+          final selected = withCases.firstWhere(
+            (child) {
+              final r = child['ultimaSolicitud'] as Map;
+              return familyStatusCode(r['estadoFamilia'], r['estado']) ==
+                  'DOCUMENTOS_PENDIENTES';
+            },
+            orElse: () => withCases.first,
+          );
+          final request = selected['ultimaSolicitud'] as Map;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(15, 0, 15, 18),
+            child: Card(
+              color: const Color(0xFFFFF4DF),
+              child: ListTile(
+                leading: const Icon(Icons.assignment_outlined,
+                    color: ContigoColors.vino),
+                title: ContigoText(
+                    selected['nombreCompleto']?.toString() ?? 'Solicitud'),
+                subtitle: ContigoText(familyStatusLabel(
+                    request['estadoFamilia'],
+                    internalCode: request['estado'])),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _goTo(_seguimiento),
+              ),
+            ),
+          );
+        },
+      );
 
   Widget _tile(String name, IconData icon, Color background, Color foreground,
           VoidCallback onTap) =>
@@ -277,9 +341,9 @@ class _FamilyDocumentsPageState extends State<FamilyDocumentsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const ContigoText('Documentos')),
-        body: FutureBuilder<dynamic>(
+  Widget build(BuildContext context) => FamilyPrototypeShell(
+        title: 'Documentos',
+        child: FutureBuilder<dynamic>(
           future: summary,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {

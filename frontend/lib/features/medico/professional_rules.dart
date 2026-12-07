@@ -172,7 +172,7 @@ bool professionalCorrectionOpen(dynamic corrections) =>
 /// Error del backend al guardar el profesional, en palabras para la familia.
 String professionalErrorText(Object error) => familyErrorText(error, const {
   'SOLICITUD_EDICION_BLOQUEADA':
-      'Tu solicitud ya fue enviada y estos datos no se pueden cambiar desde la app. Si necesitas corregirlos, escribe al Equipo Vanguardia en Mensajes.',
+      'Tu solicitud ya fue enviada y estos datos no se pueden cambiar desde la app. Si necesitas corregirlos, escribe al Equipo CONTIGO en Mensajes.',
   'VALIDACION':
       'Revisa los datos del profesional: el teléfono, el correo o la especialidad no tienen un formato válido.',
   'NO_ENCONTRADO':

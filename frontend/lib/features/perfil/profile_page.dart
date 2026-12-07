@@ -1,9 +1,11 @@
 import '../../core/i18n/contigo_language.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../access/access_screen.dart' show ContigoWaveHeader, ContigoBottomWave;
+import '../seguimiento/family_followup.dart' show FamilyNotificationsPage;
 
 class ProfilePage extends StatefulWidget {
   final Session session;
@@ -324,10 +326,11 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
         backgroundColor: Colors.white,
-        body: SafeArea(
-            child: Column(children: [
+        body: Column(children: [
           const ContigoWaveHeader(title: 'Perfil y configuración'),
           Expanded(
               child: Stack(children: [
@@ -430,6 +433,15 @@ class _ProfilePageState extends State<ProfilePage> {
                               'Notificaciones',
                               Icons.notifications_outlined,
                               ContigoColors.amarillo,
+                              () => Navigator.push<void>(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => FamilyNotificationsPage(
+                                          session: widget.session, caseCode: '')))),
+                          _profileOption(
+                              'Preferencias de avisos',
+                              Icons.tune_outlined,
+                              ContigoColors.azul,
                               _preferences),
                           _profileOption(
                               'Cambiar contraseña',
@@ -452,8 +464,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   );
                 }),
           ])),
-        ])),
-      );
+        ]),
+      ));
 
   Widget _profileOption(
           String title, IconData icon, Color color, VoidCallback onTap,

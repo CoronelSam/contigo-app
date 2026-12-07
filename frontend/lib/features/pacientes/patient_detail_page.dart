@@ -671,7 +671,7 @@ class _GuardianEditPageState extends State<GuardianEditPage> {
                 const SizedBox(height: 12),
                 _field(
                   phone,
-                  'Teléfono (+504) *',
+                  'Teléfono *',
                   Icons.phone_outlined,
                   validateGuardianPhone,
                   keyboard: TextInputType.phone,
@@ -688,9 +688,9 @@ class _GuardianEditPageState extends State<GuardianEditPage> {
                 ),
                 _field(
                   address,
-                  'Dirección *',
+                  'Dirección (opcional)',
                   Icons.home_outlined,
-                  validateRequiredText,
+                  (_) => null,
                 ),
               ],
             ),

@@ -1,6 +1,7 @@
 import 'legal_documents.dart';
 import '../../core/i18n/contigo_language.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
@@ -208,9 +209,10 @@ class _AccessScreenState extends State<AccessScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (step == 0) return _welcome();
-    if (step == 1) return _languages();
-    return _formScreen();
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: step == 1 ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+      child: step == 0 ? _welcome() : step == 1 ? _languages() : _formScreen(),
+    );
   }
 
   Widget _welcome() => Scaffold(
@@ -312,14 +314,14 @@ class _AccessScreenState extends State<AccessScreen> {
 
   Widget _languages() => Scaffold(
         backgroundColor: Colors.white,
-        body: SafeArea(
-            child: Stack(children: [
+        body: Stack(children: [
           const Positioned.fill(
               child: Align(
                   alignment: Alignment.bottomCenter,
                   child: ContigoBottomWave())),
           SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(18, 26, 18, 44),
+            padding: EdgeInsets.fromLTRB(18, 26 + MediaQuery.paddingOf(context).top,
+                18, 44 + MediaQuery.paddingOf(context).bottom),
             child: ConstrainedBox(
                 constraints: BoxConstraints(
                     minHeight: MediaQuery.sizeOf(context).height - 130),
@@ -361,7 +363,7 @@ class _AccessScreenState extends State<AccessScreen> {
                       }),
                     ])),
           ),
-        ])),
+        ]),
       );
 
   Widget _languageChoice(String code, String flag, String label) => InkWell(
@@ -404,11 +406,11 @@ class _AccessScreenState extends State<AccessScreen> {
     };
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-          child: Stack(children: [
-        const Positioned.fill(
-            child: Align(
-                alignment: Alignment.bottomCenter, child: ContigoBottomWave())),
+      body: Stack(children: [
+        if (MediaQuery.viewInsetsOf(context).bottom == 0)
+          const Positioned.fill(
+              child: Align(
+                  alignment: Alignment.bottomCenter, child: ContigoBottomWave())),
         Column(children: [
           ContigoWaveHeader(
               title: title,
@@ -428,7 +430,7 @@ class _AccessScreenState extends State<AccessScreen> {
                       if (step != 3) ...[
                         _AccessIllustration(
                           icon: step == 2
-                              ? Icons.medical_services_outlined
+                              ? Icons.family_restroom_outlined
                               : step == 4
                                   ? Icons.lock_open_rounded
                                   : Icons.lock_reset_rounded,
@@ -444,7 +446,7 @@ class _AccessScreenState extends State<AccessScreen> {
                     ])),
           )),
         ]),
-      ])),
+      ]),
     );
   }
 
@@ -597,12 +599,12 @@ class ContigoWaveHeader extends StatelessWidget {
   Widget build(BuildContext context) => ClipPath(
         clipper: _WaveClipper(),
         child: Container(
-          height: 104,
+          height: 104 + MediaQuery.paddingOf(context).top,
           decoration: const BoxDecoration(
               gradient: LinearGradient(
             colors: [ContigoColors.vinoOscuro, ContigoColors.vino],
           )),
-          padding: const EdgeInsets.fromLTRB(8, 4, 18, 22),
+          padding: EdgeInsets.fromLTRB(8, 4 + MediaQuery.paddingOf(context).top, 18, 22),
           child: Row(children: [
             // Sin flecha cuando no hay a dónde volver (p. ej., una pestaña del inicio).
             if (onBack != null || (ModalRoute.of(context)?.canPop ?? false))

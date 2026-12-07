@@ -5,6 +5,9 @@ import 'followup_data.dart';
 import 'package:flutter/material.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
+import '../../core/i18n/family_status.dart';
+import '../pacientes/patient_portrait.dart';
+import '../familia/widgets/family_prototype_shell.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
@@ -58,7 +61,7 @@ class _FamilyCasesPageState extends State<FamilyCasesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => FamilyPrototypeShell(
         title: 'Mis solicitudes',
         child: FutureBuilder<dynamic>(
             future: data,
@@ -105,14 +108,13 @@ class _FamilyCasesPageState extends State<FamilyCasesPage> {
                         final request = followupMap(c['ultimaSolicitud']);
                         return Card(
                             child: ListTile(
-                          leading: const CircleAvatar(
-                              backgroundColor: ContigoColors.rosa,
-                              child: Icon(Icons.child_care,
-                                  color: ContigoColors.vino)),
+                          leading: FamilyPatientPortrait(
+                              session: widget.session,
+                              photoId: c['fotoArchivoId']?.toString()),
                           title:
                               Text(c['nombreCompleto']?.toString() ?? 'Niño'),
                           subtitle: Text(
-                              'Caso ${request['codigo'] ?? ''}\nEstado: ${request['estadoFamilia'] ?? request['estado'] ?? 'Sin estado'}'),
+                              'Caso ${request['codigo'] ?? ''}\n${ContigoLanguage.current.value == 'en' ? 'Status' : 'Estado'}: ${familyStatusLabel(request['estadoFamilia'], internalCode: request['estado'])}'),
                           isThreeLine: true,
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.push(
@@ -162,7 +164,7 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => FamilyPrototypeShell(
         title: 'Seguimiento',
         child: FutureBuilder<dynamic>(
             future: data,
@@ -206,7 +208,7 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                                           fontWeight: FontWeight.bold,
                                           fontSize: 17)),
                                   Text(
-                                      'Caso ${widget.caseCode} · ${info['estado'] ?? 'Sin estado'}'),
+                                      'Caso ${widget.caseCode} · ${familyStatusLabel(info['estadoFamilia'], internalCode: info['estado'])}'),
                                   Text('Ruta: ${info['ruta'] ?? 'Por definir'}')
                                 ])),
                         const SizedBox(height: 14),
@@ -498,7 +500,7 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => FamilyPrototypeShell(
         title: 'Mensajes',
         child: Column(children: [
           Padding(
@@ -680,7 +682,7 @@ class _FamilyCaseDetailPageState extends State<FamilyCaseDetailPage> {
   late final Future<dynamic> data =
       widget.session.api.get('/solicitudes/${widget.requestId}');
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => FamilyPrototypeShell(
         title: 'Detalle del caso',
         child: FutureBuilder<dynamic>(
             future: data,
@@ -758,7 +760,7 @@ class CaseAppointmentsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appointments = steps.where((p) => p['cita'] is Map).toList();
-    return ContigoScaffold(
+    return FamilyPrototypeShell(
         title: 'Citas',
         child: ListView(padding: const EdgeInsets.all(18), children: [
           const FamilyStepHeader(
@@ -795,7 +797,7 @@ class CaseClosurePage extends StatelessWidget {
   const CaseClosurePage(
       {super.key, required this.caseCode, required this.state});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => FamilyPrototypeShell(
       title: 'Cierre del caso',
       child: ListView(
         padding: const EdgeInsets.all(18),
@@ -972,7 +974,7 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => FamilyPrototypeShell(
       title: 'Notificaciones',
       child: RefreshIndicator(
           onRefresh: _load,
@@ -1134,7 +1136,7 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => FamilyPrototypeShell(
       title: 'Ayuda y recursos',
       child: FutureBuilder<List<dynamic>>(
           future: _loadFuture,
@@ -1340,7 +1342,7 @@ class _FamilyDocumentCorrectionPageState
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => FamilyPrototypeShell(
         title: 'Corrección de documento',
         child: FutureBuilder<dynamic>(
             future: _future,

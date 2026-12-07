@@ -75,7 +75,7 @@ String documentPageErrorText(Object error) => familyErrorText(error, const {
   'DOCUMENTO_NO_VIGENTE':
       'Esta es una versión anterior del documento y ya no se puede cambiar.',
   'SOLICITUD_EDICION_BLOQUEADA':
-      'Tu solicitud ya fue enviada y este documento no se puede cambiar desde la app. Si necesitas corregirlo, escribe al Equipo Vanguardia en Mensajes.',
+      'Tu solicitud ya fue enviada y este documento no se puede cambiar desde la app. Si necesitas corregirlo, escribe al Equipo CONTIGO en Mensajes.',
   'VALIDACION':
       'Las páginas del documento cambiaron. Actualiza la pantalla e inténtalo de nuevo.',
   'NO_ENCONTRADO':
