@@ -6,6 +6,14 @@ import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
 import 'admin_document_type_template.dart';
 
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+
 class AdminDocumentTypesPage extends StatefulWidget {
   final Session session;
   const AdminDocumentTypesPage({super.key, required this.session});
@@ -46,7 +54,7 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
           builder: (dialogContext) => StatefulBuilder(
               builder: (ctx, update) => AlertDialog(
                     title: Text(
-                        isNew ? 'Nuevo tipo de documento' : 'Editar documento'),
+                        isNew ? _tr('Nuevo tipo de documento') : _tr('Editar documento')),
                     content: SingleChildScrollView(
                         child: Form(
                             key: form,
@@ -62,7 +70,7 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                                   r'^[a-z][a-z0-9_]{1,59}$')
                                               .hasMatch(v ?? '')
                                           ? null
-                                          : 'Usa minúsculas y guiones bajos'),
+                                          : _tr('Usa minúsculas y guiones bajos')),
                                   const SizedBox(height: 8),
                                   TextFormField(
                                       controller: spanish,
@@ -70,7 +78,7 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                           fieldDecoration('Nombre en español'),
                                       maxLength: 200,
                                       validator: (v) => (v ?? '').trim().isEmpty
-                                          ? 'Obligatorio'
+                                          ? _tr('Obligatorio')
                                           : null),
                                   TextFormField(
                                       controller: english,
@@ -78,7 +86,7 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                           fieldDecoration('Nombre en inglés'),
                                       maxLength: 200,
                                       validator: (v) => (v ?? '').trim().isEmpty
-                                          ? 'Obligatorio'
+                                          ? _tr('Obligatorio')
                                           : null),
                                   DropdownButtonFormField<String>(
                                       initialValue: category,
@@ -86,22 +94,22 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                       items: const [
                                         DropdownMenuItem(
                                             value: 'medico',
-                                            child: Text('Médico')),
+                                            child: ContigoText('Médico')),
                                         DropdownMenuItem(
                                             value: 'formulario',
-                                            child: Text('Formulario')),
+                                            child: ContigoText('Formulario')),
                                         DropdownMenuItem(
                                             value: 'consentimiento_firmado',
                                             child:
-                                                Text('Consentimiento firmado')),
+                                                ContigoText('Consentimiento firmado')),
                                         DropdownMenuItem(
                                             value: 'identidad',
-                                            child: Text('Identidad')),
+                                            child: ContigoText('Identidad')),
                                         DropdownMenuItem(
                                             value: 'financiero',
-                                            child: Text('Financiero')),
+                                            child: ContigoText('Financiero')),
                                         DropdownMenuItem(
-                                            value: 'otro', child: Text('Otro')),
+                                            value: 'otro', child: ContigoText('Otro')),
                                       ],
                                       onChanged: saving
                                           ? null
@@ -123,7 +131,7 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                   if (!isNew)
                                     SwitchListTile(
                                         contentPadding: EdgeInsets.zero,
-                                        title: const Text('Documento activo'),
+                                        title: const ContigoText('Documento activo'),
                                         value: active,
                                         onChanged: saving
                                             ? null
@@ -134,7 +142,7 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                           onPressed: saving
                               ? null
                               : () => Navigator.pop(dialogContext),
-                          child: const Text('Cancelar')),
+                          child: const ContigoText('Cancelar')),
                       FilledButton(
                           onPressed: saving
                               ? null
@@ -145,9 +153,9 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                     final okay = await showDialog<bool>(
                                         context: dialogContext,
                                         builder: (context) => AlertDialog(
-                                              title: const Text(
+                                              title: const ContigoText(
                                                   'Confirmar estado'),
-                                              content: const Text(
+                                              content: const ContigoText(
                                                   'Cambiar el estado puede afectar qué documentos se solicitan. ¿Continuar?'),
                                               actions: [
                                                 TextButton(
@@ -155,12 +163,12 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                                         Navigator.pop(
                                                             context, false),
                                                     child:
-                                                        const Text('Cancelar')),
+                                                        const ContigoText('Cancelar')),
                                                 FilledButton(
                                                     onPressed: () =>
                                                         Navigator.pop(
                                                             context, true),
-                                                    child: const Text(
+                                                    child: const ContigoText(
                                                         'Confirmar')),
                                               ],
                                             ));
@@ -197,7 +205,7 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                     if (mounted) {
                                       _load();
                                       showMessage(
-                                          context, 'Catálogo actualizado');
+                                          context, _tr('Catálogo actualizado'));
                                     }
                                   } catch (e) {
                                     if (dialogContext.mounted) {
@@ -208,13 +216,13 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                     }
                                   }
                                 },
-                          child: const Text('Guardar')),
+                          child: const ContigoText('Guardar')),
                     ],
                   )));
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
         title: 'Catálogo de documentos',
         child: Column(children: [
           Padding(
@@ -229,7 +237,7 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                 ElevatedButton.icon(
                     onPressed: () => _edit(),
                     icon: const Icon(Icons.add),
-                    label: const Text('Agregar documento')),
+                    label: const ContigoText('Agregar documento')),
               ])),
           Expanded(
               child: FutureBuilder<dynamic>(
@@ -259,7 +267,7 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                               if (items.isEmpty)
                                 const ContigoPanel(
                                     color: ContigoColors.rosa,
-                                    child: Text(
+                                    child: ContigoText(
                                         'No hay tipos de documento registrados.')),
                               ...items.map((item) => Card(
                                       child: ListTile(
@@ -269,20 +277,18 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                                             : Icons.description_outlined,
                                         color: ContigoColors.vino),
                                     title: Text(
-                                        '${item['nombreEs'] ?? item['codigo'] ?? ''}'),
+                                        '${item[ContigoLanguage.current.value == 'en' ? 'nombreEn' : 'nombreEs'] ?? item['nombreEs'] ?? item['codigo'] ?? ''}'),
                                     subtitle: Text(
                                         '${item['codigo'] ?? ''} · ${item['categoria'] ?? ''} · '
-                                        '${item['activo'] == false ? 'Inactivo' : 'Activo'}'),
+                                        '${item['activo'] == false ? _tr('Inactivo') : _tr('Activo')}'),
                                     trailing: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
                                               tooltip:
-                                                  ContigoLanguage.translate(
-                                                      item['plantillaId'] ==
-                                                              null
-                                                          ? 'Sin plantilla: el OCR no corre'
-                                                          : 'Plantilla para OCR vinculada'),
+                                                  item['plantillaId'] == null
+                                                  ? _tr('Sin plantilla: el OCR no corre')
+                                                  : _tr('Plantilla para OCR vinculada'),
                                               icon: Icon(
                                                   item['plantillaId'] == null
                                                       ? Icons.link_off
@@ -303,5 +309,5 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                             ]));
                   })),
         ]),
-      );
+      ));
 }

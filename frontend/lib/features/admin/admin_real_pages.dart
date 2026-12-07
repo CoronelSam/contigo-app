@@ -4,6 +4,15 @@ import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+import '../../core/i18n/contigo_language.dart';
+
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
 
 Map<String, dynamic> _asMap(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -13,8 +22,24 @@ List<Map<String, dynamic>> _asList(dynamic value) => value is List
 String _display(dynamic v) => v == null ? '—' : v.toString();
 String _activeUsers(dynamic count) {
   final n = (count as num?)?.toInt() ?? 0;
-  return '$n ${n == 1 ? 'usuario activo' : 'usuarios activos'}';
+  return '${_tr('Usuarios activos')}: $n';
 }
+
+/// Rol y estado de una cuenta (`usuarios.rol`, `usuarios.estado`), en palabras.
+String _roleLabel(dynamic role) => switch (role?.toString()) {
+      'familia' => 'Familia',
+      'voluntario' => 'Voluntario',
+      'coordinador' => 'Coordinador',
+      'administrador' => 'Administrador',
+      final other => other ?? '—',
+    };
+
+String _accountStateLabel(dynamic state) => switch (state?.toString()) {
+      'activo' => 'Activo',
+      'invitado' => 'Invitado',
+      'inactivo' => 'Inactivo',
+      final other => other ?? '—',
+    };
 
 class RealAdminUsersPage extends StatefulWidget {
   final Session session;
@@ -58,16 +83,16 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
     final yes = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-              title: const Text('Reenviar invitación'),
+              title: const ContigoText('Reenviar invitación'),
               content: Text(
-                  '¿Enviar un enlace nuevo a ${user['correo']}? El anterior quedará invalidado.'),
+                  '${_tr('¿Enviar un enlace nuevo a')} ${user['correo']}? ${_tr('El anterior quedará invalidado.')}'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(dialog, false),
-                    child: const Text('Cancelar')),
+                    child: const ContigoText('Cancelar')),
                 FilledButton(
                     onPressed: () => Navigator.pop(dialog, true),
-                    child: const Text('Reenviar'))
+                    child: const ContigoText('Reenviar'))
               ],
             ));
     if (yes != true) return;
@@ -100,7 +125,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
           controllers: [first, last, email],
           builder: (dialogContext) => StatefulBuilder(
               builder: (context, update) => AlertDialog(
-                    title: const Text('Invitar personal'),
+                    title: const ContigoText('Invitar personal'),
                     content: SingleChildScrollView(
                         child: Form(
                             key: formKey,
@@ -110,49 +135,49 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                   TextFormField(
                                       controller: first,
                                       decoration: const InputDecoration(
-                                          labelText: 'Nombres'),
+                                          label: ContigoText('Nombres')),
                                       validator: (v) =>
                                           v == null || v.trim().isEmpty
-                                              ? 'Obligatorio'
+                                              ? _tr('Obligatorio')
                                               : null),
                                   const SizedBox(height: 12),
                                   TextFormField(
                                       controller: last,
                                       decoration: const InputDecoration(
-                                          labelText: 'Apellidos'),
+                                          label: ContigoText('Apellidos')),
                                       validator: (v) =>
                                           v == null || v.trim().isEmpty
-                                              ? 'Obligatorio'
+                                              ? _tr('Obligatorio')
                                               : null),
                                   const SizedBox(height: 12),
                                   TextFormField(
                                       controller: email,
                                       keyboardType: TextInputType.emailAddress,
                                       decoration: const InputDecoration(
-                                          labelText: 'Correo'),
+                                          label: ContigoText('Correo')),
                                       validator: (v) {
                                         final value = v?.trim() ?? '';
-                                        if (value.isEmpty) return 'Obligatorio';
+                                        if (value.isEmpty) return _tr('Obligatorio');
                                         return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                                                 .hasMatch(value)
                                             ? null
-                                            : 'Correo inválido';
+                                            : _tr('Correo inválido');
                                       }),
                                   const SizedBox(height: 12),
                                   DropdownButtonFormField<String>(
                                       initialValue: role,
                                       decoration: const InputDecoration(
-                                          labelText: 'Rol'),
+                                          label: ContigoText('Rol')),
                                       items: const [
                                         DropdownMenuItem(
                                             value: 'voluntario',
-                                            child: Text('Voluntario')),
+                                            child: ContigoText('Voluntario')),
                                         DropdownMenuItem(
                                             value: 'coordinador',
-                                            child: Text('Coordinador')),
+                                            child: ContigoText('Coordinador')),
                                         DropdownMenuItem(
                                             value: 'administrador',
-                                            child: Text('Administrador')),
+                                            child: ContigoText('Administrador')),
                                       ],
                                       onChanged: (v) =>
                                           update(() => role = v ?? role)),
@@ -160,7 +185,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(dialogContext),
-                          child: const Text('Cancelar')),
+                          child: const ContigoText('Cancelar')),
                       FilledButton(
                           onPressed: () async {
                             if (!formKey.currentState!.validate()) return;
@@ -177,7 +202,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                               if (mounted) {
                                 ScaffoldMessenger.of(this.context).showSnackBar(
                                     const SnackBar(
-                                        content: Text(
+                                        content: ContigoText(
                                             'Invitación registrada. Verifica el estado del correo.')));
                                 _load();
                               }
@@ -188,7 +213,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                         SnackBar(content: Text(e.toString())));
                             }
                           },
-                          child: const Text('Enviar invitación')),
+                          child: const ContigoText('Enviar invitación')),
                     ],
                   )));
   }
@@ -207,7 +232,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
           controllers: [reason],
           builder: (dialogContext) => StatefulBuilder(
               builder: (context, change) => AlertDialog(
-                    title: const Text('Editar cuenta'),
+                    title: const ContigoText('Editar cuenta'),
                     content: SingleChildScrollView(
                         child:
                             Column(mainAxisSize: MainAxisSize.min, children: [
@@ -217,18 +242,18 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
                           initialValue: newRole,
-                          decoration: const InputDecoration(labelText: 'Rol'),
+                          decoration: const InputDecoration(label: ContigoText('Rol')),
                           items: const [
                             DropdownMenuItem(
-                                value: 'familia', child: Text('Familia')),
+                                value: 'familia', child: ContigoText('Familia')),
                             DropdownMenuItem(
-                                value: 'voluntario', child: Text('Voluntario')),
+                                value: 'voluntario', child: ContigoText('Voluntario')),
                             DropdownMenuItem(
                                 value: 'coordinador',
-                                child: Text('Coordinador')),
+                                child: ContigoText('Coordinador')),
                             DropdownMenuItem(
                                 value: 'administrador',
-                                child: Text('Administrador')),
+                                child: ContigoText('Administrador')),
                           ],
                           onChanged: busy
                               ? null
@@ -238,12 +263,12 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                       DropdownButtonFormField<String>(
                           initialValue: newState,
                           decoration:
-                              const InputDecoration(labelText: 'Estado'),
+                              const InputDecoration(label: ContigoText('Estado')),
                           items: const [
                             DropdownMenuItem(
-                                value: 'activo', child: Text('Activo')),
+                                value: 'activo', child: ContigoText('Activo')),
                             DropdownMenuItem(
-                                value: 'inactivo', child: Text('Inactivo')),
+                                value: 'inactivo', child: ContigoText('Inactivo')),
                           ],
                           onChanged: busy
                               ? null
@@ -254,15 +279,15 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                           controller: reason,
                           maxLength: 500,
                           decoration: const InputDecoration(
-                              labelText: 'Motivo del cambio',
-                              helperText: 'Obligatorio si cambias el rol',
+                              label: ContigoText('Motivo del cambio'),
+                              helper: ContigoText('Obligatorio si cambias el rol'),
                               helperMaxLines: 2)),
                     ])),
                     actions: [
                       TextButton(
                           onPressed:
                               busy ? null : () => Navigator.pop(dialogContext),
-                          child: const Text('Cancelar')),
+                          child: const ContigoText('Cancelar')),
                       FilledButton(
                           onPressed: busy
                               ? null
@@ -272,7 +297,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                     if (reason.text.trim().isEmpty) {
                                       ScaffoldMessenger.of(dialogContext)
                                           .showSnackBar(const SnackBar(
-                                              content: Text(
+                                              content: ContigoText(
                                                   'Indica el motivo del cambio de rol.')));
                                       return;
                                     }
@@ -289,19 +314,19 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                       context: dialogContext,
                                       builder: (c) => AlertDialog(
                                             title:
-                                                const Text('Confirmar cambios'),
-                                            content: const Text(
+                                                const ContigoText('Confirmar cambios'),
+                                            content: const ContigoText(
                                                 'Esta acción puede revocar sesiones y reasignar casos. ¿Continuar?'),
                                             actions: [
                                               TextButton(
                                                   onPressed: () =>
                                                       Navigator.pop(c, false),
-                                                  child: const Text('Volver')),
+                                                  child: const ContigoText('Volver')),
                                               FilledButton(
                                                   onPressed: () =>
                                                       Navigator.pop(c, true),
                                                   child:
-                                                      const Text('Confirmar')),
+                                                      const ContigoText('Confirmar')),
                                             ],
                                           ));
                                   if (confirm != true || !dialogContext.mounted)
@@ -316,7 +341,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                       ScaffoldMessenger.of(this.context)
                                           .showSnackBar(const SnackBar(
                                               content:
-                                                  Text('Cuenta actualizada.')));
+                                                  ContigoText('Cuenta actualizada.')));
                                       _load();
                                     }
                                   } catch (e) {
@@ -328,13 +353,13 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                     }
                                   }
                                 },
-                          child: const Text('Guardar')),
+                          child: const ContigoText('Guardar')),
                     ],
                   )));
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Usuarios',
       child: Column(children: [
         Padding(
@@ -349,7 +374,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
               TextField(
                   controller: _query,
                   decoration: const InputDecoration(
-                      labelText: 'Buscar por nombre o correo',
+                      label: ContigoText('Buscar por nombre o correo'),
                       prefixIcon: Icon(Icons.search)),
                   onSubmitted: (_) => _applyFilters()),
               const SizedBox(height: 8),
@@ -358,19 +383,19 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                     child: DropdownButtonFormField<String>(
                         initialValue: _role,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Rol'),
+                        decoration: const InputDecoration(label: ContigoText('Rol')),
                         items: const [
                           DropdownMenuItem(
-                              value: 'todos', child: Text('Todos')),
+                              value: 'todos', child: ContigoText('Todos')),
                           DropdownMenuItem(
-                              value: 'familia', child: Text('Familia')),
+                              value: 'familia', child: ContigoText('Familia')),
                           DropdownMenuItem(
-                              value: 'voluntario', child: Text('Voluntario')),
+                              value: 'voluntario', child: ContigoText('Voluntario')),
                           DropdownMenuItem(
-                              value: 'coordinador', child: Text('Coordinador')),
+                              value: 'coordinador', child: ContigoText('Coordinador')),
                           DropdownMenuItem(
                               value: 'administrador',
-                              child: Text('Administrador')),
+                              child: ContigoText('Administrador')),
                         ],
                         onChanged: (value) {
                           _role = value ?? 'todos';
@@ -381,16 +406,16 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                     child: DropdownButtonFormField<String>(
                         initialValue: _status,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Estado'),
+                        decoration: const InputDecoration(label: ContigoText('Estado')),
                         items: const [
                           DropdownMenuItem(
-                              value: 'todos', child: Text('Todos')),
+                              value: 'todos', child: ContigoText('Todos')),
                           DropdownMenuItem(
-                              value: 'activo', child: Text('Activo')),
+                              value: 'activo', child: ContigoText('Activo')),
                           DropdownMenuItem(
-                              value: 'invitado', child: Text('Invitado')),
+                              value: 'invitado', child: ContigoText('Invitado')),
                           DropdownMenuItem(
-                              value: 'inactivo', child: Text('Inactivo')),
+                              value: 'inactivo', child: ContigoText('Inactivo')),
                         ],
                         onChanged: (value) {
                           _status = value ?? 'todos';
@@ -401,13 +426,13 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
               Row(children: [
                 Expanded(
                     child: OutlinedButton(
-                        onPressed: _applyFilters, child: const Text('Buscar'))),
+                        onPressed: _applyFilters, child: const ContigoText('Buscar'))),
                 const SizedBox(width: 8),
                 Expanded(
                     child: ElevatedButton.icon(
                         onPressed: _invite,
                         icon: const Icon(Icons.person_add_alt_1),
-                        label: const Text('Invitar'))),
+                        label: const ContigoText('Invitar'))),
               ]),
             ])),
         Expanded(
@@ -434,7 +459,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                           padding: const EdgeInsets.all(14),
                           children: [
                             if (items.isEmpty)
-                              const Text('Sin usuarios con estos filtros.'),
+                              const ContigoText('Sin usuarios con estos filtros.'),
                             ...items.map((u) => Card(
                                     child: ListTile(
                                   leading: const CircleAvatar(
@@ -451,7 +476,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis),
                                         Text(
-                                            '${_display(u['rol'])} · ${_display(u['estado'])}'),
+                                            '${_tr(_roleLabel(u['rol']))} · ${_tr(_accountStateLabel(u['estado']))}'),
                                       ]),
                                   isThreeLine: true,
                                   trailing: PopupMenuButton<String>(
@@ -462,11 +487,11 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                       itemBuilder: (_) => [
                                             const PopupMenuItem(
                                                 value: 'edit',
-                                                child: Text('Editar usuario')),
+                                                child: ContigoText('Editar usuario')),
                                             if (u['estado'] == 'invitado')
                                               const PopupMenuItem(
                                                   value: 'resend',
-                                                  child: Text(
+                                                  child: ContigoText(
                                                       'Reenviar invitación')),
                                           ]),
                                   onTap: () => _editAccount(u),
@@ -483,10 +508,11 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                             }
                                           : null,
                                       icon: const Icon(Icons.chevron_left),
-                                      tooltip: 'Página anterior'),
+                                      tooltip: _tr('Página anterior')),
                                   Flexible(
                                       child: Text(
-                                          'Página $_page de $totalPages · $total usuarios',
+                                          '${_tr('Página')} $_page ${_tr('de')} $totalPages · '
+                                          '${_tr('Usuarios')}: $total',
                                           textAlign: TextAlign.center)),
                                   IconButton(
                                       onPressed: _page < totalPages
@@ -496,18 +522,18 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                             }
                                           : null,
                                       icon: const Icon(Icons.chevron_right),
-                                      tooltip: 'Página siguiente'),
+                                      tooltip: _tr('Página siguiente')),
                                 ]),
                           ]));
                 })),
-      ]));
+      ])));
 }
 
 class RealAdminRolesPage extends StatelessWidget {
   final Session session;
   const RealAdminRolesPage({super.key, required this.session});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Roles y permisos',
       child: FutureBuilder<dynamic>(
           future: session.api.get('/admin/roles'),
@@ -520,7 +546,7 @@ class RealAdminRolesPage extends StatelessWidget {
                 ErrorNotice(snap.error.toString()),
                 TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Regresar'))
+                    child: const ContigoText('Regresar'))
               ]));
             final roles = _asList(snap.data);
             const styles = <String, (Color, IconData)>{
@@ -550,7 +576,7 @@ class RealAdminRolesPage extends StatelessWidget {
                   icon: Icons.security_outlined),
               const SizedBox(height: 15),
               if (roles.isEmpty)
-                const Text('No se encontraron roles registrados.'),
+                const ContigoText('No se encontraron roles registrados.'),
               ...roles.map((role) {
                 final code = role['codigo']?.toString() ?? '';
                 final style =
@@ -567,12 +593,15 @@ class RealAdminRolesPage extends StatelessWidget {
                       collapsedShape: tileShape,
                       leading:
                           Icon(style.$2, color: ContigoColors.vino, size: 30),
-                      title: Text(_display(role['nombreEs']),
+                      title: Text(
+                          _display(ContigoLanguage.current.value == 'en'
+                              ? role['nombreEn'] ?? role['nombreEs']
+                              : role['nombreEs']),
                           style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               color: ContigoColors.vino)),
                       subtitle: Text(
-                          '${descriptions[code] ?? ''}\n${_activeUsers(users['activo'])}'),
+                          '${descriptions[code] == null ? '' : _tr(descriptions[code]!)}\n${_activeUsers(users['activo'])}'),
                       children: [
                         ...perms.map((permission) => ListTile(
                             dense: true,
@@ -585,10 +614,10 @@ class RealAdminRolesPage extends StatelessWidget {
               }),
               const ContigoPanel(
                   color: ContigoColors.azul,
-                  child: Text(
+                  child: ContigoText(
                       'Los cambios de rol se gestionan desde Administración de usuarios y requieren autorización administrativa.')),
             ]);
-          }));
+          })));
 }
 
 class RealAdminReportsPage extends StatefulWidget {
@@ -646,7 +675,7 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
   static Widget _dateLabel(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: const TextStyle(fontSize: 11)),
+        ContigoText(label, style: const TextStyle(fontSize: 11)),
         // Con texto grande se reduce en lugar de cortarse ("Inicio de a…").
         FittedBox(
             fit: BoxFit.scaleDown,
@@ -665,7 +694,7 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                   child: Column(children: [
                     Icon(icon, color: ContigoColors.vino),
                     const SizedBox(height: 7),
-                    Text(title,
+                    ContigoText(title,
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 12)),
                     const SizedBox(height: 4),
@@ -680,7 +709,7 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                   ]))));
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Reportes',
       child: Column(children: [
         Padding(
@@ -697,16 +726,17 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                     child: OutlinedButton(
                         onPressed: () => _selectDate(true),
                         child: _dateLabel(
-                            'Desde', from == null ? 'Inicio de año' : _date(from!)))),
+                            'Desde', from == null ? _tr('Inicio de año') : _date(from!)))),
                 const SizedBox(width: 6),
                 Expanded(
                     child: OutlinedButton(
                         onPressed: () => _selectDate(false),
-                        child: _dateLabel('Hasta', to == null ? 'Hoy' : _date(to!)))),
+                        child: _dateLabel(
+                            'Hasta', to == null ? _tr('Hoy') : _date(to!)))),
                 IconButton(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh),
-                    tooltip: 'Actualizar'),
+                    tooltip: _tr('Actualizar')),
               ]),
             ])),
         Expanded(
@@ -721,7 +751,7 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                             Column(mainAxisSize: MainAxisSize.min, children: [
                       ErrorNotice(snap.error.toString()),
                       TextButton(
-                          onPressed: _load, child: const Text('Reintentar'))
+                          onPressed: _load, child: const ContigoText('Reintentar'))
                     ]));
                   final report = _asMap(snap.data);
                   final months = _asList(report['casosPorMes']);
@@ -747,7 +777,7 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                           padding: const EdgeInsets.all(14),
                           children: [
                             Text(
-                                'Periodo: ${report['desde']} – ${report['hasta']}',
+                                '${_tr('Periodo')}: ${report['desde']} – ${report['hasta']}',
                                 style: const TextStyle(fontSize: 12)),
                             const SizedBox(height: 10),
                             IntrinsicHeight(
@@ -775,21 +805,21 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                                   'Tiempo hasta decisión',
                                   decision['promedioDias'] == null
                                       ? '—'
-                                      : '${decision['promedioDias']} días',
+                                      : '${decision['promedioDias']} ${_tr('días')}',
                                   Icons.schedule,
                                   ContigoColors.azul),
                               _metric('Precisión del OCR', precision,
                                   Icons.track_changes, ContigoColors.amarillo)
                             ])),
                             const SizedBox(height: 10),
-                            Text('Casos por mes',
+                            ContigoText('Casos por mes',
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleMedium
                                     ?.copyWith(fontWeight: FontWeight.bold)),
                             const SizedBox(height: 8),
                             if (months.isEmpty)
-                              const Text('No hay casos para este periodo.'),
+                              const ContigoText('No hay casos para este periodo.'),
                             if (months.isNotEmpty)
                               Card(
                                   child: Padding(
@@ -798,14 +828,16 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                                           months: months))),
                             Card(
                                 child: ListTile(
-                                    title: const Text('Rutas decididas'),
+                                    title: const ContigoText('Rutas decididas'),
                                     subtitle: Text(
-                                        'Honduras: ${routes['honduras'] ?? 0} · México: ${routes['mexico'] ?? 0} · Internacional: ${routes['internacional'] ?? 0}'))),
-                            const Text(
+                                        '${_tr('Honduras')}: ${routes['honduras'] ?? 0} · '
+                                        '${_tr('México')}: ${routes['mexico'] ?? 0} · '
+                                        '${_tr('Internacional')}: ${routes['internacional'] ?? 0}'))),
+                            const ContigoText(
                                 'Los resultados provienen del servidor. Cuando no existen datos suficientes se muestra —; no se simulan estadísticas.'),
                           ]));
                 })),
-      ]));
+      ])));
 }
 
 /// Barras de "Casos por mes". Si los meses caben, se reparten el ancho; si no,

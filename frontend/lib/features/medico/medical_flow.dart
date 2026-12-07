@@ -9,6 +9,15 @@ import '../documentos/documents_flow.dart';
 import 'medical_prototype_widgets.dart';
 import 'medical_field_values.dart';
 import 'professional_rules.dart';
+import '../seguimiento/followup_data.dart';
+
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
 
 /// Secciones oficiales de la API; no usar campos inventados.
 const medicalSections = <(String, String)>[
@@ -204,7 +213,8 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
       final loaded = <String, dynamic>{};
       for (final type in types) {
         loaded[type] =
-            await widget.session.api.get('/catalogos/$type?idioma=es');
+            await widget.session.api.get(
+                '/catalogos/$type?idioma=${ContigoLanguage.current.value}');
       }
       if (!mounted) return;
       setState(() {
@@ -278,7 +288,8 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
       }
       final saved = await widget.session.api.put(
         '/solicitudes/${widget.requestId}/secciones/${widget.code}',
-        {'datos': clean, 'idioma': 'es'},
+        // El idioma en que la familia llenó la sección.
+        {'datos': clean, 'idioma': ContigoLanguage.current.value},
         headers: version > 0 ? {'If-Match': '"v$version"'} : null,
       );
       if (!mounted) return;
@@ -316,20 +327,20 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
     final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Cambios sin guardar'),
-        content: const Text('Puedes guardar este borrador antes de regresar.'),
+        title: const ContigoText('Cambios sin guardar'),
+        content: const ContigoText('Puedes guardar este borrador antes de regresar.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, 'cancelar'),
-            child: const Text('Seguir editando'),
+            child: const ContigoText('Seguir editando'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, 'descartar'),
-            child: const Text('Descartar cambios'),
+            child: const ContigoText('Descartar cambios'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, 'guardar'),
-            child: const Text('Guardar y regresar'),
+            child: const ContigoText('Guardar y regresar'),
           ),
         ],
       ),
@@ -394,7 +405,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
           items: options
               .map((v) => DropdownMenuItem<String>(
                   value: v.toString(),
-                  child: Text(friendlyChoice(v.toString()))))
+                  child: ContigoText(friendlyChoice(v.toString()))))
               .toList(),
           onChanged: (v) => setState(() {
                 values[key] = v;
@@ -443,7 +454,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
           .whereType<Map>()
           .toList();
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        ContigoText(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         ...options.map((o) => CheckboxListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
@@ -461,7 +472,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+      ContigoText(title, style: const TextStyle(fontWeight: FontWeight.bold)),
       ...list.asMap().entries.map((entry) => Card(
               child: ListTile(
             title: Text((entry.value as Map).values.join(' · '),
@@ -479,7 +490,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
       OutlinedButton.icon(
           onPressed: () => _addArrayObject(key, itemSpec),
           icon: const Icon(Icons.add),
-          label: Text('Agregar ${title.toLowerCase()}')),
+          label: Text('${_tr('Agregar')} ${_tr(title).toLowerCase()}')),
     ]);
   }
 
@@ -500,8 +511,8 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
         context: context,
         builder: (ctx) => StatefulBuilder(
             builder: (ctx, setDialogState) => AlertDialog(
-                  title: Text(
-                      'Agregar ${fieldLabels[key]?.toLowerCase() ?? 'registro'}'),
+                  title: Text('${_tr('Agregar')} '
+                      '${(fieldLabels[key] != null ? _tr(fieldLabels[key]!) : _tr('Registro')).toLowerCase()}'),
                   content: SingleChildScrollView(
                       child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -515,7 +526,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                                   items: choices
                                       .map((v) => DropdownMenuItem<String>(
                                           value: v.toString(),
-                                          child: Text(
+                                          child: ContigoText(
                                               friendlyChoice(v.toString()))))
                                       .toList(),
                                   onChanged: (v) =>
@@ -530,7 +541,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Cancelar')),
+                        child: const ContigoText('Cancelar')),
                     FilledButton(
                         onPressed: () {
                           final data = <String, dynamic>{};
@@ -543,7 +554,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                             if (converted == null) {
                               ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
                                 content: Text(
-                                    'Revisa el valor de ${fieldLabels[e.key] ?? e.key}.'),
+                                    '${_tr('Revisa el valor de')} ${_tr(fieldLabels[e.key] ?? e.key)}.'),
                               ));
                               return;
                             }
@@ -554,7 +565,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                           }
                           Navigator.pop(ctx, data);
                         },
-                        child: const Text('Agregar'))
+                        child: const ContigoText('Agregar'))
                   ],
                 )));
     for (final controller in entries.values) {
@@ -576,7 +587,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && !saving) _backSafely();
       },
-      child: ContigoScaffold(
+      child: _localized(() => ContigoScaffold(
           title: 'Solicitud de atención',
           child: loading
               ? const Center(child: CircularProgressIndicator())
@@ -587,13 +598,14 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                       step: widget.screenNumber - 12,
                       title: widget.label,
                       description: medicalDescriptions[widget.code] ??
-                          'Completa la información médica de tu hijo(a).',
+                          _tr('Completa la información médica de tu hijo(a).'),
                       icon: medicalIcons[widget.code] ??
                           Icons.medical_information_outlined,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                        'Estado: ${state ?? 'Sin guardar'}. Puedes guardar un borrador en cualquier momento.',
+                        '${_tr('Estado')}: ${state == null ? _tr('Sin guardar') : _tr(followupSectionStatus(state))}. '
+                        '${_tr('Puedes guardar un borrador en cualquier momento.')}',
                         style:
                             const TextStyle(color: ContigoColors.vinoOscuro)),
                     if (pending.isNotEmpty)
@@ -602,7 +614,8 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                         child: ContigoPanel(
                           color: ContigoColors.amarillo,
                           child: Text(
-                              'Campos pendientes: ${pending.length}. Puedes continuar y completarlos después.'),
+                              '${_tr('Campos pendientes')}: ${pending.length}. '
+                              '${_tr('Puedes continuar y completarlos después.')}'),
                         ),
                       ),
                     const SizedBox(height: 16),
@@ -611,7 +624,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                       OutlinedButton.icon(
                           onPressed: _load,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('Reintentar carga')),
+                          label: const ContigoText('Reintentar carga')),
                     ],
                     if (schema.isNotEmpty)
                       ...Map<String, dynamic>.from(schema['properties'] as Map)
@@ -625,24 +638,24 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                       Expanded(
                           child: OutlinedButton(
                               onPressed: saving ? null : _backSafely,
-                              child: const Text('Atrás'))),
+                              child: const ContigoText('Atrás'))),
                       const SizedBox(width: 8),
                       Expanded(
                           child: OutlinedButton(
                               onPressed: saving || schema.isEmpty
                                   ? null
                                   : () => _save(),
-                              child: const Text('Guardar borrador'))),
+                              child: const ContigoText('Guardar borrador'))),
                       const SizedBox(width: 8),
                       Expanded(
                           child: ElevatedButton(
                               onPressed: saving || schema.isEmpty
                                   ? null
                                   : () => _save(next: true),
-                              child: const Text('Siguiente'))),
+                              child: const ContigoText('Siguiente'))),
                     ]),
                   ],
-                )));
+                ))));
 }
 
 class ProfessionalPage extends StatefulWidget {
@@ -732,8 +745,8 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
             speciality: speciality,
             phone: phone.text,
             email: email.text)) {
-      setState(() => error =
-          'Completa el nombre, la especialidad y el teléfono del profesional para continuar.');
+      setState(() => error = _tr(
+          'Completa el nombre, la especialidad y el teléfono del profesional para continuar.'));
       return;
     }
     final payload = buildProfessionalPayload(
@@ -774,7 +787,7 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Solicitud médica',
       child: loading
           ? const Center(child: CircularProgressIndicator())
@@ -898,7 +911,7 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
                             saving || options.isEmpty ? null : () => _save(),
                         child: const ContigoText('Guardar y seguir'))),
               ]),
-            ]));
+            ])));
 }
 
 class ConsentsPage extends StatefulWidget {
@@ -932,7 +945,8 @@ class _ConsentsPageState extends State<ConsentsPage> {
     });
     try {
       final response = await Future.wait([
-        widget.session.api.get('/consentimientos/textos?idioma=es'),
+        widget.session.api.get(
+            '/consentimientos/textos?idioma=${ContigoLanguage.current.value}'),
         widget.session.api.get('/solicitudes/${widget.requestId}')
       ]);
       if (mounted)
@@ -955,7 +969,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
     final canDecide = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-              title: Text(text['titulo']?.toString() ?? 'Consentimiento'),
+              title: Text(text['titulo']?.toString() ?? _tr('Consentimiento')),
               content: SizedBox(
                   width: 420,
                   child: SingleChildScrollView(
@@ -963,10 +977,10 @@ class _ConsentsPageState extends State<ConsentsPage> {
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Cerrar')),
+                    child: const ContigoText('Cerrar')),
                 ElevatedButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('He leído el texto completo'))
+                    child: const ContigoText('He leído el texto completo'))
               ],
             ));
     if (canDecide != true) return;
@@ -977,19 +991,19 @@ class _ConsentsPageState extends State<ConsentsPage> {
       final decision = await showDialog<String>(
           context: context,
           builder: (ctx) => AlertDialog(
-                title: const Text('¿Cuál es tu decisión?'),
-                content: const Text(
+                title: const ContigoText('¿Cuál es tu decisión?'),
+                content: const ContigoText(
                     'Tu decisión se guardará. No se genera ninguna firma digital.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Cancelar')),
+                      child: const ContigoText('Cancelar')),
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, 'no_acepta'),
-                      child: const Text('No acepto')),
+                      child: const ContigoText('No acepto')),
                   ElevatedButton(
                       onPressed: () => Navigator.pop(ctx, 'acepta'),
-                      child: const Text('Acepto')),
+                      child: const ContigoText('Acepto')),
                 ],
               ));
       if (decision == null) return;
@@ -1009,7 +1023,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Consentimientos',
       child: loading
           ? const Center(child: CircularProgressIndicator())
@@ -1024,7 +1038,7 @@ class _ConsentsPageState extends State<ConsentsPage> {
               const SizedBox(height: 10),
               const ContigoPanel(
                   color: ContigoColors.amarillo,
-                  child: Text('Lee cada documento oficial antes de decidir. '
+                  child: ContigoText('Lee cada documento oficial antes de decidir. '
                       'Puedes rechazar el uso de imágenes para marketing sin afectar la evaluación médica. '
                       'Las firmas requeridas permanecen pendientes hasta que se validen los documentos firmados.')),
               const SizedBox(height: 14),
@@ -1039,36 +1053,36 @@ class _ConsentsPageState extends State<ConsentsPage> {
                   title: Text(t['titulo']?.toString() ?? t['tipo'].toString(),
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(decision == null
-                      ? 'Pendiente de decisión'
-                      : '${decision == 'acepta' ? 'Aceptado' : 'No aceptado'} · '
-                          '${status['firmaPendiente'] == true ? 'Firma pendiente' : 'Decisión registrada'}'),
+                      ? _tr('Pendiente de decisión')
+                      : '${decision == 'acepta' ? _tr('Aceptado') : _tr('No aceptado')} · '
+                          '${status['firmaPendiente'] == true ? _tr('Firma pendiente') : _tr('Decisión registrada')}'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: saving ? null : () => _openText(t),
                 ));
               }),
               if (error != null) ErrorNotice(error!),
               if (texts.isEmpty) ...[
-                const Text(
+                const ContigoText(
                     'No se pudieron cargar los consentimientos oficiales.'),
                 OutlinedButton.icon(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Reintentar carga')),
+                    label: const ContigoText('Reintentar carga')),
               ],
               if (saving) const LinearProgressIndicator(),
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
                     child: OutlinedButton(
-                        onPressed: widget.onBack, child: const Text('Atrás'))),
+                        onPressed: widget.onBack, child: const ContigoText('Atrás'))),
                 const SizedBox(width: 10),
                 Expanded(
                     child: ElevatedButton(
                         onPressed:
                             saving || texts.isEmpty ? null : widget.onNext,
-                        child: const Text('Ver resumen'))),
+                        child: const ContigoText('Ver resumen'))),
               ]),
-            ]));
+            ])));
 }
 
 class MedicalSummaryPage extends StatefulWidget {
@@ -1116,7 +1130,7 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
   @override
   Widget build(BuildContext context) {
     final data = summary as Map?;
-    return ContigoScaffold(
+    return _localized(() => ContigoScaffold(
         title: 'Resumen médico',
         child: ListView(
           padding: const EdgeInsets.all(18),
@@ -1128,7 +1142,8 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
               ContigoPanel(
                   color: ContigoColors.rosa,
                   child: Text(
-                      '${data['paciente']?['nombreCompleto'] ?? 'Paciente'} · Caso: ${data['codigo'] ?? widget.caseCode}')),
+                      '${data['paciente']?['nombreCompleto'] ?? _tr('Paciente')} · '
+                      '${_tr('Caso')}: ${data['codigo'] ?? widget.caseCode}')),
               const SizedBox(height: 14),
               ...(data['secciones'] as List? ?? []).whereType<Map>().map((s) =>
                   Card(
@@ -1142,8 +1157,9 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
                                   : ContigoColors.vino),
                           title: Text(s['titulo']?.toString() ??
                               s['codigo'].toString()),
-                          subtitle:
-                              Text(s['estado']?.toString() ?? 'Pendiente'),
+                          subtitle: Text(s['estado'] == null
+                              ? _tr('Pendiente')
+                              : _tr(followupSectionStatus(s['estado']))),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () {
                             final index = medicalSections.indexWhere(
@@ -1159,43 +1175,45 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
                     color: data['profesional']?['estado'] == 'completa'
                         ? ContigoColors.verde
                         : ContigoColors.vino),
-                title: const Text('Profesional de salud'),
-                subtitle: Text(
-                    data['profesional']?['estado']?.toString() ?? 'Pendiente'),
+                title: const ContigoText('Profesional de salud'),
+                subtitle: Text(data['profesional']?['estado'] == null
+                    ? _tr('Pendiente')
+                    : _tr(followupSectionStatus(data['profesional']?['estado']))),
                 onTap: () => widget.onEditStep(6),
               )),
               Card(
                   child: ListTile(
                 leading: const Icon(Icons.fact_check_outlined,
                     color: ContigoColors.vino),
-                title: const Text('Consentimientos'),
+                title: const ContigoText('Consentimientos'),
                 subtitle: Text(
-                    '${(data['consentimientos'] as List? ?? []).whereType<Map>().where((c) => c['decision'] != null).length} decisiones registradas'),
+                    '${_tr('Decisiones registradas')}: '
+                    '${(data['consentimientos'] as List? ?? []).whereType<Map>().where((c) => c['decision'] != null).length}'),
                 onTap: () => widget.onEditStep(7),
               )),
               const SizedBox(height: 10),
               Text(
-                  'Requisitos pendientes: ${(data['faltantes'] as List? ?? []).length}'),
+                  '${_tr('Requisitos pendientes')}: ${(data['faltantes'] as List? ?? []).length}'),
             ],
             if (error != null) ...[
               ErrorNotice(error!),
               OutlinedButton.icon(
                   onPressed: _load,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Reintentar carga')),
+                  label: const ContigoText('Reintentar carga')),
             ],
             const SizedBox(height: 16),
             OutlinedButton(
                 onPressed: () => widget.onEditStep(0),
-                child: const Text('Editar información')),
+                child: const ContigoText('Editar información')),
             const SizedBox(height: 10),
             OutlinedButton(
                 onPressed: () => showMessage(context,
                     'Los borradores se guardan en cada sección. Puedes continuar después.'),
-                child: const Text('Guardar borrador')),
+                child: const ContigoText('Guardar borrador')),
             const SizedBox(height: 10),
             OutlinedButton(
-                onPressed: _load, child: const Text('Actualizar resumen')),
+                onPressed: _load, child: const ContigoText('Actualizar resumen')),
             const SizedBox(height: 10),
             ElevatedButton(
                 onPressed: data == null
@@ -1207,8 +1225,8 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
                                 session: widget.session,
                                 requestId: widget.requestId,
                                 caseCode: widget.caseCode))),
-                child: const Text('Continuar a documentos')),
+                child: const ContigoText('Continuar a documentos')),
           ],
-        ));
+        )));
   }
 }

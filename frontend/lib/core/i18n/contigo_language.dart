@@ -4,6 +4,7 @@ import 'traducciones/admin_configuracion_en.dart';
 import 'traducciones/coordinador_acciones_en.dart';
 import 'traducciones/familia_en.dart';
 import 'traducciones/honduras_en.dart';
+import 'traducciones/medico_admin_en.dart';
 import 'traducciones/push_en.dart';
 import 'traducciones/seguimiento_documentos_en.dart';
 import 'traducciones/voluntario_coordinador_en.dart';
@@ -74,6 +75,7 @@ class ContigoLanguage {
     ...pushEnglish,
     ...seguimientoDocumentosEnglish,
     ...voluntarioCoordinadorEnglish,
+    ...medicoAdminEnglish,
   };
 
   static const Map<String, String> english = {

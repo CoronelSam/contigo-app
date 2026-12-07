@@ -1,5 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/contigo_theme.dart';
+import '../../core/i18n/contigo_language.dart';
+
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
 
 /// Presentación de las pantallas 13–20 basada en los prototipos oficiales.
 /// Es una vista real que recibe el estado del formulario; no utiliza datos de ejemplo.
@@ -20,12 +29,14 @@ class MedicalPrototypeHeader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _localized(() => _build());
+
+  Widget _build() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 2),
-        const Text(
+        const ContigoText(
           'Solicitud de atención',
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -84,7 +95,9 @@ class MedicalPrototypeHeader extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          stageLabel ?? 'Paso $step de 6',
+          stageLabel != null
+              ? _tr(stageLabel!)
+              : '${_tr('Paso')} $step ${_tr('de')} 6',
           textAlign: TextAlign.center,
           style: const TextStyle(
               color: ContigoColors.vinoOscuro,
@@ -109,13 +122,13 @@ class MedicalPrototypeHeader extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
+                    ContigoText(title,
                         style: const TextStyle(
                             color: ContigoColors.vinoOscuro,
                             fontSize: 18,
                             fontWeight: FontWeight.w800)),
                     const SizedBox(height: 3),
-                    Text(description,
+                    ContigoText(description,
                         style: const TextStyle(
                             fontSize: 12.5, color: Color(0xFF35323A))),
                   ],
@@ -159,14 +172,14 @@ class MedicalSummaryHeader extends StatelessWidget {
   Widget build(BuildContext context) => const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Resumen de la solicitud',
+          ContigoText('Resumen de la solicitud',
               textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: ContigoColors.vinoOscuro)),
           SizedBox(height: 8),
-          Text('Revisa la información registrada y el estado de cada sección.',
+          ContigoText('Revisa la información registrada y el estado de cada sección.',
               textAlign: TextAlign.center),
         ],
       );

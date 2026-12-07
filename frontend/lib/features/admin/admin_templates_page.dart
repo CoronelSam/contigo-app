@@ -12,6 +12,22 @@ import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+import '../../core/i18n/contigo_language.dart';
+
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Mensaje de error sin el prefijo técnico, en el idioma elegido.
+String _errorText(Object error) => switch (error) {
+      StateError(:final message) => _tr(message),
+      FormatException(:final message) => _tr(message),
+      _ => error.toString(),
+    };
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
 
 /// Pantalla 55. El PDF y el mapa son oficiales: no se generan datos de ejemplo.
 class AdminTemplatesPage extends StatefulWidget {
@@ -54,7 +70,7 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
         throw StateError('No se pudo abrir el documento.');
       }
     } catch (e) {
-      if (mounted) showMessage(context, e.toString());
+      if (mounted) showMessage(context, _errorText(e));
     }
   }
 
@@ -70,31 +86,31 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
           controllers: [name, order],
           builder: (dialog) => StatefulBuilder(
                 builder: (context, change) => AlertDialog(
-                  title: const Text('Editar plantilla oficial'),
+                  title: const ContigoText('Editar plantilla oficial'),
                   content: SingleChildScrollView(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text('${row['codigo']} · Versión ${row['version']}'),
+                    Text('${row['codigo']} · ${_tr('Versión')} ${row['version']}'),
                     const SizedBox(height: 12),
                     TextField(
                         controller: name,
-                        decoration: const InputDecoration(labelText: 'Nombre')),
+                        decoration: const InputDecoration(label: ContigoText('Nombre'))),
                     const SizedBox(height: 10),
                     TextField(
                         controller: order,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Orden')),
+                        decoration: const InputDecoration(label: ContigoText('Orden'))),
                     SwitchListTile(
-                        title: const Text('Versión activa'),
+                        title: const ContigoText('Versión activa'),
                         value: active,
                         onChanged: (value) => change(() => active = value)),
                   ])),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(dialog, false),
-                        child: const Text('Cancelar')),
+                        child: const ContigoText('Cancelar')),
                     FilledButton(
                         onPressed: () => Navigator.pop(dialog, true),
-                        child: const Text('Guardar')),
+                        child: const ContigoText('Guardar')),
                   ],
                 ),
               ));
@@ -105,7 +121,7 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
           parsed < 0 ||
           parsed > 1000) {
         if (mounted)
-          showMessage(context, 'Revisa el nombre y el orden (0–1000).');
+          showMessage(context, _tr('Revisa el nombre y el orden (0–1000).'));
         return;
       }
       setState(() => busy = true);
@@ -115,11 +131,11 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
         'activa': active,
       });
       if (mounted) {
-        showMessage(context, 'Plantilla actualizada.');
+        showMessage(context, _tr('Plantilla actualizada.'));
         _reload();
       }
     } catch (e) {
-      if (mounted) showMessage(context, e.toString());
+      if (mounted) showMessage(context, _errorText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -141,45 +157,45 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
           controllers: [code, name, version, order, mappings, zones],
           builder: (dialog) => StatefulBuilder(
               builder: (context, update) => AlertDialog(
-                    title: const Text('Registrar versión oficial'),
+                    title: const ContigoText('Registrar versión oficial'),
                     content: SizedBox(
                         width: 430,
                         child: SingleChildScrollView(
                             child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                              const Text(
+                              const ContigoText(
                                   'Selecciona el PDF aprobado y su mapa de campos oficial. Una nueva versión activa reemplaza a la anterior.'),
                               const SizedBox(height: 12),
                               TextField(
                                   controller: code,
                                   decoration: const InputDecoration(
-                                      labelText:
-                                          'Código (ej. solicitud_internacional)')),
+                                      label:
+                                          ContigoText('Código (ej. solicitud_internacional)'))),
                               TextField(
                                   controller: name,
                                   decoration: const InputDecoration(
-                                      labelText: 'Nombre oficial')),
+                                      label: ContigoText('Nombre oficial'))),
                               TextField(
                                   controller: version,
                                   keyboardType: TextInputType.number,
                                   decoration: const InputDecoration(
-                                      labelText: 'Versión')),
+                                      label: ContigoText('Versión'))),
                               TextField(
                                   controller: order,
                                   keyboardType: TextInputType.number,
                                   decoration: const InputDecoration(
-                                      labelText: 'Orden')),
+                                      label: ContigoText('Orden'))),
                               DropdownButtonFormField<String>(
                                   initialValue: packageType,
                                   decoration: const InputDecoration(
-                                      labelText: 'Paquete'),
+                                      label: ContigoText('Paquete')),
                                   items: const [
                                     DropdownMenuItem(
                                         value: 'INTERNACIONAL',
-                                        child: Text('Internacional')),
+                                        child: ContigoText('Internacional')),
                                     DropdownMenuItem(
-                                        value: 'MEXICO', child: Text('México')),
+                                        value: 'MEXICO', child: ContigoText('México')),
                                   ],
                                   onChanged: sending
                                       ? null
@@ -188,14 +204,14 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                               DropdownButtonFormField<String>(
                                   initialValue: method,
                                   decoration: const InputDecoration(
-                                      labelText: 'Método del PDF'),
+                                      label: ContigoText('Método del PDF')),
                                   items: const [
                                     DropdownMenuItem(
                                         value: 'campo',
-                                        child: Text('Campos del formulario')),
+                                        child: ContigoText('Campos del formulario')),
                                     DropdownMenuItem(
                                         value: 'coordenadas',
-                                        child: Text('Coordenadas')),
+                                        child: ContigoText('Coordenadas')),
                                   ],
                                   onChanged: sending
                                       ? null
@@ -216,27 +232,27 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                                         },
                                   icon: const Icon(Icons.attach_file),
                                   label: Text(
-                                      pdf?.name ?? 'Seleccionar PDF oficial')),
+                                      pdf?.name ?? _tr('Seleccionar PDF oficial'))),
                               TextField(
                                   controller: mappings,
                                   maxLines: 5,
                                   decoration: const InputDecoration(
-                                      labelText:
-                                          'Mapa de campos (JSON, lista de objetos)',
+                                      label:
+                                          ContigoText('Mapa de campos (JSON, lista de objetos)'),
                                       hintText:
                                           '[{"origen":"paciente.nombres","tipo":"texto","destino":{"campoPdf":"Nombre"}}]')),
                               TextField(
                                   controller: zones,
                                   maxLines: 2,
                                   decoration: const InputDecoration(
-                                      labelText: 'Zonas OCR (JSON opcional)')),
+                                      label: ContigoText('Zonas OCR (JSON opcional)'))),
                               if (sending) const LinearProgressIndicator(),
                             ]))),
                     actions: [
                       TextButton(
                           onPressed:
                               sending ? null : () => Navigator.pop(dialog),
-                          child: const Text('Cancelar')),
+                          child: const ContigoText('Cancelar')),
                       FilledButton(
                           onPressed: sending
                               ? null
@@ -290,7 +306,7 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                                     Navigator.pop(dialog);
                                     if (mounted) {
                                       showMessage(context,
-                                          'Plantilla oficial registrada.');
+                                          _tr('Plantilla oficial registrada.'));
                                       _reload();
                                     }
                                   } catch (e) {
@@ -298,11 +314,11 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                                       update(() => sending = false);
                                       ScaffoldMessenger.of(dialog).showSnackBar(
                                           SnackBar(
-                                              content: Text(e.toString())));
+                                              content: Text(_errorText(e))));
                                     }
                                   }
                                 },
-                          child: const Text('Registrar')),
+                          child: const ContigoText('Registrar')),
                     ],
                   )));
   }
@@ -360,14 +376,14 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
       final m = obj is Map ? obj : <String, dynamic>{};
       throw ApiException(
           m['mensaje']?.toString() ??
-              'El servidor rechazó la plantilla (${response.statusCode})',
+              '${_tr('El servidor rechazó la plantilla')} (${response.statusCode})',
           response.statusCode,
           m['codigo']?.toString());
     }
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Plantillas oficiales',
       child: Column(children: [
         Padding(
@@ -384,15 +400,15 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                 Expanded(
                     child: DropdownButtonFormField<String>(
                         initialValue: filter,
-                        decoration: const InputDecoration(labelText: 'Paquete'),
+                        decoration: const InputDecoration(label: ContigoText('Paquete')),
                         items: const [
                           DropdownMenuItem(
-                              value: 'todos', child: Text('Todos')),
+                              value: 'todos', child: ContigoText('Todos')),
                           DropdownMenuItem(
                               value: 'INTERNACIONAL',
-                              child: Text('Internacional')),
+                              child: ContigoText('Internacional')),
                           DropdownMenuItem(
-                              value: 'MEXICO', child: Text('México')),
+                              value: 'MEXICO', child: ContigoText('México')),
                         ],
                         onChanged: (v) {
                           filter = v ?? 'todos';
@@ -402,12 +418,12 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                 IconButton(
                     onPressed: _reload,
                     icon: const Icon(Icons.refresh),
-                    tooltip: 'Actualizar')
+                    tooltip: _tr('Actualizar'))
               ]),
               FilledButton.icon(
                   onPressed: busy ? null : _upload,
                   icon: const Icon(Icons.upload_file),
-                  label: const Text('Registrar nueva versión')),
+                  label: const ContigoText('Registrar nueva versión')),
             ])),
         Expanded(
             child: FutureBuilder<dynamic>(
@@ -421,7 +437,7 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                             Column(mainAxisSize: MainAxisSize.min, children: [
                       ErrorNotice(snap.error.toString()),
                       TextButton(
-                          onPressed: _reload, child: const Text('Reintentar'))
+                          onPressed: _reload, child: const ContigoText('Reintentar'))
                     ]));
                   final rows = snap.data is List
                       ? (snap.data as List)
@@ -441,7 +457,7 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                             if (rows.isEmpty)
                               const Padding(
                                   padding: EdgeInsets.all(20),
-                                  child: Text(
+                                  child: ContigoText(
                                       'No hay plantillas para este filtro.')),
                             ...rows.map((row) => Card(
                                     child: ListTile(
@@ -450,9 +466,9 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                                       color: ContigoColors.vino),
                                   title: Text(row['nombre']?.toString() ??
                                       row['codigo']?.toString() ??
-                                      'Plantilla'),
+                                      _tr('Plantilla')),
                                   subtitle: Text(
-                                      'Versión ${row['version']} · ${_packageLabel(row['paquete'])} · ${row['activa'] == true ? 'Activa' : 'Inactiva'}'),
+                                      '${_tr('Versión')} ${row['version']} · ${_tr(_packageLabel(row['paquete']))} · ${row['activa'] == true ? _tr('Activa') : _tr('Inactiva')}'),
                                   trailing: PopupMenuButton<String>(
                                       onSelected: (choice) {
                                         if (choice == 'abrir') _openPdf(row);
@@ -461,17 +477,17 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                                       itemBuilder: (_) => const [
                                             PopupMenuItem(
                                                 value: 'abrir',
-                                                child: Text('Ver PDF oficial')),
+                                                child: ContigoText('Ver PDF oficial')),
                                             PopupMenuItem(
                                                 value: 'editar',
                                                 child:
-                                                    Text('Editar / activar')),
+                                                    ContigoText('Editar / activar')),
                                           ]),
                                   onTap: () => _openPdf(row),
                                 ))),
                           ]));
                 })),
-      ]));
+      ])));
 }
 
 /// Nombre legible del código de paquete que devuelve la API.

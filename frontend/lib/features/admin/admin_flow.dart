@@ -13,15 +13,30 @@ import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
 
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+
 Map<String, dynamic> _map(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
 List<Map<String, dynamic>> _list(dynamic value) => value is List
     ? value.whereType<Map>().map(_map).toList()
     : <Map<String, dynamic>>[];
-String _text(dynamic value, [String fallback = 'No disponible']) =>
+String _text(dynamic value, [String? fallback]) =>
     value == null || value.toString().trim().isEmpty
-        ? fallback
+        ? fallback ?? _tr('No disponible')
         : value.toString();
+
+/// `activo`/`activa` del backend, en palabras.
+String _activeLabel(dynamic value) => switch (value) {
+      true || 'true' => 'Activo',
+      false || 'false' => 'Inactivo',
+      _ => 'No disponible',
+    };
 void _next(BuildContext context, Widget page) =>
     Navigator.push<void>(context, MaterialPageRoute(builder: (_) => page));
 Widget _step(int n, String title, String subtitle, IconData icon) =>
@@ -136,16 +151,16 @@ class _AdminHomePageState extends State<AdminHomePage> {
   }
 
   Widget _panel() {
-    return ContigoScaffold(
+    return _localized(() => ContigoScaffold(
       title: 'Panel del administrador',
       actions: [
         IconButton(
             onPressed: _reload,
-            tooltip: 'Actualizar',
+            tooltip: _tr('Actualizar'),
             icon: const Icon(Icons.refresh)),
         IconButton(
             onPressed: widget.session.signOut,
-            tooltip: 'Cerrar sesión',
+            tooltip: _tr('Cerrar sesión'),
             icon: const Icon(Icons.logout))
       ],
       child: FutureBuilder<dynamic>(
@@ -157,7 +172,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
               return Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ErrorNotice(snap.error.toString()),
-                TextButton(onPressed: _reload, child: const Text('Reintentar'))
+                TextButton(onPressed: _reload, child: const ContigoText('Reintentar'))
               ]));
             final data = _map(snap.data);
             final users = _map(data['usuarios']);
@@ -214,13 +229,13 @@ class _AdminHomePageState extends State<AdminHomePage> {
                                 () => _goTo(3)),
                             _counter(
                                 'Actividad del sistema',
-                                _text(system['estado'], 'Sin datos'),
+                                _text(system['estado'], _tr('Sin datos')),
                                 Icons.monitor_heart_outlined,
                                 const Color(0xFFEAF6E8),
                                 _reload),
                           ]),
                       const SizedBox(height: 12),
-                      Text('Actividad reciente',
+                      ContigoText('Actividad reciente',
                           style: Theme.of(context)
                               .textTheme
                               .titleMedium
@@ -230,16 +245,16 @@ class _AdminHomePageState extends State<AdminHomePage> {
                       if (activity.isEmpty)
                         const ContigoPanel(
                             color: ContigoColors.rosa,
-                            child: Text(
+                            child: ContigoText(
                                 'No se ha registrado actividad administrativa reciente.')),
                       ...activity.map((a) => Card(
                               child: ListTile(
                             leading: const Icon(Icons.history,
                                 color: ContigoColors.vino),
                             title: Text(
-                                _text(a['accion'], 'Actividad registrada')),
+                                _text(a['accion'], _tr('Actividad registrada'))),
                             subtitle: Text(
-                                '${_text(_map(a['usuario'])['nombre'], 'Sistema')} · ${_text(a['fecha'], '')}'),
+                                '${_text(_map(a['usuario'])['nombre'], _tr('Sistema'))} · ${_text(a['fecha'], '')}'),
                           ))),
                       const SizedBox(height: 12),
                       _tile(
@@ -271,7 +286,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
                           () => _goTo(3)),
                     ]));
           }),
-    );
+    ));
   }
 }
 
@@ -279,7 +294,7 @@ class AdminCatalogsPage extends StatelessWidget {
   final Session session;
   const AdminCatalogsPage({super.key, required this.session});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Catálogos',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         _step(
@@ -300,7 +315,7 @@ class AdminCatalogsPage extends StatelessWidget {
             () => _next(context, AdminRouteRulesPage(session: session))),
         _tile('Plantillas oficiales', Icons.picture_as_pdf_outlined,
             () => _next(context, AdminTemplatesPage(session: session))),
-      ]));
+      ])));
 }
 
 class AdminResourcesPage extends StatelessWidget {
@@ -314,7 +329,7 @@ class AdminResourcesPage extends StatelessWidget {
       required this.path,
       required this.screen});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: title,
       child: FutureBuilder<dynamic>(
           future: session.api.get(path),
@@ -337,7 +352,7 @@ class AdminResourcesPage extends StatelessWidget {
               if (rows.isEmpty)
                 const ContigoPanel(
                     color: ContigoColors.azul,
-                    child: Text(
+                    child: ContigoText(
                         'La API respondió, pero no se encontraron entradas en este formato.')),
               ...rows.map((row) => Card(
                   child: ListTile(
@@ -346,7 +361,7 @@ class AdminResourcesPage extends StatelessWidget {
                           _text(row['nombre'],
                               _text(row['codigo'], _text(row['id']))))),
                       subtitle: Text(
-                          'Estado: ${_text(row['activo'], _text(row['activa']))}')))),
+                          '${_tr('Estado')}: ${_tr(_activeLabel(row['activo'] ?? row['activa']))}')))),
             ]);
-          }));
+          })));
 }

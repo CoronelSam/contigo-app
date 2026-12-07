@@ -5,6 +5,8 @@ import 'package:contigo_frontend/core/i18n/contigo_language.dart';
 import 'package:contigo_frontend/features/coordinador/coordinator_rules.dart';
 import 'package:contigo_frontend/features/documentos/document_page_rules.dart';
 import 'package:contigo_frontend/features/documentos/document_status.dart';
+import 'package:contigo_frontend/features/medico/medical_flow.dart';
+import 'package:contigo_frontend/features/medico/professional_rules.dart';
 import 'package:contigo_frontend/features/seguimiento/family_followup.dart';
 import 'package:contigo_frontend/features/seguimiento/followup_data.dart';
 import 'package:contigo_frontend/features/voluntario/volunteer_rules.dart';
@@ -22,6 +24,19 @@ const _screens = [
   'lib/features/coordinador/coordinator_assignment_page.dart',
   'lib/features/coordinador/coordinator_corrections.dart',
   'lib/features/pacientes/patient_edit_page.dart',
+  'lib/features/medico/medical_flow.dart',
+  'lib/features/medico/medical_prototype_widgets.dart',
+  'lib/features/admin/admin_flow.dart',
+  'lib/features/admin/admin_real_pages.dart',
+  'lib/features/admin/admin_templates_page.dart',
+  'lib/features/admin/admin_catalog_items_page.dart',
+  'lib/features/admin/document_types_page.dart',
+  'lib/features/admin/admin_configuration_page.dart',
+  'lib/features/admin/admin_document_type_template.dart',
+  'lib/features/admin/admin_local_providers_page.dart',
+  'lib/features/admin/admin_route_requirements_page.dart',
+  'lib/features/admin/admin_route_rules_page.dart',
+  'lib/features/admin/admin_ui_shared.dart',
 ];
 
 /// Uno o varios literales seguidos ('a' 'b'), unidos como los une Dart.
@@ -38,17 +53,27 @@ String _join(String group) => RegExp(r"'((?:[^'\\]|\\.)*)'")
 Set<String> _translatable(String source) {
   final patterns = [
     // _tr('…'), ContigoText('…'), ErrorNotice('…'), showMessage(context, '…').
-    RegExp(r"(?:_tr|_t|ContigoText|ContigoLanguage\.translate|ErrorNotice)\(\s*" +
+    RegExp(r"(?:_tr|_t|adminTr|ContigoText|ContigoLanguage\.translate|ErrorNotice)\(\s*" +
         _literals),
-    // Ayudantes que traducen su texto: fieldDecoration, _link, _stat.
-    RegExp(r"\b(?:fieldDecoration|_link|_stat)\(\s*" + _literals),
+    // Ayudantes que traducen su texto: fieldDecoration, _link, _stat y los de admin.
+    RegExp(r"\b(?:fieldDecoration|_link|_stat|_counter|_tile|_metric|_dateLabel)\(\s*" +
+        _literals),
+    // _step(51, 'título', 'subtítulo', …) de admin.
+    RegExp(r"\b_step\(\s*\w+,\s*" + _literals),
+    RegExp(r"\b_step\(\s*\w+,\s*\w+,\s*" + _literals),
+    RegExp(r"\b_step\(\s*\w+,\s*'[^']*',\s*" + _literals),
+    // Encabezados del área médica.
+    RegExp(r"\b(?:stageLabel|description):\s*" + _literals),
     // _heading(42, 'título', 'subtítulo', …) del coordinador.
     RegExp(r"_heading\(\s*\d+,\s*" + _literals),
     RegExp(r"_heading\(\s*\d+,\s*'[^']*',\s*" + _literals),
     // Errores propios que la pantalla muestra sin el prefijo de StateError.
     RegExp(r"StateError\(\s*" + _literals),
     // Mapas código → etiqueta ('imagen_borrosa': 'Imagen borrosa').
-    RegExp(r"'[a-z_]+':\s*" + _literals + r","),
+    // Solo valores con mayúscula: los minúsculos son códigos o campos del payload.
+    RegExp(r"'[a-zA-Z_]+':\s*(?='[A-ZÁÉÍÓÚ¿¡])" + _literals + r","),
+    // Ramas de switch que dan una etiqueta ('activo' => 'Activo',).
+    RegExp(r"=>\s*(?='[A-ZÁÉÍÓÚ¿¡])" + _literals + r","),
     RegExp(r"showMessage\(\s*context,\s*" + _literals),
     // title: / subtitle: de FamilyStepHeader, FamilyPrototypeShell y ContigoScaffold.
     RegExp(r"\b(?:title|subtitle):\s*" + _literals),
@@ -58,7 +83,7 @@ Set<String> _translatable(String source) {
     RegExp(r"(?:_StageHeading|_action)\(\s*" + _literals),
     RegExp(r"_StageHeading\(\s*'[^']*',\s*" + _literals),
     // Filtros ('codigo', 'Etiqueta') y contactos add('Etiqueta', …).
-    RegExp(r"\('[a-z_]+',\s*" + _literals + r"\)"),
+    RegExp(r"\('[a-z_]+',\s*(?='[A-ZÁÉÍÓÚ¿¡])" + _literals + r"\)"),
     // Solo etiquetas: add('q=…') arma parámetros de la URL.
     RegExp(r"\badd\(\s*(?='[A-ZÁÉÍÓÚ])" + _literals),
   ];
@@ -88,7 +113,7 @@ void main() {
           reason: 'Una cadena con \${…} nunca coincide con el diccionario');
       final raw = RegExp(
               r"(?<![A-Za-z])Text\(\s*'[A-Za-zÁÉÍÓÚÑáéíóúñ¿¡]|"
-              r"\b(?:tooltip|hintText|labelText|helperText):\s*'")
+              r"\b(?:tooltip|hintText|labelText|helperText):\s*'[A-Za-zÁÉÍÓÚ¿¡]")
           .allMatches(source)
           .map((m) => source.substring(m.start, m.end + 30))
           .toList();
@@ -174,6 +199,13 @@ void main() {
         'NO_ENCONTRADO',
       ])
         documentPageErrorText(ApiException('', 409, code)),
+      for (final (_, title) in medicalSections) title,
+      for (final value in const ['', 'x', '1', 'a@b']) ...[
+        validateProfessionalName(value),
+        validateProfessionalSpeciality(value),
+        validateProfessionalPhone(value),
+        validateProfessionalEmail(value),
+      ].whereType<String>(),
       // Encabezado de área de FamilyStepHeader.
       'ÁREA FAMILIAR',
       'SOLICITUD MÉDICA',

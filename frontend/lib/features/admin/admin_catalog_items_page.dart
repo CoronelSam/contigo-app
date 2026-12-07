@@ -5,6 +5,22 @@ import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
 import 'admin_config_values.dart';
+import '../../core/i18n/contigo_language.dart';
+
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Mensaje de error sin el prefijo técnico, en el idioma elegido.
+String _errorText(Object error) => switch (error) {
+      StateError(:final message) => _tr(message),
+      FormatException(:final message) => _tr(message),
+      _ => error.toString(),
+    };
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
 
 /// Complemento de la pantalla 54: administra los ítems bilingües de los catálogos existentes.
 class AdminCatalogItemsPage extends StatefulWidget {
@@ -67,7 +83,7 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
           controllers: [kind, code, es, en, order, metadata],
           builder: (dialog) => StatefulBuilder(
               builder: (context, update) => AlertDialog(
-                    title: Text(create ? 'Agregar ítem' : 'Editar ítem'),
+                    title: Text(create ? _tr('Agregar ítem') : _tr('Editar ítem')),
                     content: SingleChildScrollView(
                         child:
                             Column(mainAxisSize: MainAxisSize.min, children: [
@@ -75,38 +91,38 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                           controller: kind,
                           enabled: create,
                           decoration: const InputDecoration(
-                              labelText: 'Catálogo existente (tipo)')),
+                              label: ContigoText('Catálogo existente (tipo)'))),
                       const SizedBox(height: 12),
                       TextField(
                           controller: code,
                           enabled: create,
                           decoration:
-                              const InputDecoration(labelText: 'Código')),
+                              const InputDecoration(label: ContigoText('Código'))),
                       const SizedBox(height: 12),
                       TextField(
                           controller: es,
                           decoration: const InputDecoration(
-                              labelText: 'Etiqueta en español')),
+                              label: ContigoText('Etiqueta en español'))),
                       const SizedBox(height: 12),
                       TextField(
                           controller: en,
                           decoration: const InputDecoration(
-                              labelText: 'Etiqueta en inglés')),
+                              label: ContigoText('Etiqueta en inglés'))),
                       const SizedBox(height: 12),
                       TextField(
                           controller: order,
                           keyboardType: TextInputType.number,
                           decoration:
-                              const InputDecoration(labelText: 'Orden')),
+                              const InputDecoration(label: ContigoText('Orden'))),
                       const SizedBox(height: 12),
                       TextField(
                           controller: metadata,
                           maxLines: 3,
                           decoration: const InputDecoration(
-                              labelText: 'Metadatos JSON')),
+                              label: ContigoText('Metadatos JSON'))),
                       if (!create)
                         SwitchListTile(
-                            title: const Text('Activo'),
+                            title: const ContigoText('Activo'),
                             value: enabled,
                             onChanged: saving
                                 ? null
@@ -117,7 +133,7 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                       TextButton(
                           onPressed:
                               saving ? null : () => Navigator.pop(dialog),
-                          child: const Text('Cancelar')),
+                          child: const ContigoText('Cancelar')),
                       FilledButton(
                           onPressed: saving
                               ? null
@@ -163,7 +179,7 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                                     Navigator.pop(dialog);
                                     if (mounted) {
                                       showMessage(
-                                          context, 'Catálogo actualizado.');
+                                          context, _tr('Catálogo actualizado.'));
                                       _reload();
                                     }
                                   } catch (e) {
@@ -171,17 +187,17 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                                       update(() => saving = false);
                                       ScaffoldMessenger.of(dialog).showSnackBar(
                                           SnackBar(
-                                              content: Text(e.toString())));
+                                              content: Text(_errorText(e))));
                                     }
                                   }
                                 },
-                          child: const Text('Guardar')),
+                          child: const ContigoText('Guardar')),
                     ],
                   )));
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Ítems de catálogos',
       child: Column(children: [
         Padding(
@@ -201,10 +217,10 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                         initialValue: filter,
                         isExpanded: true,
                         decoration: const InputDecoration(
-                            labelText: 'Tipo de catálogo'),
+                            label: ContigoText('Tipo de catálogo')),
                         items: [
                           const DropdownMenuItem(
-                              value: '', child: Text('Todos')),
+                              value: '', child: ContigoText('Todos')),
                           ...{...types, if (filter.isNotEmpty) filter}.map(
                               (t) => DropdownMenuItem(
                                   value: t,
@@ -218,12 +234,12 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                 IconButton(
                     onPressed: _reload,
                     icon: const Icon(Icons.refresh),
-                    tooltip: 'Actualizar')
+                    tooltip: _tr('Actualizar'))
               ]),
               FilledButton.icon(
                   onPressed: () => _edit(),
                   icon: const Icon(Icons.add),
-                  label: const Text('Agregar ítem')),
+                  label: const ContigoText('Agregar ítem')),
             ])),
         Expanded(
             child: FutureBuilder<dynamic>(
@@ -237,7 +253,7 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                             Column(mainAxisSize: MainAxisSize.min, children: [
                       ErrorNotice(snapshot.error.toString()),
                       TextButton(
-                          onPressed: _reload, child: const Text('Reintentar'))
+                          onPressed: _reload, child: const ContigoText('Reintentar'))
                     ]));
                   final rows = snapshot.data is List
                       ? (snapshot.data as List)
@@ -258,21 +274,24 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                               const Padding(
                                   padding: EdgeInsets.all(18),
                                   child:
-                                      Text('No hay ítems para este catálogo.')),
+                                      ContigoText('No hay ítems para este catálogo.')),
                             ...rows.map((row) => Card(
                                 child: ListTile(
                                     leading: const Icon(Icons.list_alt,
                                         color: ContigoColors.vino),
-                                    title: Text(row['etiquetaEs']?.toString() ??
+                                    title: Text(row[ContigoLanguage.current.value == 'en'
+                                                ? 'etiquetaEn'
+                                                : 'etiquetaEs']
+                                            ?.toString() ??
                                         row['codigo']?.toString() ??
-                                        'Ítem'),
+                                        _tr('Ítem')),
                                     subtitle: Text(
-                                        '${_catalogTypeLabel('${row['tipo'] ?? ''}')} · ${row['codigo']} · ${row['activo'] == false ? 'Inactivo' : 'Activo'}'),
+                                        '${_tr(_catalogTypeLabel('${row['tipo'] ?? ''}'))} · ${row['codigo']} · ${row['activo'] == false ? _tr('Inactivo') : _tr('Activo')}'),
                                     trailing: const Icon(Icons.edit_outlined),
                                     onTap: () => _edit(row)))),
                           ]));
                 })),
-      ]));
+      ])));
 }
 
 /// Nombre legible de los tipos de catálogo conocidos; los demás muestran su código.
