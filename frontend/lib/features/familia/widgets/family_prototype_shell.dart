@@ -1,5 +1,5 @@
 import '../../../core/i18n/contigo_language.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/contigo_theme.dart';
 
 /// Estructura de las pantallas 08–12 según el prototipo de familia.

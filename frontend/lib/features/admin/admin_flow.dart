@@ -6,7 +6,7 @@ import 'admin_configuration_page.dart';
 import 'admin_local_providers_page.dart';
 import 'admin_route_rules_page.dart';
 import 'admin_route_requirements_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';

@@ -1,6 +1,6 @@
 import 'legal_documents.dart';
 import '../../core/i18n/contigo_language.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';

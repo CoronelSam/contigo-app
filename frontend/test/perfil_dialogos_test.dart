@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:contigo_frontend/core/api/api_client.dart';
 import 'package:contigo_frontend/core/auth/session.dart';
 import 'package:contigo_frontend/features/perfil/profile_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

@@ -1,5 +1,5 @@
 import '../i18n/contigo_language.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/contigo_theme.dart';
 
 class ContigoScaffold extends StatelessWidget {

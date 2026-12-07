@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'core/i18n/contigo_language.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'core/auth/session.dart';
 import 'core/theme/contigo_theme.dart';
 import 'features/access/access_screen.dart';

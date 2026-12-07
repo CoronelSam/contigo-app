@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:contigo_frontend/core/auth/session.dart';
 import 'package:contigo_frontend/features/access/access_screen.dart';

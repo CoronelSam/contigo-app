@@ -5,7 +5,7 @@ import 'package:contigo_frontend/core/auth/session.dart';
 import 'package:contigo_frontend/features/admin/admin_configuration_page.dart';
 import 'package:contigo_frontend/features/admin/admin_document_type_template.dart';
 import 'package:contigo_frontend/features/admin/admin_route_rules_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

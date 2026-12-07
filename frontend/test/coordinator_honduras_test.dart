@@ -6,7 +6,7 @@ import 'package:contigo_frontend/core/auth/session.dart';
 import 'package:contigo_frontend/core/i18n/contigo_language.dart';
 import 'package:contigo_frontend/features/coordinador/coordinator_honduras_page.dart';
 import 'package:contigo_frontend/features/coordinador/honduras_rules.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
