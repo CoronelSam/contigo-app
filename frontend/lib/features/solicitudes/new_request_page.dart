@@ -1,5 +1,6 @@
 import '../../core/api/api_client.dart';
 import '../../core/i18n/contigo_language.dart';
+import '../../core/i18n/family_status.dart';
 import 'package:flutter/material.dart';
 import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
@@ -237,8 +238,9 @@ class _NewRequestPageState extends State<NewRequestPage> {
                 if (!canEdit) ...[
                   const SizedBox(height: 16),
                   _hint(
-                      'Tu expediente está en estado ${status ?? 'desconocido'}. '
-                      'La modalidad está bloqueada para proteger la solicitud ya enviada.'),
+                      '${ContigoLanguage.translate('Tu expediente está en estado')} '
+                      '${familyStatusLabel(status)}. '
+                      '${ContigoLanguage.translate('La modalidad está bloqueada para proteger la solicitud ya enviada.')}'),
                   if (selected != null) ...[
                     const SizedBox(height: 12),
                     FamilyPrimaryButton(

@@ -159,4 +159,12 @@ const Map<String, String> familiaEnglish = {
       'This child’s details are already under review and cannot be changed in the app. If something needs correcting, write to the CONTIGO Team in Messages.',
   'No encontramos a este niño o niña. Actualiza la pantalla e inténtalo de nuevo.':
       'We could not find this child. Refresh the screen and try again.',
+  // Nombres propios: se muestran igual en ambos idiomas.
+  'CONTIGO': 'CONTIGO',
+  'Shriners Honduras': 'Shriners Honduras',
+  'Contraseña actual': 'Current password',
+  'Tu expediente está en estado': 'Your case file is in status',
+  'La modalidad está bloqueada para proteger la solicitud ya enviada.':
+      'The mode is locked to protect the request you already sent.',
+  'pendiente de implementar': 'not implemented yet',
 };

@@ -563,7 +563,8 @@ class _AccessScreenState extends State<AccessScreen> {
         const SizedBox(height: 24),
         input(recoveryToken, 'Token de recuperación', Icons.key_outlined,
             validator: (s) =>
-                (s ?? '').trim().length >= 20 ? null : 'Token inválido'),
+                (s ?? '').trim().length >= 20 ? null
+                    : ContigoLanguage.translate('Token inválido')),
         input(newPassword, 'Contraseña nueva', Icons.lock_outline,
             secret: true, validator: passwordField),
         const SizedBox(height: 12),
@@ -609,7 +610,7 @@ class ContigoWaveHeader extends StatelessWidget {
             // Sin flecha cuando no hay a dónde volver (p. ej., una pestaña del inicio).
             if (onBack != null || (ModalRoute.of(context)?.canPop ?? false))
               IconButton(
-                  tooltip: 'Volver',
+                  tooltip: ContigoLanguage.translate('Volver'),
                   onPressed: onBack ?? () => Navigator.maybePop(context),
                   icon: const Icon(Icons.arrow_back_ios_new_rounded,
                       color: Colors.white))

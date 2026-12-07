@@ -37,6 +37,16 @@ const _screens = [
   'lib/features/admin/admin_route_requirements_page.dart',
   'lib/features/admin/admin_route_rules_page.dart',
   'lib/features/admin/admin_ui_shared.dart',
+  'lib/features/access/access_screen.dart',
+  'lib/features/access/email_verification_page.dart',
+  'lib/features/access/legal_documents.dart',
+  'lib/features/familia/widgets/family_prototype_shell.dart',
+  'lib/features/home/family_home.dart',
+  'lib/features/pacientes/patient_detail_page.dart',
+  'lib/features/pacientes/patients_page.dart',
+  'lib/features/perfil/profile_page.dart',
+  'lib/features/solicitudes/new_request_page.dart',
+  'lib/main.dart',
 ];
 
 /// Uno o varios literales seguidos ('a' 'b'), unidos como los une Dart.
@@ -92,8 +102,23 @@ Set<String> _translatable(String source) {
       for (final match in pattern.allMatches(source)) _join(match.group(1)!),
   }..removeWhere((text) =>
       // Las cadenas compuestas ('${_tr('Caso')} $code') se revisan por partes.
-      text.trim().isEmpty || text.startsWith(r'${'));
+      // '$e' muestra el mensaje de la excepción tal como llega.
+      text.trim().isEmpty || text.startsWith(r'$'));
 }
+
+/// ContigoLanguage traduce algunos textos por su prefijo ('¡Hola, $nombre!').
+bool _translatedByPrefix(String text) {
+  final previous = ContigoLanguage.current.value;
+  ContigoLanguage.current.value = 'en';
+  try {
+    return ContigoLanguage.translate(text) != text;
+  } finally {
+    ContigoLanguage.current.value = previous;
+  }
+}
+
+bool _hasEnglish(String text) =>
+    ContigoLanguage.hasEnglish(text) || _translatedByPrefix(text);
 
 void main() {
   for (final path in _screens) {
@@ -102,18 +127,21 @@ void main() {
     test('todos los textos de $path tienen inglés', () {
       final texts = _translatable(source);
       expect(texts, isNotEmpty);
-      final missing =
-          texts.where((t) => !ContigoLanguage.hasEnglish(t)).toList()..sort();
+      final missing = texts.where((t) => !_hasEnglish(t)).toList()..sort();
       expect(missing, isEmpty, reason: 'Faltan en el diccionario');
     });
 
     test('$path no deja textos fijos sin traducir', () {
-      final interpolated = _translatable(source).where((t) => t.contains(r'$'));
+      final interpolated = _translatable(source)
+          .where((t) => t.contains(r'$') && !_translatedByPrefix(t));
       expect(interpolated, isEmpty,
           reason: 'Una cadena con \${…} nunca coincide con el diccionario');
       final raw = RegExp(
               r"(?<![A-Za-z])Text\(\s*'[A-Za-zÁÉÍÓÚÑáéíóúñ¿¡]|"
-              r"\b(?:tooltip|hintText|labelText|helperText):\s*'[A-Za-zÁÉÍÓÚ¿¡]")
+              r"\b(?:tooltip|hintText|labelText|helperText):\s*'[A-Za-zÁÉÍÓÚ¿¡]|"
+              // Mensajes de validadores: Flutter los muestra sin traducir.
+              r"\?\s*'[A-ZÁÉÍÓÚ¿¡][^']*'\s*:\s*null\b|"
+              r"\?\s*null\s*:\s*'[A-ZÁÉÍÓÚ¿¡]")
           .allMatches(source)
           .map((m) => source.substring(m.start, m.end + 30))
           .toList();

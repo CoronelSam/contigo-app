@@ -1039,7 +1039,8 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
                     validator: (v) =>
                         RegExp(r'^(\+504)?[0-9]{8}$').hasMatch(v?.trim() ?? '')
                             ? null
-                            : 'Ingresa un teléfono válido'),
+                            : ContigoLanguage.translate(
+                                'Ingresa un teléfono válido')),
                 FamilyInput(
                     controller: email,
                     hint: 'Correo electrónico *',
@@ -1048,7 +1049,7 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
                     validator: (v) => RegExp(r'^[^@ ]+@[^@ ]+\.[^@ ]+$')
                             .hasMatch(v?.trim() ?? '')
                         ? null
-                        : 'Correo inválido'),
+                        : ContigoLanguage.translate('Correo inválido')),
                 FamilyInput(
                     controller: address,
                     hint: 'Dirección *',

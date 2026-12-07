@@ -134,7 +134,7 @@ class _ContigoAppState extends State<ContigoApp> {
                   if (session.role == 'administrador')
                     return AdminHomePage(session: session);
                   return Scaffold(
-                      appBar: AppBar(title: const Text('CONTIGO')),
+                      appBar: AppBar(title: const ContigoText('CONTIGO')),
                       body: Center(
                           child: Padding(
                               padding: const EdgeInsets.all(24),
@@ -144,13 +144,14 @@ class _ContigoAppState extends State<ContigoApp> {
                                   const Icon(Icons.construction_rounded,
                                       size: 54),
                                   const SizedBox(height: 14),
-                                  Text(
-                                      'Módulo ${session.role} pendiente de implementar',
+                                  ContigoText(
+                                      '${ContigoLanguage.translate('Módulo')} ${session.role} '
+                                      '${ContigoLanguage.translate('pendiente de implementar')}',
                                       textAlign: TextAlign.center),
                                   const SizedBox(height: 12),
                                   ElevatedButton(
                                       onPressed: session.signOut,
-                                      child: const Text('Cerrar sesión')),
+                                      child: const ContigoText('Cerrar sesión')),
                                 ],
                               ))));
                 }),

@@ -54,7 +54,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                     decoration: fieldDecoration('Nombres'),
                                     validator: (v) =>
                                         v == null || v.trim().isEmpty
-                                            ? 'Obligatorio'
+                                            ? ContigoLanguage.translate('Obligatorio')
                                             : null),
                                 const SizedBox(height: 10),
                                 TextFormField(
@@ -62,7 +62,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                     decoration: fieldDecoration('Apellidos'),
                                     validator: (v) =>
                                         v == null || v.trim().isEmpty
-                                            ? 'Obligatorio'
+                                            ? ContigoLanguage.translate('Obligatorio')
                                             : null),
                                 const SizedBox(height: 10),
                                 TextFormField(
@@ -74,7 +74,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                             .hasMatch((v ?? '').replaceAll(
                                                 RegExp(r'[\s-]'), ''))
                                         ? null
-                                        : 'Número hondureño inválido'),
+                                        : ContigoLanguage.translate(
+                                            'Número hondureño inválido')),
                                 const SizedBox(height: 10),
                                 DropdownButtonFormField<String>(
                                     initialValue: language,
