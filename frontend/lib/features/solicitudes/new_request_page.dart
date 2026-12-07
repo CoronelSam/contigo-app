@@ -138,11 +138,11 @@ class _NewRequestPageState extends State<NewRequestPage> {
     if (!canEdit) return;
     if (loadedMode != null && loadedMode != selected) {
       final change = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-        title: const Text('¿Cambiar la modalidad?'),
-        content: const Text('Vas a cambiar la forma de completar tu solicitud. Revisa tu avance antes de continuar.'),
+        title: const ContigoText('¿Cambiar la modalidad?'),
+        content: const ContigoText('Vas a cambiar la forma de completar tu solicitud. Revisa tu avance antes de continuar.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sí, cambiar')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const ContigoText('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const ContigoText('Sí, cambiar')),
         ],
       ));
       if (change != true || !mounted) { setState(() => selected = loadedMode); return; }
@@ -368,7 +368,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
                     ])),
                 if (loadedMode == value) Padding(
                   padding: const EdgeInsets.only(left: 4),
-                  child: Column(children: [const Icon(Icons.check_circle, color: ContigoColors.verde), Text(ContigoLanguage.current.value == 'en' ? 'Current' : 'Actual', style: const TextStyle(fontSize: 11))]))
+                  child: Column(children: [const Icon(Icons.check_circle, color: ContigoColors.verde), const ContigoText('Actual', style: TextStyle(fontSize: 11))]))
                 else const Icon(Icons.chevron_right_rounded),
               ])),
         ),

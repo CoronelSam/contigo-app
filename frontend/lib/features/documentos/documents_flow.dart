@@ -211,7 +211,7 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 Text('$captured ${captured == 1 ? _tr('documento capturado') : _tr('documentos capturados')} · '
-                    '$completed ${completed == 1 ? _tr('aprobado') : _tr('aprobados')} de ${items.length}'),
+                    '$completed ${completed == 1 ? _tr('aprobado de') : _tr('aprobados de')} ${items.length}'),
                 const SizedBox(height: 5),
                 LinearProgressIndicator(
                     value: items.isEmpty ? 0 : completed / items.length,
@@ -1194,13 +1194,14 @@ class _SubmissionPageState extends State<SubmissionPage> {
     final confirmation = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Enviar a revisión?'),
+        title: const ContigoText('¿Enviar a revisión?'),
         content: Text(pending.isEmpty
-          ? 'Después de enviar no podrás cambiar la información, salvo que el equipo te lo solicite. ¿Deseas enviar?'
-          : 'Tu expediente tiene ${pending.length} requisitos pendientes. El equipo puede recibirlo así y solicitarte información adicional. Después de enviar no podrás editarlo libremente. ¿Deseas enviarlo?'),
+          ? _tr('Después de enviar no podrás cambiar la información, salvo que el equipo te lo solicite. ¿Deseas enviar?')
+          : '${_tr('Requisitos pendientes')}: ${pending.length}. '
+            '${_tr('El equipo puede recibirlo así y solicitarte información adicional. Después de enviar no podrás editarlo libremente. ¿Deseas enviarlo?')}'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Seguir editando')),
-          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Sí, enviar')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const ContigoText('Seguir editando')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const ContigoText('Sí, enviar')),
         ],
       ),
     );
@@ -1333,11 +1334,11 @@ class _SubmissionPageState extends State<SubmissionPage> {
                         ContigoPanel(
                             color: ContigoColors.amarillo,
                             child: Text(
-                                '${_tr('Elementos pendientes')}: ${missing.length}. '
-                                'El servidor permite enviar con pendientes, pero el equipo podrá pedirte información adicional después.')),
+                                '${_tr('Requisitos pendientes')}: ${missing.length}. '
+                                '${_tr(familyPendingSubmitNote)}')),
                       for (final m in missing)
                         Text('• ${familyPendingLabel(m, sections: sections, documents: docs)}: '
-                            '${_tr(followupMissingReason(m['motivo']))}'),
+                            '${familyPendingReason(m, professional: _data?['profesional'] as Map?)}'),
                       if (professionalBlocks) ...[
                         const SizedBox(height: 10),
                         const ContigoPanel(
@@ -1416,10 +1417,6 @@ class _SubmissionPageState extends State<SubmissionPage> {
                               : _send,
                           icon: const Icon(Icons.send_outlined),
                           label: const ContigoText('Enviar a revisión')),
-                      if (missing.isNotEmpty && canSubmitRequest(_data?['estado']?.toString()))
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text('Puedes enviar el expediente con requisitos pendientes. El equipo podrá solicitarte que los completes.', style: TextStyle(fontSize: 12))),
                       if (!canSubmitRequest(_data?['estado']?.toString()))
                         Padding(
                             padding: const EdgeInsets.only(top: 8),

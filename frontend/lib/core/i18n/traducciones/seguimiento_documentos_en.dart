@@ -291,4 +291,16 @@ const Map<String, String> seguimientoDocumentosEnglish = {
   'Consultar estado del expediente': 'Check case file status',
   'Datos del profesional enviados al Equipo CONTIGO.':
       'Health professional details sent to the CONTIGO Team.',
+  // Documentos y envío (frente A).
+  'documento capturado': 'document captured',
+  'documentos capturados': 'documents captured',
+  'aprobado de': 'approved out of',
+  'Completar requisitos pendientes': 'Complete pending requirements',
+  'Conservar borrador y salir': 'Keep draft and exit',
+  '¿Enviar a revisión?': 'Send for review?',
+  'Sí, enviar': 'Yes, send',
+  'Después de enviar no podrás cambiar la información, salvo que el equipo te lo solicite. ¿Deseas enviar?':
+      'After sending you will not be able to change the information unless the team asks you to. Send now?',
+  'El equipo puede recibirlo así y solicitarte información adicional. Después de enviar no podrás editarlo libremente. ¿Deseas enviarlo?':
+      'The team can receive it like this and ask you for more information. After sending you will not be able to edit it freely. Send it?',
 };

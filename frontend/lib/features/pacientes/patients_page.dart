@@ -579,7 +579,7 @@ class _PatientFormState extends State<PatientForm> {
                 )),
                 if (attempted && birth == null) const Padding(
                   padding: EdgeInsets.only(top: 4, bottom: 6),
-                  child: Text('Selecciona la fecha de nacimiento', style: TextStyle(color: Colors.red))),
+                  child: ContigoText('Selecciona la fecha de nacimiento', style: TextStyle(color: Colors.red))),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                     initialValue: sex,
@@ -591,7 +591,7 @@ class _PatientFormState extends State<PatientForm> {
                       DropdownMenuItem(
                           value: 'masculino', child: ContigoText('Masculino')),
                     ],
-                    validator: (v) => v == null ? 'Selecciona el sexo' : null,
+                    validator: (v) => v == null ? ContigoLanguage.translate('Selecciona el sexo') : null,
                     onChanged: (v) {
                       if (v != null) setState(() { sex = v; error = null; });
                     }),
@@ -616,7 +616,7 @@ class _PatientFormState extends State<PatientForm> {
                             value: d['codigo'].toString(),
                             child: ContigoText(d['nombre'].toString()))
                     ],
-                    validator: (v) => v == null ? 'Selecciona el departamento' : null,
+                    validator: (v) => v == null ? ContigoLanguage.translate('Selecciona el departamento') : null,
                     onChanged: loadingDepartments
                         ? null
                         : (v) {
@@ -644,7 +644,7 @@ class _PatientFormState extends State<PatientForm> {
                             value: m['codigo'].toString(),
                             child: ContigoText(m['nombre'].toString()))
                     ],
-                    validator: (v) => v == null ? 'Selecciona el municipio' : null,
+                    validator: (v) => v == null ? ContigoLanguage.translate('Selecciona el municipio') : null,
                     onChanged: loadingTowns ? null : (v) => setState(() { town = v; error = null; })),
                 const SizedBox(height: 12),
                 FamilyInput(

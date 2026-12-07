@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
 import '../../core/i18n/family_status.dart';
+import '../../core/i18n/followup_labels.dart';
 import '../pacientes/patient_portrait.dart';
 import '../familia/widgets/family_prototype_shell.dart';
 import '../../core/theme/contigo_theme.dart';
@@ -775,8 +776,9 @@ class _FamilyCaseDetailPageState extends State<FamilyCaseDetailPage> {
                     leading: const Icon(Icons.info_outline,
                         color: ContigoColors.vino),
                     title: Text(
-                        '${_tr(followupMissingType(m['tipo']))}: ${m['codigo'] ?? ''}'),
-                    subtitle: Text(_tr(followupMissingReason(m['motivo']))))),
+                        familyPendingLabel(m, sections: sections, documents: documents)),
+                    subtitle: Text(familyPendingReason(m,
+                        professional: info['profesional'] as Map?)))),
               ]);
             }),
       ));

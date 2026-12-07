@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
+import '../../core/i18n/followup_labels.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../documentos/documents_flow.dart';
@@ -1650,13 +1651,7 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
                 const SizedBox(height: 14),
                 for (final s in sections)
                   _statusCard(
-                    title: _tr(
-                      s['titulo']?.toString() ??
-                          followupMissingItem({
-                            'tipo': 'seccion',
-                            'codigo': s['codigo'],
-                          }, data).name,
-                    ),
+                    title: familyPendingLabel(s, sections: sections),
                     subtitle: s['estado'] == null
                         ? _tr('Pendiente')
                         : _tr(followupSectionStatus(s['estado'])),
@@ -1686,21 +1681,17 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
                     color: ContigoColors.amarillo,
                     child: Text(
                       '${_tr('Requisitos pendientes')}: ${missing.length}. '
-                      '${_tr('Puedes enviar tu solicitud con pendientes; el equipo podrá pedirte la información que falte.')}',
+                      '${_tr(familyPendingSubmitNote)}',
                     ),
                   ),
                   const SizedBox(height: 6),
                   for (final m in missing)
-                    Builder(
-                      builder: (_) {
-                        final item = followupMissingItem(m, data);
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Text(
-                            '• ${_tr(item.name)}: ${_tr(item.reason)}',
-                          ),
-                        );
-                      },
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(
+                        '• ${familyPendingLabel(m, sections: followupObjects(data['secciones']), documents: followupObjects(data['documentos']))}: '
+                        '${familyPendingReason(m, professional: professional)}',
+                      ),
                     ),
                 ],
               ],

@@ -167,4 +167,18 @@ const Map<String, String> familiaEnglish = {
   'La modalidad está bloqueada para proteger la solicitud ya enviada.':
       'The mode is locked to protect the request you already sent.',
   'pendiente de implementar': 'not implemented yet',
+  // Mis niños (frente A).
+  'Selecciona la fecha de nacimiento': 'Select the date of birth',
+  'Selecciona el departamento': 'Select the department',
+  'Selecciona el municipio': 'Select the municipality',
+  'Selecciona el sexo': 'Select the sex',
+  'Tutor agregado correctamente': 'Guardian added',
+  'Completa los campos obligatorios, incluida la fecha, el sexo y la ubicación.':
+      'Fill in the required fields, including the date, sex and location.',
+  // Elegir modalidad.
+  '¿Cambiar la modalidad?': 'Change the method?',
+  'Vas a cambiar la forma de completar tu solicitud. Revisa tu avance antes de continuar.':
+      'You are about to change how you complete your request. Review your progress before continuing.',
+  'Sí, cambiar': 'Yes, change',
+  'Actual': 'Current',
 };

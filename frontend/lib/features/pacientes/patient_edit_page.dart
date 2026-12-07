@@ -290,7 +290,7 @@ class _PatientEditPageState extends State<PatientEditPage> {
                 ),
                 if (attempted && birth == null)
                   const Padding(padding: EdgeInsets.only(top: 4, bottom: 6),
-                    child: Text('Selecciona la fecha de nacimiento', style: TextStyle(color: Colors.red))),
+                    child: ContigoText('Selecciona la fecha de nacimiento', style: TextStyle(color: Colors.red))),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: sex,
@@ -318,7 +318,7 @@ class _PatientEditPageState extends State<PatientEditPage> {
                   key: ValueKey('department_${departments.length}'),
                   initialValue: knownDepartment ? department : null,
                   isExpanded: true,
-                  validator: (v) => v == null ? 'Selecciona el departamento' : null,
+                  validator: (v) => v == null ? ContigoLanguage.translate('Selecciona el departamento') : null,
                   decoration: fieldDecoration(
                     'Departamento *',
                     icon: Icons.location_on_outlined,
@@ -342,7 +342,7 @@ class _PatientEditPageState extends State<PatientEditPage> {
                   key: ValueKey('town_${department}_${towns.length}'),
                   initialValue: knownTown ? town : null,
                   isExpanded: true,
-                  validator: (v) => v == null ? 'Selecciona el municipio' : null,
+                  validator: (v) => v == null ? ContigoLanguage.translate('Selecciona el municipio') : null,
                   decoration: fieldDecoration(
                     'Municipio *',
                     icon: Icons.location_on_outlined,
