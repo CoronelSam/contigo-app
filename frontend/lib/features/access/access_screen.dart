@@ -162,12 +162,18 @@ class _AccessScreenState extends State<AccessScreen> {
     );
   }
 
-  Widget primary(String title, VoidCallback? action, {IconData? icon}) =>
+  /// [onImage]: botón blanco con texto vino, para ir encima de una foto.
+  Widget primary(String title, VoidCallback? action,
+          {IconData? icon, bool onImage = false}) =>
       SizedBox(
           width: double.infinity,
           child: ElevatedButton(
             onPressed: loading ? null : action,
             style: ElevatedButton.styleFrom(
+              backgroundColor: onImage ? Colors.white : null,
+              foregroundColor: onImage ? ContigoColors.vino : null,
+              elevation: onImage ? 4 : null,
+              shadowColor: onImage ? Colors.black54 : null,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
@@ -220,7 +226,11 @@ class _AccessScreenState extends State<AccessScreen> {
               Color(0xFFBA2049)
             ],
           ))),
-          SafeArea(child: LayoutBuilder(builder: (context, constraints) {
+          // Sin margen inferior: la foto llega al borde y el botón se separa
+          // del indicador de inicio con su propio relleno.
+          SafeArea(
+              bottom: false,
+              child: LayoutBuilder(builder: (context, constraints) {
             return Column(children: [
               Expanded(
                   flex: 6,
@@ -269,16 +279,29 @@ class _AccessScreenState extends State<AccessScreen> {
                       const IgnorePointer(
                         child: CustomPaint(painter: _WelcomeImageEdgePainter()),
                       ),
+                      // El botón va directo sobre la foto, con un degradado
+                      // oscuro detrás para que se lea, sin franja blanca.
                       Align(
                           alignment: Alignment.bottomCenter,
                           child: Container(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                            decoration: const BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.vertical(
-                                    top: Radius.circular(24))),
+                            width: double.infinity,
+                            padding: EdgeInsets.fromLTRB(
+                                20,
+                                56,
+                                20,
+                                16 + MediaQuery.paddingOf(context).bottom),
+                            decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                  ContigoColors.vinoOscuro.withValues(alpha: 0),
+                                  ContigoColors.vinoOscuro
+                                      .withValues(alpha: 0.85),
+                                ])),
                             child: primary('Comenzar', () => go(1),
-                                icon: Icons.arrow_forward_rounded),
+                                icon: Icons.arrow_forward_rounded,
+                                onImage: true),
                           )),
                     ]),
                   )),
