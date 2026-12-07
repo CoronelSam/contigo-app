@@ -7,10 +7,11 @@ import 'package:uuid/uuid.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
 import '../../core/i18n/family_status.dart';
+import '../../core/i18n/followup_labels.dart';
 import '../familia/widgets/family_prototype_shell.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
-import '../medico/medical_flow.dart' show ProfessionalPage;
+import '../medico/medical_flow.dart' show ProfessionalPage, MedicalFlowPage;
 import '../medico/professional_rules.dart';
 import '../pacientes/family_errors.dart';
 import '../seguimiento/family_followup.dart';
@@ -209,8 +210,8 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
                         color: ContigoColors.vinoOscuro,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
-                Text('$captured ${_tr('enviados para revisión')} · '
-                    '$completed ${_tr('aprobados de')} ${items.length}'),
+                Text('$captured ${captured == 1 ? _tr('documento capturado') : _tr('documentos capturados')} · '
+                    '$completed ${completed == 1 ? _tr('aprobado') : _tr('aprobados')} de ${items.length}'),
                 const SizedBox(height: 5),
                 LinearProgressIndicator(
                     value: items.isEmpty ? 0 : completed / items.length,
@@ -1188,6 +1189,22 @@ class _SubmissionPageState extends State<SubmissionPage> {
   Future<void> _send() async {
     if (_sending || _sent || _data == null) return;
     if (professionalBlocksSubmission(_data)) return;
+    if (!canSubmitRequest(_data?['estado']?.toString())) return;
+    final pending = _maps(_data?['faltantes']);
+    final confirmation = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Enviar a revisión?'),
+        content: Text(pending.isEmpty
+          ? 'Después de enviar no podrás cambiar la información, salvo que el equipo te lo solicite. ¿Deseas enviar?'
+          : 'Tu expediente tiene ${pending.length} requisitos pendientes. El equipo puede recibirlo así y solicitarte información adicional. Después de enviar no podrás editarlo libremente. ¿Deseas enviarlo?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Seguir editando')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Sí, enviar')),
+        ],
+      ),
+    );
+    if (confirmation != true || !mounted) return;
     setState(() {
       _sending = true;
       _error = null;
@@ -1269,7 +1286,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                                   Text(
                                       '${_guardian!['nombres'] ?? ''} ${_guardian!['apellidos'] ?? ''}'),
                                   Text(
-                                      '${_guardian!['parentesco'] ?? ''} · ${_guardian!['telefono'] ?? ''}'),
+                                      '${familyRelationshipLabel(_guardian!['parentesco'])} · ${familyPhoneLabel(_guardian!['telefono'])}'),
                                 ])),
                       ],
                       const SizedBox(height: 16),
@@ -1317,9 +1334,9 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             color: ContigoColors.amarillo,
                             child: Text(
                                 '${_tr('Elementos pendientes')}: ${missing.length}. '
-                                '${_tr('El equipo podrá solicitar información adicional.')}')),
+                                'El servidor permite enviar con pendientes, pero el equipo podrá pedirte información adicional después.')),
                       for (final m in missing)
-                        Text('• ${_tr(followupMissingType(m['tipo']))} ${m['codigo'] ?? ''}: '
+                        Text('• ${familyPendingLabel(m, sections: sections, documents: docs)}: '
                             '${_tr(followupMissingReason(m['motivo']))}'),
                       if (professionalBlocks) ...[
                         const SizedBox(height: 10),
@@ -1369,14 +1386,25 @@ class _SubmissionPageState extends State<SubmissionPage> {
                                     'Faltan datos del profesional de salud. Escribe al Equipo CONTIGO en Mensajes para completarlos.'))),
                       const SizedBox(height: 14),
                       OutlinedButton.icon(
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: _sending || _loading ? null : () async {
+                            final pendingSection = missing.any((m) =>
+                              ['seccion', 'profesional', 'consentimiento'].contains(m['tipo']?.toString()));
+                            if (_data?['modalidad'] == 'app' && pendingSection) {
+                              await Navigator.push(context, MaterialPageRoute(builder: (_) => MedicalFlowPage(
+                                session: widget.session, requestId: widget.requestId, caseCode: code)));
+                            } else {
+                              await Navigator.push(context, MaterialPageRoute(builder: (_) => DocumentsFlowPage(
+                                session: widget.session, requestId: widget.requestId, caseCode: code)));
+                            }
+                            if (mounted) await _load();
+                          },
                           icon: const Icon(Icons.edit_outlined),
-                          label: const ContigoText('Editar información y documentos')),
+                          label: const ContigoText('Completar requisitos pendientes')),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: _sending ? null : () => Navigator.popUntil(context, (route) => route.isFirst),
                           icon: const Icon(Icons.save_outlined),
-                          label: const ContigoText('Conservar borrador y regresar')),
+                          label: const ContigoText('Conservar borrador y salir')),
                       const SizedBox(height: 8),
                       ElevatedButton.icon(
                           onPressed: _sending ||
@@ -1388,6 +1416,10 @@ class _SubmissionPageState extends State<SubmissionPage> {
                               : _send,
                           icon: const Icon(Icons.send_outlined),
                           label: const ContigoText('Enviar a revisión')),
+                      if (missing.isNotEmpty && canSubmitRequest(_data?['estado']?.toString()))
+                        const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text('Puedes enviar el expediente con requisitos pendientes. El equipo podrá solicitarte que los completes.', style: TextStyle(fontSize: 12))),
                       if (!canSubmitRequest(_data?['estado']?.toString()))
                         Padding(
                             padding: const EdgeInsets.only(top: 8),

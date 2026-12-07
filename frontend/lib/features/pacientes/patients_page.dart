@@ -12,6 +12,7 @@ import '../solicitudes/new_request_page.dart';
 import '../solicitudes/request_lifecycle.dart';
 import 'patient_detail_page.dart';
 import 'selected_patient_store.dart';
+import 'guardian_rules.dart';
 import '../solicitudes/open_request_repository.dart';
 
 class PatientsPage extends StatefulWidget {
@@ -129,10 +130,8 @@ class _PatientsPageState extends State<PatientsPage> {
                 builder: (_) => GuardianForm(
                     session: widget.session, patientId: id, childName: name)));
       } else {
-        final latest = patient['ultimaSolicitud'] is Map
-            ? Map<String, dynamic>.from(patient['ultimaSolicitud'] as Map)
-            : (await OpenRequestRepository(widget.session).forPatient(id) ??
-                <String, dynamic>{});
+        final latest = await OpenRequestRepository(widget.session).forPatient(id) ??
+            <String, dynamic>{};
         if (!mounted) return;
         // El servidor permite una solicitud nueva después de cerrar la anterior.
         // Reutilizar siempre ultimaSolicitud impedía iniciar nuevos expedientes.
@@ -397,14 +396,20 @@ class _PatientFormState extends State<PatientForm> {
   final mother = TextEditingController();
   final address = TextEditingController();
   DateTime? birth;
-  String sex = 'femenino';
+  String? sex;
   String? department, town, error;
   List<Map<String, dynamic>> departments = [], towns = [];
   bool saving = false, loadingTowns = false, loadingDepartments = false;
+  bool attempted = false;
 
   @override
   void initState() {
     super.initState();
+    for (final controller in [names, father, mother, address]) {
+      controller.addListener(() {
+        if (error != null && mounted) setState(() => error = null);
+      });
+    }
     _departments();
   }
 
@@ -466,10 +471,11 @@ class _PatientFormState extends State<PatientForm> {
     if (saving || loadingDepartments || loadingTowns || departments.isEmpty) {
       return;
     }
-    if (!form.currentState!.validate()) return;
-    if (birth == null || department == null || town == null) {
+    setState(() => attempted = true);
+    final formValid = form.currentState!.validate();
+    if (!formValid || sex == null || birth == null || department == null || town == null) {
       setState(() => error = ContigoLanguage.translate(
-          'Selecciona fecha de nacimiento, departamento y municipio.'));
+          'Completa los campos obligatorios, incluida la fecha, el sexo y la ubicación.'));
       return;
     }
     setState(() {
@@ -482,7 +488,7 @@ class _PatientFormState extends State<PatientForm> {
         'apellidoPaterno': father.text.trim(),
         'apellidoMaterno': mother.text.trim(),
         'fechaNacimiento': _date(birth!),
-        'sexo': sex,
+        'sexo': sex!,
         'departamentoCodigo': department,
         'municipioCodigo': town,
         'direccion': address.text.trim(),
@@ -546,6 +552,7 @@ class _PatientFormState extends State<PatientForm> {
         child: ListView(padding: const EdgeInsets.all(18), children: [
           Form(
               key: form,
+              autovalidateMode: attempted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
               child: Column(children: [
                 _field(names, 'Nombres *'),
                 _field(father, 'Apellido paterno *'),
@@ -564,12 +571,15 @@ class _PatientFormState extends State<PatientForm> {
                         context: context,
                         initialDate: birth ?? DateTime(now.year - 8),
                         firstDate: DateTime(1900),
-                        lastDate: now);
+                        lastDate: now, cancelText: 'Cancelar', confirmText: 'Aceptar');
                     if (picked != null && mounted) {
-                      setState(() => birth = picked);
+                      setState(() { birth = picked; error = null; });
                     }
                   },
                 )),
+                if (attempted && birth == null) const Padding(
+                  padding: EdgeInsets.only(top: 4, bottom: 6),
+                  child: Text('Selecciona la fecha de nacimiento', style: TextStyle(color: Colors.red))),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                     initialValue: sex,
@@ -581,8 +591,9 @@ class _PatientFormState extends State<PatientForm> {
                       DropdownMenuItem(
                           value: 'masculino', child: ContigoText('Masculino')),
                     ],
+                    validator: (v) => v == null ? 'Selecciona el sexo' : null,
                     onChanged: (v) {
-                      if (v != null) setState(() => sex = v);
+                      if (v != null) setState(() { sex = v; error = null; });
                     }),
                 const SizedBox(height: 12),
                 if (loadingDepartments) const LinearProgressIndicator(),
@@ -605,6 +616,7 @@ class _PatientFormState extends State<PatientForm> {
                             value: d['codigo'].toString(),
                             child: ContigoText(d['nombre'].toString()))
                     ],
+                    validator: (v) => v == null ? 'Selecciona el departamento' : null,
                     onChanged: loadingDepartments
                         ? null
                         : (v) {
@@ -632,12 +644,13 @@ class _PatientFormState extends State<PatientForm> {
                             value: m['codigo'].toString(),
                             child: ContigoText(m['nombre'].toString()))
                     ],
-                    onChanged:
-                        loadingTowns ? null : (v) => setState(() => town = v)),
+                    validator: (v) => v == null ? 'Selecciona el municipio' : null,
+                    onChanged: loadingTowns ? null : (v) => setState(() { town = v; error = null; })),
                 const SizedBox(height: 12),
                 FamilyInput(
                     controller: address,
-                    hint: 'Dirección *',
+                    hint: 'Dirección (opcional)',
+                    requiredField: false,
                     icon: Icons.home_outlined),
               ])),
           if (error != null) ErrorNotice(error!),
@@ -704,7 +717,7 @@ class _GuardianFormState extends State<GuardianForm> {
     });
     try {
       final profile = await widget.session.api.get('/me');
-      final catalog = await widget.session.api.get('/catalogos/parentesco');
+      final catalog = await widget.session.api.get('/catalogos/parentesco?idioma=${ContigoLanguage.current.value}');
       if (!mounted) return;
       names.text = profile['nombres']?.toString() ?? '';
       surnames.text = profile['apellidos']?.toString() ?? '';
@@ -736,7 +749,7 @@ class _GuardianFormState extends State<GuardianForm> {
                               ? Icons.home_outlined
                               : Icons.person_outline),
               inputFormatters: controller == phone
-                  ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9+]'))]
+                  ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ .()-]'))]
                   : null,
               validator: (v) {
                 final value = v?.trim() ?? '';
@@ -745,7 +758,7 @@ class _GuardianFormState extends State<GuardianForm> {
                 }
                 if (controller == phone &&
                     value.isNotEmpty &&
-                    !RegExp(r'^(\+504)?[0-9]{8}$').hasMatch(value)) {
+                    validateGuardianPhone(value) != null) {
                   return ContigoLanguage.translate(
                       'Ingresa ocho dígitos (opcional +504)');
                 }
@@ -776,7 +789,7 @@ class _GuardianFormState extends State<GuardianForm> {
         'nombres': names.text.trim(),
         'apellidos': surnames.text.trim(),
         'parentesco': relationship,
-        'telefono': phone.text.trim(),
+        'telefono': normalizeGuardianPhone(phone.text),
         'correo': email.text.trim(),
         'direccion': address.text.trim(),
         'esResponsableLegal': true,
@@ -814,6 +827,7 @@ class _GuardianFormState extends State<GuardianForm> {
           const SizedBox(height: 8),
           Form(
               key: form,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               child: Column(children: [
                 _entry(names, 'Nombres *'),
                 _entry(surnames, 'Apellidos *'),
@@ -837,19 +851,19 @@ class _GuardianFormState extends State<GuardianForm> {
                     ],
                     onChanged: loadingRelationships
                         ? null
-                        : (v) => setState(() => relationship = v)),
+                        : (v) => setState(() { relationship = v; error = null; })),
                 const SizedBox(height: 12),
                 _entry(phone, 'Teléfono (+504) *',
                     keyboard: TextInputType.phone),
                 _entry(email, 'Correo electrónico *',
                     keyboard: TextInputType.emailAddress),
-                _entry(address, 'Dirección *'),
+                _entry(address, 'Dirección (opcional)', mandatory: false),
               ])),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             value: confirmLegal,
-            onChanged: (v) => setState(() => confirmLegal = v ?? false),
+            onChanged: (v) => setState(() { confirmLegal = v ?? false; error = null; }),
             title: const ContigoText(
                 'Confirmo que soy responsable legal del niño o niña.'),
           ),
@@ -923,7 +937,7 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
       error = null;
     });
     try {
-      final result = await widget.session.api.get('/catalogos/parentesco');
+      final result = await widget.session.api.get('/catalogos/parentesco?idioma=${ContigoLanguage.current.value}');
       if (!mounted) return;
       setState(() => relationships = (result as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
@@ -977,7 +991,7 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
         'nombres': names.text.trim(),
         'apellidos': surnames.text.trim(),
         'parentesco': relationship,
-        'telefono': phone.text.trim(),
+        'telefono': normalizeGuardianPhone(phone.text),
         'correo': email.text.trim(),
         'direccion': address.text.trim(),
         'esResponsableLegal': additionalLegal,
@@ -1003,6 +1017,7 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
           const SizedBox(height: 12),
           Form(
               key: form,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               child: Column(children: [
                 FamilyInput(
                     controller: names,
@@ -1033,18 +1048,14 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
                     ],
                     onChanged: busy || loadingRelationships
                         ? null
-                        : (v) => setState(() => relationship = v)),
+                        : (v) => setState(() { relationship = v; error = null; })),
                 const SizedBox(height: 10),
                 FamilyInput(
                     controller: phone,
                     hint: 'Teléfono (+504) *',
                     icon: Icons.phone_outlined,
                     keyboard: TextInputType.phone,
-                    validator: (v) =>
-                        RegExp(r'^(\+504)?[0-9]{8}$').hasMatch(v?.trim() ?? '')
-                            ? null
-                            : ContigoLanguage.translate(
-                                'Ingresa un teléfono válido')),
+                    validator: validateGuardianPhone),
                 FamilyInput(
                     controller: email,
                     hint: 'Correo electrónico *',
@@ -1056,7 +1067,8 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
                         : ContigoLanguage.translate('Correo inválido')),
                 FamilyInput(
                     controller: address,
-                    hint: 'Dirección *',
+                    hint: 'Dirección (opcional)',
+                    requiredField: false,
                     icon: Icons.home_outlined),
               ])),
           CheckboxListTile(
@@ -1065,7 +1077,7 @@ class _SecondaryGuardianPageState extends State<SecondaryGuardianPage> {
             value: additionalLegal,
             onChanged: busy
                 ? null
-                : (value) => setState(() => additionalLegal = value ?? false),
+                : (value) => setState(() { additionalLegal = value ?? false; error = null; }),
             title: const ContigoText(
                 'Confirmo que este tutor también es responsable legal del niño o niña.'),
           ),

@@ -15,7 +15,7 @@ class FamilyPrototypeShell extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.white,
         appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(83),
+          preferredSize: const Size.fromHeight(112),
           child: ClipPath(
             clipper: _TopWave(),
             child: Container(
@@ -41,10 +41,10 @@ class FamilyPrototypeShell extends StatelessWidget {
                     Expanded(
                         child: ContigoText(title,
                             textAlign: TextAlign.center,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 19,
+                                fontSize: 18,
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800))),
                     const SizedBox(width: 48),
@@ -138,7 +138,7 @@ class FamilyInput extends StatelessWidget {
                   ? ContigoLanguage.translate('Campo obligatorio')
                   : null,
           decoration: InputDecoration(
-            hintText: ContigoLanguage.translate(hint),
+            labelText: ContigoLanguage.translate(hint),
             isDense: true,
             prefixIcon: Icon(icon, color: const Color(0xFF55515A), size: 20),
             fillColor: Colors.white,

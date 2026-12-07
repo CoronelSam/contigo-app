@@ -136,6 +136,17 @@ class _NewRequestPageState extends State<NewRequestPage> {
       return;
     }
     if (!canEdit) return;
+    if (loadedMode != null && loadedMode != selected) {
+      final change = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('¿Cambiar la modalidad?'),
+        content: const Text('Vas a cambiar la forma de completar tu solicitud. Revisa tu avance antes de continuar.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sí, cambiar')),
+        ],
+      ));
+      if (change != true || !mounted) { setState(() => selected = loadedMode); return; }
+    }
     setState(() {
       saving = true;
       error = null;
@@ -235,7 +246,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
                           color: ContigoColors.vino,
                           fontWeight: FontWeight.w700)),
                 ],
-                if (!canEdit) ...[
+                if (!loading && !canEdit) ...[
                   const SizedBox(height: 16),
                   _hint(
                       '${ContigoLanguage.translate('Tu expediente está en estado')} '
@@ -331,7 +342,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
                     await _continueFlow();
                     return;
                   }
-                  setState(() => selected = value);
+                  setState(() { selected = value; error = null; });
                   await _choose();
                 },
           child: Container(
@@ -355,7 +366,10 @@ class _NewRequestPageState extends State<NewRequestPage> {
                       ContigoText(description,
                           style: const TextStyle(fontSize: 12)),
                     ])),
-                const Icon(Icons.chevron_right_rounded),
+                if (loadedMode == value) Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Column(children: [const Icon(Icons.check_circle, color: ContigoColors.verde), Text(ContigoLanguage.current.value == 'en' ? 'Current' : 'Actual', style: const TextStyle(fontSize: 11))]))
+                else const Icon(Icons.chevron_right_rounded),
               ])),
         ),
       );

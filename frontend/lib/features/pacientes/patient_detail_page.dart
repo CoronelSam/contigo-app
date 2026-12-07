@@ -210,8 +210,8 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
         '/pacientes/${widget.patientId}/tutores/${guardian['id']}',
       );
       if (!mounted) return;
-      showMessage(context, 'Tutor quitado');
       await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tutor quitado'), behavior: SnackBarBehavior.floating, margin: EdgeInsets.only(bottom: 70, left: 16, right: 16), duration: Duration(seconds: 2)));
     } catch (e) {
       if (mounted) setState(() => error = guardianErrorText(e));
     } finally {
@@ -231,7 +231,10 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
         ),
       ),
     );
-    if (saved == true && mounted) await _load();
+    if (saved == true && mounted) {
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tutor agregado correctamente'), behavior: SnackBarBehavior.floating, margin: EdgeInsets.only(bottom: 70, left: 16, right: 16), duration: Duration(seconds: 2)));
+    }
   }
 
   Future<void> _openRequest() async {

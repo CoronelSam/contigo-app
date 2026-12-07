@@ -108,6 +108,7 @@ class _PatientEditPageState extends State<PatientEditPage> {
   bool saving = false, locked = false;
   bool loadingDepartments = false, loadingTowns = false;
   String? error;
+  bool attempted = false;
 
   static String? _nonEmpty(Object? value) {
     final text = _text(value);
@@ -117,9 +118,16 @@ class _PatientEditPageState extends State<PatientEditPage> {
   @override
   void initState() {
     super.initState();
+    for (final c in [names, father, mother, address]) {
+      c.addListener(_clearError);
+    }
     _departments();
     final code = department;
     if (code != null) _towns(code, keepTown: true);
+  }
+
+  void _clearError() {
+    if (error != null && mounted) setState(() => error = null);
   }
 
   @override
@@ -157,7 +165,7 @@ class _PatientEditPageState extends State<PatientEditPage> {
       final result = await widget.session.api.get(
         '/catalogos/departamentos/$code/municipios',
       );
-      if (mounted && department == code) setState(() => towns = _list(result));
+      if (mounted && department == code) setState(() { towns = _list(result); error = null; });
     } catch (e) {
       if (mounted) setState(() => error = patientEditErrorText(e));
     } finally {
@@ -172,12 +180,15 @@ class _PatientEditPageState extends State<PatientEditPage> {
       initialDate: birth ?? DateTime(now.year - 8),
       firstDate: DateTime(1900),
       lastDate: now,
+      cancelText: 'Cancelar',
+      confirmText: 'Aceptar',
     );
-    if (picked != null && mounted) setState(() => birth = picked);
+    if (picked != null && mounted) setState(() { birth = picked; error = null; });
   }
 
   Future<void> _save() async {
     if (saving || locked) return;
+    setState(() => attempted = true);
     if (!(form.currentState?.validate() ?? false)) return;
     if (birth == null || department == null || town == null) {
       setState(
@@ -259,6 +270,7 @@ class _PatientEditPageState extends State<PatientEditPage> {
         children: [
           Form(
             key: form,
+            autovalidateMode: attempted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
             child: Column(
               children: [
                 _field(names, 'Nombres *'),
@@ -276,6 +288,9 @@ class _PatientEditPageState extends State<PatientEditPage> {
                     onTap: _pickBirth,
                   ),
                 ),
+                if (attempted && birth == null)
+                  const Padding(padding: EdgeInsets.only(top: 4, bottom: 6),
+                    child: Text('Selecciona la fecha de nacimiento', style: TextStyle(color: Colors.red))),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: sex,
@@ -294,7 +309,7 @@ class _PatientEditPageState extends State<PatientEditPage> {
                   onChanged: locked
                       ? null
                       : (v) {
-                          if (v != null) setState(() => sex = v);
+                          if (v != null) setState(() { sex = v; error = null; });
                         },
                 ),
                 const SizedBox(height: 12),
@@ -303,6 +318,7 @@ class _PatientEditPageState extends State<PatientEditPage> {
                   key: ValueKey('department_${departments.length}'),
                   initialValue: knownDepartment ? department : null,
                   isExpanded: true,
+                  validator: (v) => v == null ? 'Selecciona el departamento' : null,
                   decoration: fieldDecoration(
                     'Departamento *',
                     icon: Icons.location_on_outlined,
@@ -326,6 +342,7 @@ class _PatientEditPageState extends State<PatientEditPage> {
                   key: ValueKey('town_${department}_${towns.length}'),
                   initialValue: knownTown ? town : null,
                   isExpanded: true,
+                  validator: (v) => v == null ? 'Selecciona el municipio' : null,
                   decoration: fieldDecoration(
                     'Municipio *',
                     icon: Icons.location_on_outlined,
@@ -339,10 +356,10 @@ class _PatientEditPageState extends State<PatientEditPage> {
                   ],
                   onChanged: locked || loadingTowns
                       ? null
-                      : (v) => setState(() => town = v),
+                      : (v) => setState(() { town = v; error = null; }),
                 ),
                 const SizedBox(height: 12),
-                _field(address, 'Dirección *', icon: Icons.home_outlined),
+                _field(address, 'Dirección (opcional)', requiredField: false, icon: Icons.home_outlined),
               ],
             ),
           ),

@@ -1,0 +1,63 @@
+import 'contigo_language.dart';
+
+/// Etiquetas visibles de los requisitos pendientes. Los códigos del backend
+/// nunca deben mostrarse literalmente a las familias.
+String familyPendingLabel(Map<String, dynamic> pending, {
+  List<Map<String, dynamic>> sections = const [],
+  List<Map<String, dynamic>> documents = const [],
+  String? language,
+}) {
+  final english = (language ?? ContigoLanguage.current.value) == 'en';
+  final code = (pending['codigo'] ?? '').toString();
+  final type = (pending['tipo'] ?? '').toString().toLowerCase();
+  final matches = type.contains('document') ? documents : sections;
+  String? title;
+  for (final entry in matches) {
+    if (entry['codigo']?.toString() == code || entry['tipoDocumentoCodigo']?.toString() == code || entry['tipoDocumentoId']?.toString() == code) {
+      title = (entry['titulo'] ?? entry['nombre'] ?? entry['etiqueta'])?.toString();
+      break;
+    }
+  }
+  const es = {
+    'antecedentes_medicos': 'Antecedentes médicos',
+    'informacion_medica': 'Información médica',
+    'embarazo_nacimiento': 'Embarazo y nacimiento',
+    'crecimiento_movilidad': 'Crecimiento y movilidad',
+    'medicamentos_alergias': 'Medicamentos y alergias',
+    'educacion': 'Educación',
+    'profesional_salud': 'Profesional de salud',
+    'consentimientos': 'Consentimientos',
+    'fotos_condicion': 'Fotografías de la condición',
+  };
+  const en = {
+    'antecedentes_medicos': 'Medical history',
+    'informacion_medica': 'Medical information',
+    'embarazo_nacimiento': 'Pregnancy and birth',
+    'crecimiento_movilidad': 'Growth and mobility',
+    'medicamentos_alergias': 'Medications and allergies',
+    'educacion': 'Education',
+    'profesional_salud': 'Healthcare professional',
+    'consentimientos': 'Consents',
+    'fotos_condicion': 'Condition photographs',
+  };
+  title ??= (english ? en : es)[code];
+  if (title == null || title.trim().isEmpty) {
+    return english ? 'Pending requirement' : 'Requisito pendiente';
+  }
+  return title;
+}
+
+String familyRelationshipLabel(Object? value, {String? language}) {
+  final english = (language ?? ContigoLanguage.current.value) == 'en';
+  const es = {'madre': 'Madre', 'padre': 'Padre', 'abuela': 'Abuela', 'abuelo': 'Abuelo', 'tutor': 'Tutor', 'tutor_legal': 'Tutor legal', 'otro': 'Otro familiar'};
+  const en = {'madre': 'Mother', 'padre': 'Father', 'abuela': 'Grandmother', 'abuelo': 'Grandfather', 'tutor': 'Guardian', 'tutor_legal': 'Legal guardian', 'otro': 'Other relative'};
+  final code = (value ?? '').toString().toLowerCase().trim();
+  return (english ? en : es)[code] ?? (english ? 'Guardian' : 'Responsable');
+}
+
+String familyPhoneLabel(Object? phone) {
+  final clean = (phone ?? '').toString().replaceAll(RegExp(r'[^0-9]'), '');
+  final digits = clean.startsWith('504') && clean.length == 11 ? clean.substring(3) : clean;
+  if (digits.length == 8) return '+504 ${digits.substring(0,4)}-${digits.substring(4)}';
+  return (phone ?? '').toString();
+}
