@@ -8,6 +8,7 @@ import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/family_prototype_shell.dart';
 import 'guardian_rules.dart';
+import 'patient_edit_page.dart';
 import 'patient_photo.dart';
 import 'patients_page.dart' show SecondaryGuardianPage;
 
@@ -147,6 +148,21 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
     );
     if (saved == true && mounted) {
       showMessage(context, 'Datos del tutor actualizados');
+      await _load();
+    }
+  }
+
+  Future<void> _editPatient() async {
+    final data = patient;
+    if (data == null || busy) return;
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PatientEditPage(session: widget.session, patient: data),
+      ),
+    );
+    if (saved == true && mounted) {
+      showMessage(context, 'Datos del niño o niña actualizados');
       await _load();
     }
   }
@@ -345,15 +361,26 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                   if (place.isNotEmpty)
                     Text(place, textAlign: TextAlign.center),
                   const SizedBox(height: 8),
-                  Center(
-                    child: OutlinedButton.icon(
-                      key: const ValueKey('change_photo'),
-                      onPressed: busy || data == null ? null : _changePhoto,
-                      icon: const Icon(Icons.add_a_photo_outlined),
-                      label: ContigoText(
-                        hasPhoto ? 'Cambiar foto' : 'Agregar foto',
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const ValueKey('edit_patient'),
+                        onPressed: busy || data == null ? null : _editPatient,
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const ContigoText('Editar datos'),
                       ),
-                    ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('change_photo'),
+                        onPressed: busy || data == null ? null : _changePhoto,
+                        icon: const Icon(Icons.add_a_photo_outlined),
+                        label: ContigoText(
+                          hasPhoto ? 'Cambiar foto' : 'Agregar foto',
+                        ),
+                      ),
+                    ],
                   ),
                   const ContigoText(
                     'Solo tu familia y el equipo que atiende el caso pueden ver esta foto.',

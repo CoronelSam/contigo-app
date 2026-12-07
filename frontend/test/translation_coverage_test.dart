@@ -21,6 +21,7 @@ const _screens = [
   'lib/features/coordinador/coordinator_honduras_page.dart',
   'lib/features/coordinador/coordinator_assignment_page.dart',
   'lib/features/coordinador/coordinator_corrections.dart',
+  'lib/features/pacientes/patient_edit_page.dart',
 ];
 
 /// Uno o varios literales seguidos ('a' 'b'), unidos como los une Dart.

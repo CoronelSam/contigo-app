@@ -152,4 +152,11 @@ const Map<String, String> familiaEnglish = {
       'The document pages changed. Refresh the screen and try again.',
   'No encontramos este documento. Actualiza la pantalla e inténtalo de nuevo.':
       'We could not find this document. Refresh the screen and try again.',
+  'Editar datos': 'Edit details',
+  'Editar datos del niño o niña': 'Edit child details',
+  'Datos del niño o niña actualizados': 'Child details updated',
+  'Los datos de este niño o niña ya están en revisión y no se pueden cambiar desde la app. Si hay que corregir algo, escribe al Equipo CONTIGO en Mensajes.':
+      'This child’s details are already under review and cannot be changed in the app. If something needs correcting, write to the CONTIGO Team in Messages.',
+  'No encontramos a este niño o niña. Actualiza la pantalla e inténtalo de nuevo.':
+      'We could not find this child. Refresh the screen and try again.',
 };
