@@ -4,6 +4,7 @@ import '../../core/auth/session.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+import 'admin_config_values.dart';
 
 /// Complemento de la pantalla 54: administra los ítems bilingües de los catálogos existentes.
 class AdminCatalogItemsPage extends StatefulWidget {
@@ -16,6 +17,10 @@ class AdminCatalogItemsPage extends StatefulWidget {
 class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
   late Future<dynamic> future;
   String filter = '';
+
+  /// Tipos de catálogo conocidos, tomados de la lista completa de ítems.
+  /// La API no tiene una ruta propia para listarlos.
+  List<String> types = const [];
   @override
   void initState() {
     super.initState();
@@ -23,8 +28,22 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
   }
 
   void _reload() {
-    future = widget.session.api.get(
+    final request = widget.session.api.get(
         '/admin/catalogos${filter.isEmpty ? '' : '?tipo=${Uri.encodeQueryComponent(filter)}'}');
+    future = request;
+    if (filter.isEmpty) {
+      request.then((data) {
+        if (!mounted || data is! List) return;
+        final found = data
+            .whereType<Map>()
+            .map((row) => row['tipo']?.toString() ?? '')
+            .where((t) => t.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+        setState(() => types = found);
+      }, onError: (_) {});
+    }
     if (mounted) setState(() {});
   }
 
@@ -43,9 +62,9 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
         text: jsonEncode(existing?['metadatos'] ?? <String, dynamic>{}));
     bool enabled = existing?['activo'] != false;
     bool saving = false;
-    try {
-      await showDialog<void>(
+    await showDialogDisposing<void>(
           context: context,
+          controllers: [kind, code, es, en, order, metadata],
           builder: (dialog) => StatefulBuilder(
               builder: (context, update) => AlertDialog(
                     title: Text(create ? 'Agregar ítem' : 'Editar ítem'),
@@ -57,24 +76,29 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                           enabled: create,
                           decoration: const InputDecoration(
                               labelText: 'Catálogo existente (tipo)')),
+                      const SizedBox(height: 12),
                       TextField(
                           controller: code,
                           enabled: create,
                           decoration:
                               const InputDecoration(labelText: 'Código')),
+                      const SizedBox(height: 12),
                       TextField(
                           controller: es,
                           decoration: const InputDecoration(
                               labelText: 'Etiqueta en español')),
+                      const SizedBox(height: 12),
                       TextField(
                           controller: en,
                           decoration: const InputDecoration(
                               labelText: 'Etiqueta en inglés')),
+                      const SizedBox(height: 12),
                       TextField(
                           controller: order,
                           keyboardType: TextInputType.number,
                           decoration:
                               const InputDecoration(labelText: 'Orden')),
+                      const SizedBox(height: 12),
                       TextField(
                           controller: metadata,
                           maxLines: 3,
@@ -154,11 +178,6 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                           child: const Text('Guardar')),
                     ],
                   )));
-    } finally {
-      for (final c in [kind, code, es, en, order, metadata]) {
-        c.dispose();
-      }
-    }
   }
 
   @override
@@ -176,11 +195,24 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(
-                    child: TextField(
+                    child: DropdownButtonFormField<String>(
+                        // Se reconstruye cuando llegan los tipos para mostrar la selección.
+                        key: ValueKey(types.length),
+                        initialValue: filter,
+                        isExpanded: true,
                         decoration: const InputDecoration(
-                            labelText: 'Filtrar por tipo de catálogo'),
-                        onSubmitted: (value) {
-                          filter = value.trim();
+                            labelText: 'Tipo de catálogo'),
+                        items: [
+                          const DropdownMenuItem(
+                              value: '', child: Text('Todos')),
+                          ...{...types, if (filter.isNotEmpty) filter}.map(
+                              (t) => DropdownMenuItem(
+                                  value: t,
+                                  child: Text(_catalogTypeLabel(t),
+                                      overflow: TextOverflow.ellipsis))),
+                        ],
+                        onChanged: (value) {
+                          filter = value ?? '';
                           _reload();
                         })),
                 IconButton(
@@ -235,10 +267,22 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                                         row['codigo']?.toString() ??
                                         'Ítem'),
                                     subtitle: Text(
-                                        '${row['tipo']} · ${row['codigo']} · ${row['activo'] == false ? 'Inactivo' : 'Activo'}'),
+                                        '${_catalogTypeLabel('${row['tipo'] ?? ''}')} · ${row['codigo']} · ${row['activo'] == false ? 'Inactivo' : 'Activo'}'),
                                     trailing: const Icon(Icons.edit_outlined),
                                     onTap: () => _edit(row)))),
                           ]));
                 })),
       ]));
 }
+
+/// Nombre legible de los tipos de catálogo conocidos; los demás muestran su código.
+String _catalogTypeLabel(String code) => switch (code) {
+      'ayuda_tecnica' => 'Ayuda técnica',
+      'condicion_medica' => 'Condición médica',
+      'especialidad_medica' => 'Especialidad médica',
+      'grado_escolar' => 'Grado escolar',
+      'parentesco' => 'Parentesco',
+      'terapia' => 'Terapia',
+      'tipo_atencion' => 'Tipo de atención',
+      _ => adminCodeLabel(code),
+    };

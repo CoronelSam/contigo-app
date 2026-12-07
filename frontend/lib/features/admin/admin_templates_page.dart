@@ -65,8 +65,9 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
     final order = TextEditingController(text: '${row['orden'] ?? 0}');
     var active = row['activa'] == true;
     try {
-      final changed = await showDialog<bool>(
+      final changed = await showDialogDisposing<bool>(
           context: context,
+          controllers: [name, order],
           builder: (dialog) => StatefulBuilder(
                 builder: (context, change) => AlertDialog(
                   title: const Text('Editar plantilla oficial'),
@@ -120,8 +121,6 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
     } finally {
-      name.dispose();
-      order.dispose();
       if (mounted) setState(() => busy = false);
     }
   }
@@ -137,9 +136,9 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
     String method = 'campo';
     PlatformFile? pdf;
     bool sending = false;
-    try {
-      await showDialog<void>(
+    await showDialogDisposing<void>(
           context: context,
+          controllers: [code, name, version, order, mappings, zones],
           builder: (dialog) => StatefulBuilder(
               builder: (context, update) => AlertDialog(
                     title: const Text('Registrar versión oficial'),
@@ -306,11 +305,6 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                           child: const Text('Registrar')),
                     ],
                   )));
-    } finally {
-      for (final c in [code, name, version, order, mappings, zones]) {
-        c.dispose();
-      }
-    }
   }
 
   Future<void> _sendTemplate(PlatformFile pdf, Map<String, String> fields,
@@ -458,7 +452,7 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                                       row['codigo']?.toString() ??
                                       'Plantilla'),
                                   subtitle: Text(
-                                      'Versión ${row['version']} · ${row['paquete'] ?? 'Sin paquete'} · ${row['activa'] == true ? 'Activa' : 'Inactiva'}'),
+                                      'Versión ${row['version']} · ${_packageLabel(row['paquete'])} · ${row['activa'] == true ? 'Activa' : 'Inactiva'}'),
                                   trailing: PopupMenuButton<String>(
                                       onSelected: (choice) {
                                         if (choice == 'abrir') _openPdf(row);
@@ -479,3 +473,12 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                 })),
       ]));
 }
+
+/// Nombre legible del código de paquete que devuelve la API.
+String _packageLabel(dynamic code) => switch (code?.toString()) {
+      null || '' => 'Sin paquete',
+      'MEXICO' => 'México',
+      'INTERNACIONAL' => 'Internacional',
+      'HONDURAS' => 'Honduras',
+      final other => other,
+    };

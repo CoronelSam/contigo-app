@@ -581,11 +581,15 @@ class ContigoWaveHeader extends StatelessWidget {
           )),
           padding: const EdgeInsets.fromLTRB(8, 4, 18, 22),
           child: Row(children: [
-            IconButton(
-                tooltip: 'Volver',
-                onPressed: onBack ?? () => Navigator.maybePop(context),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                    color: Colors.white)),
+            // Sin flecha cuando no hay a dónde volver (p. ej., una pestaña del inicio).
+            if (onBack != null || (ModalRoute.of(context)?.canPop ?? false))
+              IconButton(
+                  tooltip: 'Volver',
+                  onPressed: onBack ?? () => Navigator.maybePop(context),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                      color: Colors.white))
+            else
+              const SizedBox(width: 48),
             Expanded(
                 child: ContigoText(title,
                     textAlign: TextAlign.center,

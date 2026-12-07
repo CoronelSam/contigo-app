@@ -513,7 +513,38 @@ String adminConfigPreview(
       if (valor is! List || valor.isEmpty) return tr('Ninguno');
       return valor.map((v) => tr(adminCodeLabel('$v'))).join(', ');
     case AdminConfigKind.json:
+      final resumen = _resumenJson(spec.clave, valor, tr);
+      if (resumen != null) return resumen;
       final texto = jsonEncode(valor);
       return texto.length > 90 ? '${texto.substring(0, 90)}…' : texto;
   }
+}
+
+/// Resumen legible de las claves JSON que ve la familia, en lugar del JSON crudo.
+String? _resumenJson(String clave, dynamic valor, String Function(String) tr) {
+  if (valor is! Map) return null;
+  switch (clave) {
+    case 'ayuda.articulos':
+      String cuenta(String idioma, String nombre) {
+        final lista = valor[idioma];
+        final n = lista is List ? lista.length : 0;
+        return '$n ${tr(n == 1 ? 'artículo en $nombre' : 'artículos en $nombre')}';
+      }
+      return '${cuenta('es', 'español')}, ${cuenta('en', 'inglés')}';
+    case 'contactos.oficiales':
+      final partes = [valor['organizacion'], valor['telefono'], valor['correo']]
+          .where((v) => v != null && '$v'.trim().isNotEmpty)
+          .map((v) => '$v')
+          .toList();
+      return partes.isEmpty ? tr('Sin contactos') : partes.join(' · ');
+  }
+  // Mapas de código a código (p. ej., sección → consentimiento): etiqueta: etiqueta.
+  if (valor.isNotEmpty && valor.values.every((v) => v is String)) {
+    final texto = valor.entries
+        .map((e) =>
+            '${tr(adminCodeLabel('${e.key}'))}: ${tr(adminCodeLabel('${e.value}'))}')
+        .join('; ');
+    return texto.length > 120 ? '${texto.substring(0, 120)}…' : texto;
+  }
+  return null;
 }

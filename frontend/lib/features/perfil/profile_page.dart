@@ -340,9 +340,7 @@ class _ProfilePageState extends State<ProfilePage> {
         backgroundColor: Colors.white,
         body: SafeArea(
             child: Column(children: [
-          ContigoWaveHeader(
-              title: 'Perfil y configuración',
-              onBack: () => Navigator.maybePop(context)),
+          const ContigoWaveHeader(title: 'Perfil y configuración'),
           Expanded(
               child: Stack(children: [
             const Positioned.fill(

@@ -42,6 +42,17 @@ class AdminHomePage extends StatefulWidget {
 
 class _AdminHomePageState extends State<AdminHomePage> {
   late Future<dynamic> _summary;
+
+  /// Pestaña visible de la barra inferior: 0 Inicio, 1 Usuarios, 2 Catálogos, 3 Reportes.
+  int _tab = 0;
+
+  /// Las pestañas se construyen la primera vez que se abren y luego se conservan.
+  final Set<int> _opened = {0};
+
+  void _goTo(int tab) => setState(() {
+        _tab = tab;
+        _opened.add(tab);
+      });
   @override
   void initState() {
     super.initState();
@@ -61,32 +72,70 @@ class _AdminHomePageState extends State<AdminHomePage> {
               onTap: onTap,
               borderRadius: BorderRadius.circular(16),
               child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(icon, color: ContigoColors.vino, size: 30),
+                        Icon(icon, color: ContigoColors.vino, size: 28),
                         const SizedBox(height: 6),
-                        Text(label,
-                            textAlign: TextAlign.center,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 7),
-                        Text(value,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                fontSize: 25,
-                                fontWeight: FontWeight.bold,
-                                color: ContigoColors.vino)),
+                        Flexible(
+                            child: ContigoText(label,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700))),
+                        const SizedBox(height: 6),
+                        FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(value,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                    fontSize: 25,
+                                    fontWeight: FontWeight.bold,
+                                    color: ContigoColors.vino))),
                       ]))));
 
   @override
   Widget build(BuildContext context) {
-    final pages = <Widget>[
-      RealAdminUsersPage(session: widget.session),
-      AdminCatalogsPage(session: widget.session),
-      RealAdminReportsPage(session: widget.session),
+    final tabs = <Widget Function()>[
+      _panel,
+      () => RealAdminUsersPage(session: widget.session),
+      () => AdminCatalogsPage(session: widget.session),
+      () => RealAdminReportsPage(session: widget.session),
     ];
+    return Scaffold(
+      body: IndexedStack(index: _tab, children: [
+        for (var i = 0; i < tabs.length; i++)
+          _opened.contains(i) ? tabs[i]() : const SizedBox.shrink(),
+      ]),
+      bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: _goTo,
+          destinations: [
+            NavigationDestination(
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home),
+                label: ContigoLanguage.translate('Inicio')),
+            NavigationDestination(
+                icon: const Icon(Icons.people_outline),
+                selectedIcon: const Icon(Icons.people),
+                label: ContigoLanguage.translate('Usuarios')),
+            NavigationDestination(
+                icon: const Icon(Icons.folder_outlined),
+                selectedIcon: const Icon(Icons.folder),
+                label: ContigoLanguage.translate('Catálogos')),
+            NavigationDestination(
+                icon: const Icon(Icons.bar_chart_outlined),
+                selectedIcon: const Icon(Icons.bar_chart),
+                label: ContigoLanguage.translate('Reportes')),
+          ]),
+    );
+  }
+
+  Widget _panel() {
     return ContigoScaffold(
       title: 'Panel del administrador',
       actions: [
@@ -99,21 +148,6 @@ class _AdminHomePageState extends State<AdminHomePage> {
             tooltip: 'Cerrar sesión',
             icon: const Icon(Icons.logout))
       ],
-      bottomNavigationBar: NavigationBar(
-          selectedIndex: 0,
-          onDestinationSelected: (n) {
-            if (n > 0) _next(context, pages[n - 1]);
-          },
-          destinations: const [
-            NavigationDestination(
-                icon: Icon(Icons.home_outlined), label: 'Inicio'),
-            NavigationDestination(
-                icon: Icon(Icons.people_outline), label: 'Usuarios'),
-            NavigationDestination(
-                icon: Icon(Icons.folder_outlined), label: 'Catálogos'),
-            NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined), label: 'Reportes'),
-          ]),
       child: FutureBuilder<dynamic>(
           future: _summary,
           builder: (context, snap) {
@@ -145,41 +179,39 @@ class _AdminHomePageState extends State<AdminHomePage> {
                           'Gestión general del sistema y sus usuarios.',
                           Icons.admin_panel_settings_outlined),
                       const SizedBox(height: 12),
-                      GridView.count(
+                      GridView(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          crossAxisCount: 2,
-                          childAspectRatio: 1.14,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
+                          // Altura fija que crece con el texto del sistema: con una
+                          // proporción, los títulos de dos líneas desbordaban la celda.
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: 8,
+                                  mainAxisSpacing: 8,
+                                  mainAxisExtent: 112 +
+                                      3 *
+                                          MediaQuery.textScalerOf(context)
+                                              .scale(14)),
                           children: [
                             _counter(
                                 'Usuarios registrados',
                                 '${users['total'] ?? 0}',
                                 Icons.groups_outlined,
                                 ContigoColors.rosa,
-                                () => _next(
-                                    context,
-                                    RealAdminUsersPage(
-                                        session: widget.session))),
+                                () => _goTo(1)),
                             _counter(
                                 'Solicitudes de atención',
                                 '${requests['total'] ?? 0}',
                                 Icons.assignment_outlined,
                                 ContigoColors.amarillo,
-                                () => _next(
-                                    context,
-                                    RealAdminReportsPage(
-                                        session: widget.session))),
+                                () => _goTo(3)),
                             _counter(
                                 'Documentos procesados',
                                 '${data['documentosProcesados'] ?? 0}',
                                 Icons.description_outlined,
                                 ContigoColors.azul,
-                                () => _next(
-                                    context,
-                                    RealAdminReportsPage(
-                                        session: widget.session))),
+                                () => _goTo(3)),
                             _counter(
                                 'Actividad del sistema',
                                 _text(system['estado'], 'Sin datos'),
@@ -213,8 +245,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
                       _tile(
                           '52 · Administración de usuarios',
                           Icons.people_alt_outlined,
-                          () => _next(context,
-                              RealAdminUsersPage(session: widget.session))),
+                          () => _goTo(1)),
                       _tile(
                           '53 · Roles y permisos',
                           Icons.security_outlined,
@@ -223,8 +254,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
                       _tile(
                           '54 · Catálogos',
                           Icons.folder_copy_outlined,
-                          () => _next(context,
-                              AdminCatalogsPage(session: widget.session))),
+                          () => _goTo(2)),
                       _tile(
                           'Configuración del sistema',
                           Icons.settings_outlined,
@@ -238,8 +268,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
                       _tile(
                           '56 · Reportes',
                           Icons.bar_chart_outlined,
-                          () => _next(context,
-                              RealAdminReportsPage(session: widget.session))),
+                          () => _goTo(3)),
                     ]));
           }),
     );
@@ -258,7 +287,6 @@ class AdminCatalogsPage extends StatelessWidget {
             'Catálogos de documentos',
             'Administra los tipos de documento y catálogos.',
             Icons.folder_open_outlined),
-        const SizedBox(height: 12),
         const SizedBox(height: 14),
         _tile('Ítems de catálogos', Icons.list_alt_outlined,
             () => _next(context, AdminCatalogItemsPage(session: session))),

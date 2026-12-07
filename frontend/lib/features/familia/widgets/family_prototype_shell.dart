@@ -29,11 +29,15 @@ class FamilyPrototypeShell extends StatelessWidget {
               child: SafeArea(
                   bottom: false,
                   child: Row(children: [
-                    IconButton(
-                        onPressed: () => Navigator.maybePop(context),
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                            size: 20, color: Colors.white),
-                        tooltip: ContigoLanguage.translate('Volver')),
+                    // Sin flecha cuando la pantalla es una pestaña del inicio.
+                    if (ModalRoute.of(context)?.canPop ?? false)
+                      IconButton(
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                              size: 20, color: Colors.white),
+                          tooltip: ContigoLanguage.translate('Volver'))
+                    else
+                      const SizedBox(width: 48),
                     Expanded(
                         child: ContigoText(title,
                             textAlign: TextAlign.center,

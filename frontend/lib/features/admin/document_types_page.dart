@@ -40,9 +40,9 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
     bool active = item?['activo'] != false;
     bool saving = false;
     final form = GlobalKey<FormState>();
-    try {
-      await showDialog<void>(
+    await showDialogDisposing<void>(
           context: context,
+          controllers: [code, spanish, english, aboutEs, aboutEn],
           builder: (dialogContext) => StatefulBuilder(
               builder: (ctx, update) => AlertDialog(
                     title: Text(
@@ -211,11 +211,6 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                           child: const Text('Guardar')),
                     ],
                   )));
-    } finally {
-      for (final c in [code, spanish, english, aboutEs, aboutEn]) {
-        c.dispose();
-      }
-    }
   }
 
   @override

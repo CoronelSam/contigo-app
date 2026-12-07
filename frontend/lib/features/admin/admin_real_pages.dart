@@ -11,6 +11,10 @@ List<Map<String, dynamic>> _asList(dynamic value) => value is List
     ? value.whereType<Map>().map(_asMap).toList()
     : <Map<String, dynamic>>[];
 String _display(dynamic v) => v == null ? '—' : v.toString();
+String _activeUsers(dynamic count) {
+  final n = (count as num?)?.toInt() ?? 0;
+  return '$n ${n == 1 ? 'usuario activo' : 'usuarios activos'}';
+}
 
 class RealAdminUsersPage extends StatefulWidget {
   final Session session;
@@ -91,9 +95,9 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
     final last = TextEditingController();
     final email = TextEditingController();
     String role = 'voluntario';
-    try {
-      await showDialog<void>(
+    await showDialogDisposing<void>(
           context: context,
+          controllers: [first, last, email],
           builder: (dialogContext) => StatefulBuilder(
               builder: (context, update) => AlertDialog(
                     title: const Text('Invitar personal'),
@@ -111,6 +115,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                           v == null || v.trim().isEmpty
                                               ? 'Obligatorio'
                                               : null),
+                                  const SizedBox(height: 12),
                                   TextFormField(
                                       controller: last,
                                       decoration: const InputDecoration(
@@ -119,16 +124,21 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                           v == null || v.trim().isEmpty
                                               ? 'Obligatorio'
                                               : null),
+                                  const SizedBox(height: 12),
                                   TextFormField(
                                       controller: email,
                                       keyboardType: TextInputType.emailAddress,
                                       decoration: const InputDecoration(
                                           labelText: 'Correo'),
-                                      validator: (v) => v == null ||
-                                              !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                                                  .hasMatch(v.trim())
-                                          ? 'Correo inválido'
-                                          : null),
+                                      validator: (v) {
+                                        final value = v?.trim() ?? '';
+                                        if (value.isEmpty) return 'Obligatorio';
+                                        return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                                .hasMatch(value)
+                                            ? null
+                                            : 'Correo inválido';
+                                      }),
+                                  const SizedBox(height: 12),
                                   DropdownButtonFormField<String>(
                                       initialValue: role,
                                       decoration: const InputDecoration(
@@ -181,11 +191,6 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                           child: const Text('Enviar invitación')),
                     ],
                   )));
-    } finally {
-      first.dispose();
-      last.dispose();
-      email.dispose();
-    }
   }
 
   Future<void> _editAccount(Map<String, dynamic> user) async {
@@ -197,9 +202,9 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
     String newState = oldState == 'inactivo' ? 'inactivo' : 'activo';
     final reason = TextEditingController();
     bool busy = false;
-    try {
-      await showDialog<void>(
+    await showDialogDisposing<void>(
           context: context,
+          controllers: [reason],
           builder: (dialogContext) => StatefulBuilder(
               builder: (context, change) => AlertDialog(
                     title: const Text('Editar cuenta'),
@@ -229,7 +234,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                               ? null
                               : (value) =>
                                   change(() => newRole = value ?? currentRole)),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
                           initialValue: newState,
                           decoration:
@@ -244,12 +249,14 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                               ? null
                               : (value) =>
                                   change(() => newState = value ?? newState)),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       TextField(
                           controller: reason,
                           maxLength: 500,
                           decoration: const InputDecoration(
-                              labelText: 'Motivo del cambio de rol')),
+                              labelText: 'Motivo del cambio',
+                              helperText: 'Obligatorio si cambias el rol',
+                              helperMaxLines: 2)),
                     ])),
                     actions: [
                       TextButton(
@@ -324,9 +331,6 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                           child: const Text('Guardar')),
                     ],
                   )));
-    } finally {
-      reason.dispose();
-    }
   }
 
   @override
@@ -353,6 +357,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                 Expanded(
                     child: DropdownButtonFormField<String>(
                         initialValue: _role,
+                        isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Rol'),
                         items: const [
                           DropdownMenuItem(
@@ -375,6 +380,7 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                 Expanded(
                     child: DropdownButtonFormField<String>(
                         initialValue: _status,
+                        isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Estado'),
                         items: const [
                           DropdownMenuItem(
@@ -437,8 +443,16 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                           color: ContigoColors.vino)),
                                   title: Text(
                                       '${_display(u['nombres'])} ${_display(u['apellidos'])}'),
-                                  subtitle: Text(
-                                      '${_display(u['correo'])}\n${_display(u['rol'])} · ${_display(u['estado'])}'),
+                                  subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(_display(u['correo']),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis),
+                                        Text(
+                                            '${_display(u['rol'])} · ${_display(u['estado'])}'),
+                                      ]),
                                   isThreeLine: true,
                                   trailing: PopupMenuButton<String>(
                                       onSelected: (action) {
@@ -470,8 +484,10 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                           : null,
                                       icon: const Icon(Icons.chevron_left),
                                       tooltip: 'Página anterior'),
-                                  Text(
-                                      'Página $_page de $totalPages · $total usuarios'),
+                                  Flexible(
+                                      child: Text(
+                                          'Página $_page de $totalPages · $total usuarios',
+                                          textAlign: TextAlign.center)),
                                   IconButton(
                                       onPressed: _page < totalPages
                                           ? () {
@@ -541,9 +557,14 @@ class RealAdminRolesPage extends StatelessWidget {
                     styles[code] ?? (ContigoColors.rosa, Icons.shield_outlined);
                 final perms = _asList(role['permisos']);
                 final users = _asMap(role['usuarios']);
+                const tileShape = RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(16)));
                 return Card(
                     color: style.$1,
+                    clipBehavior: Clip.antiAlias,
                     child: ExpansionTile(
+                      shape: tileShape,
+                      collapsedShape: tileShape,
                       leading:
                           Icon(style.$2, color: ContigoColors.vino, size: 30),
                       title: Text(_display(role['nombreEs']),
@@ -551,7 +572,7 @@ class RealAdminRolesPage extends StatelessWidget {
                               fontWeight: FontWeight.bold,
                               color: ContigoColors.vino)),
                       subtitle: Text(
-                          '${descriptions[code] ?? ''}\n${users['activo'] ?? 0} usuarios activos'),
+                          '${descriptions[code] ?? ''}\n${_activeUsers(users['activo'])}'),
                       children: [
                         ...perms.map((permission) => ListTile(
                             dense: true,
@@ -620,6 +641,20 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
     _load();
   }
 
+  /// Botón de fecha en dos líneas ("Desde" arriba, el valor abajo) para que
+  /// quepa en la mitad del ancho de un teléfono.
+  static Widget _dateLabel(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(label, style: const TextStyle(fontSize: 11)),
+        // Con texto grande se reduce en lugar de cortarse ("Inicio de a…").
+        FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value,
+                maxLines: 1,
+                style: const TextStyle(fontWeight: FontWeight.w600))),
+      ]));
+
   Widget _metric(String title, String value, IconData icon, Color background) =>
       Expanded(
           child: Card(
@@ -634,11 +669,14 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 12)),
                     const SizedBox(height: 4),
-                    Text(value,
-                        style: const TextStyle(
-                            fontSize: 23,
-                            color: ContigoColors.vino,
-                            fontWeight: FontWeight.bold)),
+                    FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(value,
+                            maxLines: 1,
+                            style: const TextStyle(
+                                fontSize: 23,
+                                color: ContigoColors.vino,
+                                fontWeight: FontWeight.bold))),
                   ]))));
 
   @override
@@ -658,14 +696,13 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                 Expanded(
                     child: OutlinedButton(
                         onPressed: () => _selectDate(true),
-                        child: Text(
-                            'Desde: ${from == null ? 'Por defecto' : _date(from!)}'))),
+                        child: _dateLabel(
+                            'Desde', from == null ? 'Inicio de año' : _date(from!)))),
                 const SizedBox(width: 6),
                 Expanded(
                     child: OutlinedButton(
                         onPressed: () => _selectDate(false),
-                        child:
-                            Text('Hasta: ${to == null ? 'Hoy' : _date(to!)}'))),
+                        child: _dateLabel('Hasta', to == null ? 'Hoy' : _date(to!)))),
                 IconButton(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh),
@@ -700,10 +737,6 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                       (sum, row) =>
                           sum + ((row['cerrados'] as num?)?.toInt() ?? 0));
                   final precision = adminOcrPrecision(ocr['precision']);
-                  final maxValue = months.fold<int>(1, (best, row) {
-                    final v = (row['creados'] as num?)?.toInt() ?? 0;
-                    return v > best ? v : best;
-                  });
                   return RefreshIndicator(
                       onRefresh: () async {
                         _load();
@@ -717,7 +750,11 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                                 'Periodo: ${report['desde']} – ${report['hasta']}',
                                 style: const TextStyle(fontSize: 12)),
                             const SizedBox(height: 10),
-                            Row(children: [
+                            IntrinsicHeight(
+                                child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
                               _metric(
                                   'Casos del periodo',
                                   '$created',
@@ -728,8 +765,12 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                                   '$closed',
                                   Icons.check_circle_outline,
                                   const Color(0xFFE7F5E8))
-                            ]),
-                            Row(children: [
+                            ])),
+                            IntrinsicHeight(
+                                child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
                               _metric(
                                   'Tiempo hasta decisión',
                                   decision['promedioDias'] == null
@@ -739,7 +780,7 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                                   ContigoColors.azul),
                               _metric('Precisión del OCR', precision,
                                   Icons.track_changes, ContigoColors.amarillo)
-                            ]),
+                            ])),
                             const SizedBox(height: 10),
                             Text('Casos por mes',
                                 style: Theme.of(context)
@@ -753,56 +794,8 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                               Card(
                                   child: Padding(
                                       padding: const EdgeInsets.all(16),
-                                      child: SingleChildScrollView(
-                                          scrollDirection: Axis.horizontal,
-                                          child: Row(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.end,
-                                              children: months.map((row) {
-                                                final value =
-                                                    (row['creados'] as num?)
-                                                            ?.toInt() ??
-                                                        0;
-                                                return SizedBox(
-                                                    width: 55,
-                                                    child: Column(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                          Text('$value',
-                                                              style:
-                                                                  const TextStyle(
-                                                                      fontSize:
-                                                                          12)),
-                                                          const SizedBox(
-                                                              height: 4),
-                                                          Container(
-                                                              width: 31,
-                                                              height: 8 +
-                                                                  125 *
-                                                                      (value /
-                                                                          maxValue),
-                                                              decoration: BoxDecoration(
-                                                                  color: const Color(
-                                                                      0xFFE5A2B0),
-                                                                  borderRadius:
-                                                                      BorderRadius
-                                                                          .circular(
-                                                                              5))),
-                                                          const SizedBox(
-                                                              height: 8),
-                                                          Text(
-                                                              row['mes']
-                                                                      ?.toString()
-                                                                      .substring(
-                                                                          5) ??
-                                                                  '',
-                                                              style:
-                                                                  const TextStyle(
-                                                                      fontSize:
-                                                                          12)),
-                                                        ]));
-                                              }).toList())))),
+                                      child: AdminMonthlyCasesChart(
+                                          months: months))),
                             Card(
                                 child: ListTile(
                                     title: const Text('Rutas decididas'),
@@ -813,4 +806,95 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                           ]));
                 })),
       ]));
+}
+
+/// Barras de "Casos por mes". Si los meses caben, se reparten el ancho; si no,
+/// la gráfica se desliza y arranca mostrando los meses más recientes.
+class AdminMonthlyCasesChart extends StatefulWidget {
+  final List<Map<String, dynamic>> months;
+  const AdminMonthlyCasesChart({super.key, required this.months});
+  @override
+  State<AdminMonthlyCasesChart> createState() => _AdminMonthlyCasesChartState();
+}
+
+class _AdminMonthlyCasesChartState extends State<AdminMonthlyCasesChart> {
+  static const _minBarWidth = 24.0;
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollToEnd();
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminMonthlyCasesChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.months != widget.months) _scrollToEnd();
+  }
+
+  void _scrollToEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        }
+      });
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final months = widget.months;
+    final years = months
+        .map((row) => row['mes']?.toString() ?? '')
+        .where((m) => m.length >= 4)
+        .map((m) => m.substring(0, 4))
+        .toSet();
+    final showYear = years.length > 1;
+    final maxValue = months.fold<int>(1, (best, row) {
+      final v = (row['creados'] as num?)?.toInt() ?? 0;
+      return v > best ? v : best;
+    });
+    return LayoutBuilder(builder: (context, constraints) {
+      final fits = constraints.maxWidth / months.length >= _minBarWidth;
+      final barWidth = fits
+          ? constraints.maxWidth / months.length
+          : (showYear ? 46.0 : 40.0);
+      final bars = Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: months.map((row) {
+            final value = (row['creados'] as num?)?.toInt() ?? 0;
+            return SizedBox(
+                width: barWidth,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('$value', style: const TextStyle(fontSize: 12)),
+                  const SizedBox(height: 4),
+                  Container(
+                      width: (barWidth * 0.6).clamp(12.0, 31.0),
+                      height: 8 + 125 * (value / maxValue),
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFE5A2B0),
+                          borderRadius: BorderRadius.circular(5))),
+                  const SizedBox(height: 8),
+                  FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(_label(row['mes']?.toString(), showYear),
+                          maxLines: 1, style: const TextStyle(fontSize: 12))),
+                ]));
+          }).toList());
+      if (fits) return bars;
+      return SingleChildScrollView(
+          controller: _scroll, scrollDirection: Axis.horizontal, child: bars);
+    });
+  }
+
+  /// "2026-12" → "12", o "12/26" cuando el periodo abarca más de un año.
+  static String _label(String? month, bool showYear) {
+    if (month == null || month.length < 7) return month ?? '';
+    final mm = month.substring(5, 7);
+    return showYear ? '$mm/${month.substring(2, 4)}' : mm;
+  }
 }

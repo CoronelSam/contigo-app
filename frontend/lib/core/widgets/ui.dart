@@ -18,17 +18,26 @@ class ContigoScaffold extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.favorite_rounded, color: Colors.white, size: 22),
+            const Icon(Icons.favorite_rounded, color: Colors.white, size: 20),
             const SizedBox(width: 8),
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('CONTIGO',
-                  style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6)),
-              const Text('Shriners Honduras',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w400)),
-            ]),
+            Flexible(
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  const Text('CONTIGO · Shriners Honduras',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4)),
+                  ContigoText(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w800)),
+                ])),
           ]),
           actions: actions,
           flexibleSpace: const DecoratedBox(
@@ -68,6 +77,30 @@ class ErrorNotice extends StatelessWidget {
             child: ContigoText(text,
                 style: const TextStyle(color: ContigoColors.vinoOscuro))),
       );
+}
+
+/// Igual que `showDialog`, pero libera [controllers] cuando el diálogo deja de
+/// dibujarse. `showDialog` vuelve en cuanto se llama a `pop`, mientras el diálogo
+/// todavía se desvanece; liberarlos ahí hace fallar la app con
+/// "A TextEditingController was used after being disposed".
+Future<T?> showDialogDisposing<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  required List<ChangeNotifier> controllers,
+}) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<T>(
+    context: context,
+    builder: builder,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+  );
+  // `completed` se resuelve cuando la ruta se libera, después de la animación.
+  route.completed.whenComplete(() {
+    for (final c in controllers) {
+      c.dispose();
+    }
+  });
+  return navigator.push(route);
 }
 
 void showMessage(BuildContext context, String text) {

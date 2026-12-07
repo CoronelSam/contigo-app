@@ -16,17 +16,62 @@ class FamilyHome extends StatefulWidget {
 }
 
 class _FamilyHomeState extends State<FamilyHome> {
-  void _open(Widget screen) =>
-      Navigator.push<void>(context, MaterialPageRoute(builder: (_) => screen));
+  /// Pestaña visible de la barra inferior.
+  int _tab = _inicio;
+  static const _inicio = 0,
+      _ninos = 1,
+      _seguimiento = 2,
+      _documentos = 3,
+      _perfil = 4;
 
-  void _patients({bool request = false}) =>
-      _open(PatientsPage(session: widget.session, requestFlow: request));
-  void _cases() => _open(FamilyCasesPage(session: widget.session));
-  void _documents() => _open(FamilyDocumentsPage(session: widget.session));
-  void _profile() => _open(ProfilePage(session: widget.session));
+  /// Las pestañas se construyen la primera vez que se abren y luego se conservan.
+  final Set<int> _opened = {_inicio};
+
+  void _goTo(int tab) => setState(() {
+        _tab = tab;
+        _opened.add(tab);
+      });
+
+  void _newRequest() => Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+          builder: (_) =>
+              PatientsPage(session: widget.session, requestFlow: true)));
 
   @override
   Widget build(BuildContext context) {
+    final tabs = <Widget Function()>[
+      _home,
+      () => PatientsPage(session: widget.session),
+      () => FamilyCasesPage(session: widget.session),
+      () => FamilyDocumentsPage(session: widget.session),
+      () => ProfilePage(session: widget.session),
+    ];
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: IndexedStack(index: _tab, children: [
+        for (var i = 0; i < tabs.length; i++)
+          _opened.contains(i) ? tabs[i]() : const SizedBox.shrink(),
+      ]),
+      bottomNavigationBar: SafeArea(
+          top: false,
+          child: Container(
+            decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: Color(0xFFE9E4E4)))),
+            padding: const EdgeInsets.fromLTRB(2, 8, 2, 3),
+            child: Row(children: [
+              _nav(_inicio, 'Inicio', Icons.home_outlined),
+              _nav(_ninos, 'Mis niños', Icons.groups_2_outlined),
+              _nav(_seguimiento, 'Seguimiento', Icons.monitor_heart_outlined),
+              _nav(_documentos, 'Documentos', Icons.folder_outlined),
+              _nav(_perfil, 'Mi perfil', Icons.person_outline),
+            ]),
+          )),
+    );
+  }
+
+  Widget _home() {
     final name =
         (widget.session.user?['nombres'] ?? 'familia').toString().trim();
     final firstName = name.isEmpty ? 'familia' : name.split(' ').first;
@@ -119,7 +164,7 @@ class _FamilyHomeState extends State<FamilyHome> {
                               Icons.note_add_outlined,
                               ContigoColors.rosa,
                               ContigoColors.vino,
-                              () => _patients(request: true))),
+                              _newRequest)),
                       const SizedBox(width: 9),
                       Expanded(
                           child: _tile(
@@ -127,7 +172,7 @@ class _FamilyHomeState extends State<FamilyHome> {
                               Icons.groups_2_outlined,
                               ContigoColors.azul,
                               const Color(0xFF2368AD),
-                              _patients)),
+                              () => _goTo(_ninos))),
                     ]),
                     const SizedBox(height: 9),
                     Row(children: [
@@ -137,7 +182,7 @@ class _FamilyHomeState extends State<FamilyHome> {
                               Icons.folder_open_outlined,
                               ContigoColors.amarillo,
                               const Color(0xFFCF8B18),
-                              _documents)),
+                              () => _goTo(_documentos))),
                       const SizedBox(width: 9),
                       Expanded(
                           child: _tile(
@@ -145,7 +190,7 @@ class _FamilyHomeState extends State<FamilyHome> {
                               Icons.monitor_heart_outlined,
                               ContigoColors.lila,
                               const Color(0xFF6F319C),
-                              _cases)),
+                              () => _goTo(_seguimiento))),
                     ]),
                     const SizedBox(height: 12),
                   ]),
@@ -153,20 +198,6 @@ class _FamilyHomeState extends State<FamilyHome> {
           ],
         )),
       ])),
-      bottomNavigationBar: SafeArea(
-          top: false,
-          child: Container(
-            decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: Color(0xFFE9E4E4)))),
-            padding: const EdgeInsets.fromLTRB(2, 8, 2, 3),
-            child: Row(children: [
-              _nav('Inicio', Icons.home_outlined, () {}, active: true),
-              _nav('Mis niños', Icons.groups_2_outlined, _patients),
-              _nav('Documentos', Icons.folder_outlined, _documents),
-              _nav('Mi perfil', Icons.person_outline, _profile),
-            ]),
-          )),
     );
   }
 
@@ -196,22 +227,29 @@ class _FamilyHomeState extends State<FamilyHome> {
             )),
       );
 
-  Widget _nav(String name, IconData icon, VoidCallback onTap,
-          {bool active = false}) =>
-      Expanded(
-          child: InkWell(
-        onTap: onTap,
+  Widget _nav(int tab, String name, IconData icon) {
+    final active = _tab == tab;
+    final color = active ? ContigoColors.vino : const Color(0xFF4E4A51);
+    return Expanded(
+        child: Semantics(
+      selected: active,
+      button: true,
+      child: InkWell(
+        onTap: () => _goTo(tab),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon,
-              color: active ? ContigoColors.vino : const Color(0xFF4E4A51)),
+          Icon(icon, color: color),
           const SizedBox(height: 3),
           ContigoText(name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   fontSize: 11,
-                  color: active ? ContigoColors.vino : const Color(0xFF4E4A51),
+                  color: color,
                   fontWeight: active ? FontWeight.w700 : FontWeight.w400)),
         ]),
-      ));
+      ),
+    ));
+  }
 }
 
 /// Acceso a documentos desde el inicio familiar (pantalla 07).
