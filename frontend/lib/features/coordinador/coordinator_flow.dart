@@ -20,7 +20,7 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 /// Estado de un bloque de validación: sección del formulario o documento.
 String _blockState(dynamic state) {
@@ -237,7 +237,7 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
             onSubmitted: (_) => _load(resetPage: true)),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
-            value: state,
+            initialValue: state,
             decoration: fieldDecoration('Estado'),
             items: const [
               DropdownMenuItem(value: '', child: ContigoText('Todos')),
@@ -282,8 +282,9 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
         FutureBuilder<dynamic>(
             future: future,
             builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done)
+              if (snap.connectionState != ConnectionState.done) {
                 return const LinearProgressIndicator();
+              }
               if (snap.hasError) return ErrorNotice(snap.error.toString());
               final cases = _items(_obj(snap.data)['datos']);
               if (cases.isEmpty) {
@@ -364,8 +365,9 @@ class CoordinatorActivityPage extends StatelessWidget {
       child: FutureBuilder<dynamic>(
           future: session.api.get('/actividad?limit=50'),
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done)
+            if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
+            }
             if (snap.hasError) return ErrorNotice(snap.error.toString());
             final entries = _items(_obj(snap.data)['datos']);
             return ListView(padding: const EdgeInsets.all(18), children: [
@@ -502,8 +504,9 @@ class CoordinatorClinicalPage extends StatelessWidget {
       child: FutureBuilder<dynamic>(
           future: session.api.get('/solicitudes/$requestId/historia-clinica'),
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done)
+            if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
+            }
             if (snap.hasError) return ErrorNotice(snap.error.toString());
             final data = _obj(snap.data);
             final patient = _obj(data['paciente']);
@@ -544,8 +547,9 @@ class CoordinatorAuditPage extends StatelessWidget {
       child: FutureBuilder<dynamic>(
           future: session.api.get('/solicitudes/$requestId/bitacora?limit=50'),
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done)
+            if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
+            }
             if (snap.hasError) return ErrorNotice(snap.error.toString());
             final events = _items(_obj(snap.data)['datos']);
             return ListView(padding: const EdgeInsets.all(18), children: [
@@ -659,13 +663,15 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
       child: FutureBuilder<dynamic>(
           future: future,
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done)
+            if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
-            if (snap.hasError)
+            }
+            if (snap.hasError) {
               return ListView(padding: const EdgeInsets.all(18), children: [
                 ErrorNotice(snap.error.toString()),
                 TextButton(onPressed: reload, child: const ContigoText('Reintentar'))
               ]);
+            }
             final data = _obj(snap.data);
             final blocks = _items(data['bloques']),
                 missing = _items(data['faltantes']);
@@ -818,8 +824,9 @@ class _CoordinatorDestinationPageState
         FutureBuilder<dynamic>(
             future: suggested,
             builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done)
+              if (snap.connectionState != ConnectionState.done) {
                 return const LinearProgressIndicator();
+              }
               if (snap.hasError) return ErrorNotice(snap.error.toString());
               final obj = _obj(snap.data);
               return ContigoPanel(
@@ -830,7 +837,7 @@ class _CoordinatorDestinationPageState
             }),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
-            value: route,
+            initialValue: route,
             decoration: fieldDecoration('Destino decidido'),
             items: const [
               DropdownMenuItem(
@@ -852,7 +859,7 @@ class _CoordinatorDestinationPageState
             decoration: fieldDecoration('Cargo del evaluador')),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
-            value: type,
+            initialValue: type,
             decoration: fieldDecoration('Tipo de dictamen'),
             items: const [
               DropdownMenuItem(
@@ -971,11 +978,12 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
                 : () async {
                     await CoordinatorPackageStore.clear(
                         widget.session, widget.requestId);
-                    if (mounted)
+                    if (mounted) {
                       setState(() {
                         packageId = null;
                         package = {};
                       });
+                    }
                   },
             icon: const Icon(Icons.restart_alt),
             label: const ContigoText('Preparar otro paquete'),
@@ -1315,13 +1323,14 @@ class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
                       initialDate: selectedDate,
                       firstDate: DateTime(2020),
                       lastDate: DateTime.now());
-                  if (chosen != null && mounted)
+                  if (chosen != null && mounted) {
                     setState(() => selectedDate = chosen);
+                  }
                 },
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
-            value: method,
+            initialValue: method,
             decoration: fieldDecoration('Método de envío'),
             items: const [
               DropdownMenuItem(value: 'correo', child: ContigoText('Correo')),
@@ -1427,13 +1436,14 @@ class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
                       initialDate: selectedDate,
                       firstDate: DateTime(2020),
                       lastDate: DateTime.now());
-                  if (chosen != null && mounted)
+                  if (chosen != null && mounted) {
                     setState(() => selectedDate = chosen);
+                  }
                 },
         ),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
-            value: result,
+            initialValue: result,
             decoration: fieldDecoration('Resultado'),
             items: const [
               DropdownMenuItem(

@@ -138,7 +138,7 @@ class HondurasRules {
       'proveedorId': providerId,
       'especialidad': specialty,
       'fechaCita': isoDate(date),
-      if (hour != null) 'horaCita': hour,
+      'horaCita': ?hour,
       if (cleanNotes.isNotEmpty) 'observaciones': cleanNotes,
     };
   }

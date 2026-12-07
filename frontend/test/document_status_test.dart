@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/features/documentos/document_status.dart';
+import 'package:contigo_frontend/features/documentos/document_status.dart';
 
 void main() {
   test('un documento validado no se reemplaza desde familia', () {

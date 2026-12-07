@@ -32,7 +32,7 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 /// Error en palabras para la familia y en el idioma elegido.
 String _errorText(Object error) => error is StateError
@@ -161,17 +161,19 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
     try {
       final result = await widget.session.api
           .get('/solicitudes/${widget.requestId}/documentos');
-      if (mounted)
+      if (mounted) {
         setState(() {
           checklist = _map(result);
           loading = false;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = _errorText(e);
           loading = false;
         });
+      }
     }
   }
 
@@ -353,17 +355,19 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
     try {
       final id = _map(widget.requirement['tipoDocumento'])['id'];
       final result = await widget.session.api.get('/tipos-documento/$id');
-      if (mounted)
+      if (mounted) {
         setState(() {
           info = _map(result);
           loading = false;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = _errorText(e);
           loading = false;
         });
+      }
     }
   }
 
@@ -547,7 +551,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
     });
     try {
       final detail = _map(await widget.session.api.get('/documentos/$_docId'));
-      if (mounted)
+      if (mounted) {
         setState(() {
           _remote = _maps(detail['paginas']);
           _finished = detail['estado'] != 'FALTA';
@@ -556,12 +560,14 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
           _current = detail['vigente'] != false;
           _loading = false;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = _errorText(e);
           _loading = false;
         });
+      }
     }
   }
 
@@ -582,11 +588,12 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
           : lower.endsWith('.webp')
               ? 'image/webp'
               : 'image/jpeg';
-      if (mounted)
+      if (mounted) {
         setState(() {
           _local.add(_LocalPage(bytes, photo.name, mime, _uuid.v4()));
           _error = null;
         });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = _errorText(e));
     }
@@ -599,22 +606,30 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
           type: FileType.custom,
           allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf']);
       if (file == null) return;
-      if (await file.length() > 10 * 1024 * 1024) {
+      // length() da null si no puede leer el tamaño; entonces se mide al leer.
+      const maxBytes = 10 * 1024 * 1024;
+      final size = await file.length();
+      if (size != null && size > maxBytes) {
         if (mounted) setState(() => _error = _tr('El archivo supera 10 MB.'));
         return;
       }
       final bytes = await file.readAsBytes();
+      if (size == null && bytes.length > maxBytes) {
+        if (mounted) setState(() => _error = _tr('El archivo supera 10 MB.'));
+        return;
+      }
       final mime = switch (file.extension?.toLowerCase()) {
         'png' => 'image/png',
         'webp' => 'image/webp',
         'pdf' => 'application/pdf',
         _ => 'image/jpeg',
       };
-      if (mounted)
+      if (mounted) {
         setState(() {
           _local.add(_LocalPage(bytes, file.name, mime, _uuid.v4()));
           _error = null;
         });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = _errorText(e));
     }
@@ -740,8 +755,9 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
   }
 
   Future<void> _upload() async {
-    if (_working || _finished || _local.length == _uploaded && _remote.isEmpty)
+    if (_working || _finished || _local.length == _uploaded && _remote.isEmpty) {
       return;
+    }
     setState(() {
       _working = true;
       _error = null;
@@ -762,10 +778,11 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
         }
       }
       for (var i = _uploaded; i < _local.length; i++) {
-        if (mounted)
+        if (mounted) {
           setState(
               () => _phase =
                   '${_tr('Subiendo página')} ${i + 1} ${_tr('de')} ${_local.length}');
+        }
         final page = _local[i];
         await widget.session.api.uploadPage('/documentos/$_docId/paginas',
             page.bytes, page.filename, page.mime, page.key);
@@ -785,17 +802,19 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
             '/solicitudes/${widget.requestId}/profesional-salud',
             {'documentoCertificacionId': _docId});
       }
-      if (mounted)
+      if (mounted) {
         setState(() {
           _remote = pages;
           _finished = true;
           _phase = _tr('Captura recibida · pendiente de revisión');
         });
+      }
       await _loadRemote();
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error =
             '${_errorText(e)}. ${_tr('Puedes volver a intentar sin perder las páginas subidas.')}');
+      }
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -1120,7 +1139,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
               .get('/solicitudes/${widget.requestId}/correcciones?estado=abierta'));
         } catch (_) {/* Sin la lista se muestra el aviso de Mensajes. */}
       }
-      if (mounted)
+      if (mounted) {
         setState(() {
           _guardian = guardian;
           _professionalCorrection = professionalCorrection;
@@ -1128,12 +1147,14 @@ class _SubmissionPageState extends State<SubmissionPage> {
           _sent = response['estado'] == 'EN_REVISION';
           _loading = false;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = _errorText(e);
           _loading = false;
         });
+      }
     }
   }
 
@@ -1181,11 +1202,12 @@ class _SubmissionPageState extends State<SubmissionPage> {
       try {
         final current = _map(
             await widget.session.api.get('/solicitudes/${widget.requestId}'));
-        if (mounted)
+        if (mounted) {
           setState(() {
             _data = current;
             _sent = current['estado'] == 'EN_REVISION';
           });
+        }
       } catch (_) {/* conservar el error original */}
       if (mounted && !_sent) setState(() => _error = _errorText(e));
     } finally {

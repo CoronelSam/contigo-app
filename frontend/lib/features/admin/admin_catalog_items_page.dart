@@ -20,7 +20,7 @@ String _errorText(Object error) => switch (error) {
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 /// Complemento de la pantalla 54: administra los ítems bilingües de los catálogos existentes.
 class AdminCatalogItemsPage extends StatefulWidget {
@@ -245,9 +245,10 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
             child: FutureBuilder<dynamic>(
                 future: future,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done)
+                  if (snapshot.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
-                  if (snapshot.hasError)
+                  }
+                  if (snapshot.hasError) {
                     return Center(
                         child:
                             Column(mainAxisSize: MainAxisSize.min, children: [
@@ -255,6 +256,7 @@ class _AdminCatalogItemsPageState extends State<AdminCatalogItemsPage> {
                       TextButton(
                           onPressed: _reload, child: const ContigoText('Reintentar'))
                     ]));
+                  }
                   final rows = snapshot.data is List
                       ? (snapshot.data as List)
                           .whereType<Map>()

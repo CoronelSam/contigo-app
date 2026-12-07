@@ -89,7 +89,7 @@ class Session extends ChangeNotifier {
     final refreshToken = await _storage.read(key: 'refresh_token');
     try {
       await api.post('/auth/logout', {
-        if (refreshToken != null) 'refreshToken': refreshToken,
+        'refreshToken': ?refreshToken,
       });
     } catch (_) {/* Se elimina igualmente la sesión local */}
     await _storage.delete(key: 'refresh_token');

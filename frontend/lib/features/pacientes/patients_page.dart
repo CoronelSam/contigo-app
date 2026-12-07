@@ -447,10 +447,11 @@ class _PatientFormState extends State<PatientForm> {
     try {
       final result = await widget.session.api
           .get('/catalogos/departamentos/$code/municipios');
-      if (mounted && department == code)
+      if (mounted && department == code) {
         setState(() => towns = (result as List)
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList());
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -462,8 +463,9 @@ class _PatientFormState extends State<PatientForm> {
       '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   Future<void> _save({bool confirmDuplicate = false}) async {
-    if (saving || loadingDepartments || loadingTowns || departments.isEmpty)
+    if (saving || loadingDepartments || loadingTowns || departments.isEmpty) {
       return;
+    }
     if (!form.currentState!.validate()) return;
     if (birth == null || department == null || town == null) {
       setState(() => error = ContigoLanguage.translate(
@@ -563,8 +565,9 @@ class _PatientFormState extends State<PatientForm> {
                         initialDate: birth ?? DateTime(now.year - 8),
                         firstDate: DateTime(1900),
                         lastDate: now);
-                    if (picked != null && mounted)
+                    if (picked != null && mounted) {
                       setState(() => birth = picked);
+                    }
                   },
                 )),
                 const SizedBox(height: 12),
@@ -737,8 +740,9 @@ class _GuardianFormState extends State<GuardianForm> {
                   : null,
               validator: (v) {
                 final value = v?.trim() ?? '';
-                if (mandatory && value.isEmpty)
+                if (mandatory && value.isEmpty) {
                   return ContigoLanguage.translate('Campo obligatorio');
+                }
                 if (controller == phone &&
                     value.isNotEmpty &&
                     !RegExp(r'^(\+504)?[0-9]{8}$').hasMatch(value)) {

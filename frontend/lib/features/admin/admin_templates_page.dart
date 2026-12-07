@@ -27,7 +27,7 @@ String _errorText(Object error) => switch (error) {
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 /// Pantalla 55. El PDF y el mapa son oficiales: no se generan datos de ejemplo.
 class AdminTemplatesPage extends StatefulWidget {
@@ -57,8 +57,9 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
   Future<void> _openPdf(Map<String, dynamic> row) async {
     try {
       final id = row['archivoPdfId']?.toString();
-      if (id == null || id.isEmpty)
+      if (id == null || id.isEmpty) {
         throw StateError('La plantilla no tiene un archivo PDF.');
+      }
       final payload = await widget.session.api.get('/archivos/$id/url');
       final data = payload is Map
           ? Map<String, dynamic>.from(payload)
@@ -120,8 +121,9 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
           parsed == null ||
           parsed < 0 ||
           parsed > 1000) {
-        if (mounted)
+        if (mounted) {
           showMessage(context, _tr('Revisa el nombre y el orden (0–1000).'));
+        }
         return;
       }
       setState(() => busy = true);
@@ -271,25 +273,30 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                                           'Revisa código, nombre, versión y orden.');
                                     }
                                     final map = jsonDecode(mappings.text);
-                                    if (!adminHasTemplateMap(mappings.text))
+                                    if (!adminHasTemplateMap(mappings.text)) {
                                       throw const FormatException(
                                           'El mapa debe contener campos con origen, tipo y destino válidos.');
+                                    }
                                     if (zones.text.trim().isNotEmpty &&
-                                        jsonDecode(zones.text) is! List)
+                                        jsonDecode(zones.text) is! List) {
                                       throw const FormatException(
                                           'Las zonas OCR deben ser una lista JSON.');
+                                    }
                                     final selectedPdf = pdf;
-                                    if (selectedPdf == null)
+                                    if (selectedPdf == null) {
                                       throw const FormatException(
                                           'Selecciona un PDF válido.');
-                                    if (await selectedPdf.length() == 0)
+                                    }
+                                    if (await selectedPdf.length() == 0) {
                                       throw const FormatException(
                                           'El PDF seleccionado está vacío.');
+                                    }
                                     if (!selectedPdf.name
                                         .toLowerCase()
-                                        .endsWith('.pdf'))
+                                        .endsWith('.pdf')) {
                                       throw const FormatException(
                                           'El archivo debe ser PDF.');
+                                    }
                                     update(() => sending = true);
                                     await _sendTemplate(selectedPdf, {
                                       'codigo': code.text.trim(),
@@ -329,9 +336,10 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
     final request = http.MultipartRequest(
         'POST', widget.session.api.resolveUri('/admin/plantillas'));
     request.headers['Accept'] = 'application/json';
-    if (widget.session.api.accessToken != null)
+    if (widget.session.api.accessToken != null) {
       request.headers['Authorization'] =
           'Bearer ${widget.session.api.accessToken}';
+    }
     request.fields.addAll(fields);
     request.files.add(http.MultipartFile.fromBytes('archivo', pdfBytes,
         filename: pdf.name, contentType: MediaType('application', 'pdf')));
@@ -429,9 +437,10 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
             child: FutureBuilder<dynamic>(
                 future: _future,
                 builder: (context, snap) {
-                  if (snap.connectionState != ConnectionState.done)
+                  if (snap.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
-                  if (snap.hasError)
+                  }
+                  if (snap.hasError) {
                     return Center(
                         child:
                             Column(mainAxisSize: MainAxisSize.min, children: [
@@ -439,6 +448,7 @@ class _AdminTemplatesPageState extends State<AdminTemplatesPage> {
                       TextButton(
                           onPressed: _reload, child: const ContigoText('Reintentar'))
                     ]));
+                  }
                   final rows = snap.data is List
                       ? (snap.data as List)
                           .whereType<Map>()

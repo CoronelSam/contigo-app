@@ -20,7 +20,7 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 Map<String, dynamic> followupMap(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -178,14 +178,16 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
         child: FutureBuilder<dynamic>(
             future: data,
             builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done)
+              if (snapshot.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
-              if (snapshot.hasError)
+              }
+              if (snapshot.hasError) {
                 return ListView(padding: const EdgeInsets.all(18), children: [
                   ErrorNotice(snapshot.error.toString()),
                   ElevatedButton(
                       onPressed: _reload, child: const ContigoText('Reintentar')),
                 ]);
+              }
               final info = followupMap(snapshot.data);
               final steps = (info['pasos'] as List? ?? [])
                   .whereType<Map>()
@@ -407,8 +409,9 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
           if (mounted) {
             setState(() {
               for (final item in _items) {
-                if (followupIsUnread(item))
+                if (followupIsUnread(item)) {
                   item['leidoEn'] = DateTime.now().toIso8601String();
+                }
               }
             });
           }
@@ -417,11 +420,12 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _more = false;
         });
+      }
     }
   }
 
@@ -449,11 +453,18 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
           type: FileType.custom,
           allowedExtensions: const ['png', 'jpg', 'jpeg', 'pdf']);
       if (file == null) return;
-      if (await file.length() > 10 * 1024 * 1024) {
+      // length() da null si no puede leer el tamaño; entonces se mide al leer.
+      const maxBytes = 10 * 1024 * 1024;
+      final size = await file.length();
+      if (size != null && size > maxBytes) {
         if (mounted) showMessage(context, 'El archivo supera los 10 MB.');
         return;
       }
       final bytes = await file.readAsBytes();
+      if (size == null && bytes.length > maxBytes) {
+        if (mounted) showMessage(context, 'El archivo supera los 10 MB.');
+        return;
+      }
       if (bytes.isEmpty) {
         if (mounted) showMessage(context, 'No se pudo leer el archivo.');
         return;
@@ -701,13 +712,15 @@ class _FamilyCaseDetailPageState extends State<FamilyCaseDetailPage> {
         child: FutureBuilder<dynamic>(
             future: data,
             builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done)
+              if (snapshot.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
-              if (snapshot.hasError)
+              }
+              if (snapshot.hasError) {
                 return Center(
                     child: Padding(
                         padding: const EdgeInsets.all(18),
                         child: ErrorNotice(snapshot.error.toString())));
+              }
               final info = followupMap(snapshot.data);
               final sections =
                   (info['secciones'] as List? ?? []).whereType<Map>().toList();
@@ -894,11 +907,12 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _loadingMore = false;
         });
+      }
     }
   }
 

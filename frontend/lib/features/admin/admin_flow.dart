@@ -19,7 +19,7 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 Map<String, dynamic> _map(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -166,14 +166,16 @@ class _AdminHomePageState extends State<AdminHomePage> {
       child: FutureBuilder<dynamic>(
           future: _summary,
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done)
+            if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
-            if (snap.hasError)
+            }
+            if (snap.hasError) {
               return Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ErrorNotice(snap.error.toString()),
                 TextButton(onPressed: _reload, child: const ContigoText('Reintentar'))
               ]));
+            }
             final data = _map(snap.data);
             final users = _map(data['usuarios']);
             final requests = _map(data['solicitudes']);
@@ -334,10 +336,12 @@ class AdminResourcesPage extends StatelessWidget {
       child: FutureBuilder<dynamic>(
           future: session.api.get(path),
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done)
+            if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
-            if (snap.hasError)
+            }
+            if (snap.hasError) {
               return Center(child: ErrorNotice(snap.error.toString()));
+            }
             final data = snap.data;
             final mapped = _map(data);
             final rows = _list(data is List

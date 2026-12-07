@@ -92,9 +92,10 @@ class _ContigoAppState extends State<ContigoApp> {
             home: AnimatedBuilder(
                 animation: session,
                 builder: (context, _) {
-                  if (!session.initialized)
+                  if (!session.initialized) {
                     return const Scaffold(
                         body: Center(child: CircularProgressIndicator()));
+                  }
                   if (session.initializationError != null) {
                     return Scaffold(
                       body: SafeArea(
@@ -124,16 +125,21 @@ class _ContigoAppState extends State<ContigoApp> {
                       ),
                     );
                   }
-                  if (!session.authenticated)
+                  if (!session.authenticated) {
                     return AccessScreen(session: session);
-                  if (session.role == 'familia')
+                  }
+                  if (session.role == 'familia') {
                     return FamilyHome(session: session);
-                  if (session.role == 'voluntario')
+                  }
+                  if (session.role == 'voluntario') {
                     return VolunteerHomePage(session: session);
-                  if (session.role == 'coordinador')
+                  }
+                  if (session.role == 'coordinador') {
                     return CoordinatorHomePage(session: session);
-                  if (session.role == 'administrador')
+                  }
+                  if (session.role == 'administrador') {
                     return AdminHomePage(session: session);
+                  }
                   return Scaffold(
                       appBar: AppBar(title: const ContigoText('CONTIGO')),
                       body: Center(

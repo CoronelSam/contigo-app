@@ -8,7 +8,7 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 /// Presentación de las pantallas 13–20 basada en los prototipos oficiales.
 /// Es una vista real que recibe el estado del formulario; no utiliza datos de ejemplo.

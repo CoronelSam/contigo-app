@@ -12,7 +12,7 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 class AdminDocumentTypesPage extends StatefulWidget {
   final Session session;
@@ -246,9 +246,10 @@ class _AdminDocumentTypesPageState extends State<AdminDocumentTypesPage> {
                     if (snapshot.connectionState != ConnectionState.done) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    if (snapshot.hasError)
+                    if (snapshot.hasError) {
                       return Center(
                           child: ErrorNotice(snapshot.error.toString()));
+                    }
                     final items = snapshot.data is List
                         ? (snapshot.data as List)
                             .whereType<Map>()

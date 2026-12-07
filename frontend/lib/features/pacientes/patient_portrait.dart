@@ -5,7 +5,7 @@ import '../../core/theme/contigo_theme.dart';
 class FamilyPatientPortrait extends StatefulWidget {
   final Session session;
   final String? photoId;
-  const FamilyPatientPortrait({required this.session, this.photoId});
+  const FamilyPatientPortrait({super.key, required this.session, this.photoId});
   @override
   State<FamilyPatientPortrait> createState() => FamilyPatientPortraitState();
 }

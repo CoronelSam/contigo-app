@@ -27,7 +27,9 @@ class OpenRequestRepository {
       final pagination = result['paginacion'];
       if (pagination is Map &&
           pagination['total'] is num &&
-          page * limit >= (pagination['total'] as num).toInt()) return null;
+          page * limit >= (pagination['total'] as num).toInt()) {
+        return null;
+      }
     }
     return null;
   }

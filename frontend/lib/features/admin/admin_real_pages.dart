@@ -12,7 +12,7 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 Map<String, dynamic> _asMap(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -207,10 +207,11 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                 _load();
                               }
                             } catch (e) {
-                              if (dialogContext.mounted)
+                              if (dialogContext.mounted) {
                                 ScaffoldMessenger.of(dialogContext)
                                     .showSnackBar(
                                         SnackBar(content: Text(e.toString())));
+                              }
                             }
                           },
                           child: const ContigoText('Enviar invitación')),
@@ -304,8 +305,9 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                     changes['rol'] = newRole;
                                     changes['motivo'] = reason.text.trim();
                                   }
-                                  if (newState != oldState)
+                                  if (newState != oldState) {
                                     changes['estado'] = newState;
+                                  }
                                   if (changes.isEmpty) {
                                     Navigator.pop(dialogContext);
                                     return;
@@ -329,8 +331,9 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
                                                       const ContigoText('Confirmar')),
                                             ],
                                           ));
-                                  if (confirm != true || !dialogContext.mounted)
+                                  if (confirm != true || !dialogContext.mounted) {
                                     return;
+                                  }
                                   change(() => busy = true);
                                   try {
                                     await widget.session.api
@@ -439,10 +442,12 @@ class _RealAdminUsersPageState extends State<RealAdminUsersPage> {
             child: FutureBuilder<dynamic>(
                 future: _future,
                 builder: (context, snap) {
-                  if (snap.connectionState != ConnectionState.done)
+                  if (snap.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
-                  if (snap.hasError)
+                  }
+                  if (snap.hasError) {
                     return Center(child: ErrorNotice(snap.error.toString()));
+                  }
                   final result = _asMap(snap.data);
                   final items = _asList(result['datos']);
                   final paging = _asMap(result['paginacion']);
@@ -538,9 +543,10 @@ class RealAdminRolesPage extends StatelessWidget {
       child: FutureBuilder<dynamic>(
           future: session.api.get('/admin/roles'),
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done)
+            if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
-            if (snap.hasError)
+            }
+            if (snap.hasError) {
               return Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ErrorNotice(snap.error.toString()),
@@ -548,6 +554,7 @@ class RealAdminRolesPage extends StatelessWidget {
                     onPressed: () => Navigator.pop(context),
                     child: const ContigoText('Regresar'))
               ]));
+            }
             final roles = _asList(snap.data);
             const styles = <String, (Color, IconData)>{
               'familia': (ContigoColors.rosa, Icons.groups_outlined),
@@ -655,7 +662,7 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
         firstDate: DateTime(now.year - 5, 1, 1),
         lastDate: now,
         initialDate: start ? (from ?? DateTime(now.year, 1, 1)) : (to ?? now));
-    if (value == null) return;
+    if (value == null || !mounted) return;
     setState(() {
       if (start) {
         from = value;
@@ -743,9 +750,10 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
             child: FutureBuilder<dynamic>(
                 future: future,
                 builder: (context, snap) {
-                  if (snap.connectionState != ConnectionState.done)
+                  if (snap.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
-                  if (snap.hasError)
+                  }
+                  if (snap.hasError) {
                     return Center(
                         child:
                             Column(mainAxisSize: MainAxisSize.min, children: [
@@ -753,6 +761,7 @@ class _RealAdminReportsPageState extends State<RealAdminReportsPage> {
                       TextButton(
                           onPressed: _load, child: const ContigoText('Reintentar'))
                     ]));
+                  }
                   final report = _asMap(snap.data);
                   final months = _asList(report['casosPorMes']);
                   final ocr = _asMap(report['precisionOcr']);

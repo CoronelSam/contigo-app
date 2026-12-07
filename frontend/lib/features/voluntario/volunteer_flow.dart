@@ -18,7 +18,7 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 Map<String, dynamic> _map(dynamic data) =>
     data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
@@ -169,10 +169,12 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
   void _reload({bool resetPage = false}) {
     if (resetPage) page = 1;
     final params = <String>['page=$page', 'limit=20'];
-    if (search.trim().length >= 2)
+    if (search.trim().length >= 2) {
       params.add('q=${Uri.encodeQueryComponent(search.trim())}');
-    if (state.isNotEmpty)
+    }
+    if (state.isNotEmpty) {
       params.add('estado=${Uri.encodeQueryComponent(state)}');
+    }
     data = widget.session.api.get(
         '/voluntario/casos${params.isEmpty ? '' : '?${params.join('&')}'}');
     if (mounted) setState(() {});
@@ -241,9 +243,10 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
             child: FutureBuilder<dynamic>(
                 future: data,
                 builder: (context, snap) {
-                  if (snap.connectionState != ConnectionState.done)
+                  if (snap.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
-                  if (snap.hasError)
+                  }
+                  if (snap.hasError) {
                     return ListView(
                         padding: const EdgeInsets.all(18),
                         children: [
@@ -252,6 +255,7 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                               onPressed: _reload,
                               child: const ContigoText('Reintentar'))
                         ]);
+                  }
                   final cases = _maps(_map(snap.data)['datos']);
                   return RefreshIndicator(
                       onRefresh: () async {
@@ -425,10 +429,12 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                   FutureBuilder<dynamic>(
                       future: docs,
                       builder: (context, snap) {
-                        if (snap.connectionState != ConnectionState.done)
+                        if (snap.connectionState != ConnectionState.done) {
                           return const LinearProgressIndicator();
-                        if (snap.hasError)
+                        }
+                        if (snap.hasError) {
                           return ErrorNotice(snap.error.toString());
+                        }
                         final items = _maps(_map(snap.data)['requisitos']);
                         return Column(children: [
                           if (items.isEmpty)
@@ -507,14 +513,17 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                   FutureBuilder<dynamic>(
                       future: corrections,
                       builder: (context, snap) {
-                        if (snap.connectionState != ConnectionState.done)
+                        if (snap.connectionState != ConnectionState.done) {
                           return const LinearProgressIndicator();
-                        if (snap.hasError)
+                        }
+                        if (snap.hasError) {
                           return ErrorNotice(snap.error.toString());
+                        }
                         final items = _maps(snap.data);
-                        if (items.isEmpty)
+                        if (items.isEmpty) {
                           return const ContigoText(
                               'Aún no hay correcciones registradas.');
+                        }
                         return Column(
                             children: items
                                 .map((c) => Card(
@@ -701,10 +710,12 @@ class _VolunteerDocumentPageState extends State<VolunteerDocumentPage> {
         child: FutureBuilder<dynamic>(
             future: data,
             builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done)
+              if (snap.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
-              if (snap.hasError)
+              }
+              if (snap.hasError) {
                 return Center(child: ErrorNotice(snap.error.toString()));
+              }
               final doc = _map(snap.data);
               final pages = _maps(doc['paginas']);
               final extraction = _map(doc['extraccion']);
@@ -798,14 +809,17 @@ class _VolunteerFilePageState extends State<VolunteerFilePage> {
         child: FutureBuilder<dynamic>(
             future: url,
             builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done)
+              if (snap.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
-              if (snap.hasError)
+              }
+              if (snap.hasError) {
                 return Center(child: ErrorNotice(snap.error.toString()));
+              }
               final address = _map(snap.data)['url']?.toString() ?? '';
-              if (address.isEmpty)
+              if (address.isEmpty) {
                 return const Center(child: ContigoText('No se encontró la página.'));
-              if (widget.mime.toLowerCase().contains('pdf'))
+              }
+              if (widget.mime.toLowerCase().contains('pdf')) {
                 return Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -825,6 +839,7 @@ class _VolunteerFilePageState extends State<VolunteerFilePage> {
                           icon: const Icon(Icons.picture_as_pdf_outlined),
                           label: const ContigoText('Abrir PDF')),
                     ]));
+              }
               return InteractiveViewer(
                   minScale: 0.5,
                   maxScale: 5,
@@ -914,9 +929,10 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
         child: FutureBuilder<dynamic>(
             future: data,
             builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done)
+              if (snap.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
-              if (snap.hasError)
+              }
+              if (snap.hasError) {
                 return Center(
                     child: Padding(
                         padding: const EdgeInsets.all(18),
@@ -929,6 +945,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                               icon: const Icon(Icons.refresh),
                               label: const ContigoText('Reintentar')),
                         ])));
+              }
               final info = _map(snap.data);
               final fields = _maps(info['campos']);
               final finished = info['estado'] == 'confirmada';
@@ -1134,15 +1151,18 @@ class _RequestRecapturePageState extends State<RequestRecapturePage> {
           const SizedBox(height: 15),
           const ContigoText('Motivo de la solicitud',
               style: TextStyle(fontWeight: FontWeight.bold)),
-          ...reasons.entries.map((entry) => RadioListTile<String>(
-              title: ContigoText(entry.value),
-              value: entry.key,
+          RadioGroup<String>(
               groupValue: reason,
-              onChanged: sending
-                  ? null
-                  : (v) {
-                      if (v != null) setState(() => reason = v);
-                    })),
+              onChanged: (v) {
+                if (!sending && v != null) setState(() => reason = v);
+              },
+              child: Column(
+                  children: reasons.entries
+                      .map((entry) => RadioListTile<String>(
+                          title: ContigoText(entry.value),
+                          value: entry.key,
+                          enabled: !sending))
+                      .toList())),
           const SizedBox(height: 12),
           TextField(
             controller: notes,
@@ -1274,8 +1294,9 @@ class VolunteerCorrectionsHistoryPage extends StatelessWidget {
             if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (snap.hasError)
+            if (snap.hasError) {
               return Center(child: ErrorNotice(snap.error.toString()));
+            }
             final history = _maps(snap.data);
             return ListView(padding: const EdgeInsets.all(18), children: [
               const FamilyStepHeader(

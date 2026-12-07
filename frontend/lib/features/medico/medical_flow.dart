@@ -17,7 +17,7 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
 
 /// Secciones oficiales de la API; no usar campos inventados.
 const medicalSections = <(String, String)>[
@@ -137,18 +137,20 @@ class _MedicalFlowPageState extends State<MedicalFlowPage> {
           onNext: _next,
           onBack: _back);
     }
-    if (step == 6)
+    if (step == 6) {
       return ProfessionalPage(
           session: widget.session,
           requestId: widget.requestId,
           onNext: _next,
           onBack: _back);
-    if (step == 7)
+    }
+    if (step == 7) {
       return ConsentsPage(
           session: widget.session,
           requestId: widget.requestId,
           onNext: _next,
           onBack: _back);
+    }
     return MedicalSummaryPage(
         session: widget.session,
         requestId: widget.requestId,
@@ -202,8 +204,9 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
       final props = Map<String, dynamic>.from(parsed['properties'] as Map);
       final types = <String>{};
       for (final prop in props.values) {
-        if (prop is Map && prop['catalogo'] is String)
+        if (prop is Map && prop['catalogo'] is String) {
           types.add(prop['catalogo'] as String);
+        }
         if (prop is Map &&
             prop['items'] is Map &&
             (prop['items'] as Map)['catalogo'] is String) {
@@ -231,11 +234,12 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
         loading = false;
       });
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = e.toString();
           loading = false;
         });
+      }
     }
   }
 
@@ -258,8 +262,9 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
       'ayudasTecnicasOtra': 'ayudasTecnicas',
       'terapiasOtra': 'terapias',
     };
-    if (key == 'atencionSolicitadaOtra')
+    if (key == 'atencionSolicitadaOtra') {
       return values['atencionSolicitada'] == 'otra';
+    }
     if (key == 'medicamentos') return values['usaMedicamentos'] == 'si';
     if (key.endsWith('EdadMeses')) return values[conditions[key]] == 'logrado';
     if (['condicionesOtra', 'ayudasTecnicasOtra', 'terapiasOtra']
@@ -281,8 +286,9 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
       final clean = <String, dynamic>{};
       for (final entry in values.entries) {
         if (!_visible(entry.key) || entry.value == null) continue;
-        if (entry.value is String && (entry.value as String).trim().isEmpty)
+        if (entry.value is String && (entry.value as String).trim().isEmpty) {
           continue;
+        }
         if (entry.value is List && (entry.value as List).isEmpty) continue;
         clean[entry.key] = entry.value;
       }
@@ -463,8 +469,9 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
               onChanged: (v) => setState(() {
                 dirty = true;
                 final changed = List<dynamic>.from(values[key] as List? ?? []);
-                if (v == true && !changed.contains(o['codigo']))
+                if (v == true && !changed.contains(o['codigo'])) {
                   changed.add(o['codigo']);
+                }
                 if (v != true) changed.remove(o['codigo']);
                 values[key] = changed;
               }),
@@ -518,7 +525,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                           mainAxisSize: MainAxisSize.min,
                           children: fields.entries.map((e) {
                             final choices = (e.value as Map)['enum'] as List?;
-                            if (choices != null)
+                            if (choices != null) {
                               return DropdownButtonFormField<String>(
                                   initialValue: enums[e.key],
                                   decoration: fieldDecoration(
@@ -531,6 +538,7 @@ class _MedicalSectionPageState extends State<MedicalSectionPage> {
                                       .toList(),
                                   onChanged: (v) =>
                                       setDialogState(() => enums[e.key] = v));
+                            }
                             return Padding(
                                 padding: const EdgeInsets.only(bottom: 10),
                                 child: TextField(
@@ -715,7 +723,7 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
         phone.text = professional['telefono']?.toString() ?? '';
         email.text = professional['correo']?.toString() ?? '';
       }
-      if (mounted)
+      if (mounted) {
         setState(() {
           saved = professional;
           certificationId = certificationDocumentIdFrom(detail);
@@ -726,12 +734,14 @@ class _ProfessionalPageState extends State<ProfessionalPage> {
           caseCode = detail['codigo']?.toString() ?? '';
           loading = false;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = professionalErrorText(e);
           loading = false;
         });
+      }
     }
   }
 
@@ -949,18 +959,20 @@ class _ConsentsPageState extends State<ConsentsPage> {
             '/consentimientos/textos?idioma=${ContigoLanguage.current.value}'),
         widget.session.api.get('/solicitudes/${widget.requestId}')
       ]);
-      if (mounted)
+      if (mounted) {
         setState(() {
           texts = response[0] as List;
           saved = ((response[1] as Map)['consentimientos'] as List? ?? []);
           loading = false;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = e.toString();
           loading = false;
         });
+      }
     }
   }
 
@@ -1117,11 +1129,12 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
     try {
       final result =
           await widget.session.api.get('/solicitudes/${widget.requestId}');
-      if (mounted)
+      if (mounted) {
         setState(() {
           summary = result;
           error = null;
         });
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     }

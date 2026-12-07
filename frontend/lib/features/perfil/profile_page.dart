@@ -166,9 +166,10 @@ class _ProfilePageState extends State<ProfilePage> {
                                         'Solicitud de reenvío registrada. Revisa tu correo.')));
                           }
                         } catch (e) {
-                          if (dialogContext.mounted)
+                          if (dialogContext.mounted) {
                             ScaffoldMessenger.of(dialogContext).showSnackBar(
                                 SnackBar(content: ContigoText('$e')));
+                          }
                         }
                       },
                       child: const ContigoText('Reenviar')),
@@ -187,9 +188,10 @@ class _ProfilePageState extends State<ProfilePage> {
                                 context, 'Correo verificado correctamente');
                           }
                         } catch (e) {
-                          if (dialogContext.mounted)
+                          if (dialogContext.mounted) {
                             ScaffoldMessenger.of(dialogContext).showSnackBar(
                                 SnackBar(content: ContigoText('$e')));
+                          }
                         }
                       },
                       child: const ContigoText('Verificar')),
@@ -255,9 +257,10 @@ class _ProfilePageState extends State<ProfilePage> {
                                         '/me/preferencias', {'push': values});
                                     if (!dialogContext.mounted) return;
                                     Navigator.pop(dialogContext);
-                                    if (mounted)
+                                    if (mounted) {
                                       showMessage(
                                           context, 'Preferencias guardadas');
+                                    }
                                   } catch (e) {
                                     if (dialogContext.mounted) {
                                       ScaffoldMessenger.of(dialogContext)
@@ -313,12 +316,14 @@ class _ProfilePageState extends State<ProfilePage> {
                           });
                           if (!dialogContext.mounted) return;
                           Navigator.pop(dialogContext);
-                          if (mounted)
+                          if (mounted) {
                             showMessage(context, 'Contraseña actualizada');
+                          }
                         } catch (e) {
-                          if (dialogContext.mounted)
+                          if (dialogContext.mounted) {
                             ScaffoldMessenger.of(dialogContext).showSnackBar(
                                 SnackBar(content: ContigoText('$e')));
+                          }
                         }
                       },
                       child: const ContigoText('Guardar')),

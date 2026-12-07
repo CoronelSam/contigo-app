@@ -91,8 +91,9 @@ class ApiClient {
       'Accept': 'application/json',
       'Content-Type': 'application/json'
     };
-    if (accessToken != null)
+    if (accessToken != null) {
       requestHeaders['Authorization'] = 'Bearer $accessToken';
+    }
     if (headers != null) requestHeaders.addAll(headers);
     final req = http.Request(method, url)..headers.addAll(requestHeaders);
     if (data != null) req.body = jsonEncode(data);
@@ -123,9 +124,10 @@ class ApiClient {
           'API_NETWORK_ERROR');
     }
     if (response.statusCode == 401 && retry && refresh != null) {
-      if (await refresh!())
+      if (await refresh!()) {
         return request(method, path,
             data: data, retry: false, headers: headers);
+      }
     }
     final body = _decodeBody(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -147,8 +149,9 @@ class ApiClient {
     final req = http.MultipartRequest('POST', url);
     req.headers['Accept'] = 'application/json';
     req.headers['Idempotency-Key'] = idempotencyKey;
-    if (accessToken != null)
+    if (accessToken != null) {
       req.headers['Authorization'] = 'Bearer $accessToken';
+    }
     final split = mime.split('/');
     req.files.add(http.MultipartFile.fromBytes('archivo', bytes,
         filename: filename, contentType: MediaType(split[0], split[1])));
