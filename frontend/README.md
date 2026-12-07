@@ -108,8 +108,6 @@ frontend/
 ├── pubspec.yaml
 ├── analysis_options.yaml
 ├── README.md
-├── PLAN_DE_TRABAJO.md
-├── CONTRATOS_API.md
 ├── lib/
 │   ├── main.dart
 │   ├── core/

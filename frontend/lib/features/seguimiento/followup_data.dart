@@ -80,6 +80,65 @@ String followupMissingReason(dynamic value) => switch (value?.toString()) {
   final other => other ?? '',
 };
 
+/// Títulos de los consentimientos (`TIPOS_CONSENTIMIENTO` del backend).
+const followupConsentTitles = <String, String>{
+  'divulgacion_informacion_medica':
+      'Autorización para divulgar información médica',
+  'marketing': 'Uso de fotografías e historias con fines de difusión',
+  'telesalud': 'Consentimiento para atención por telesalud',
+  'condiciones_atencion': 'Condiciones de la atención',
+};
+
+/// Un `faltante` del expediente listo para mostrarlo a la familia: qué falta
+/// (`name`) y por qué (`reason`), en español, para traducir al mostrar.
+///
+/// [detail] es la respuesta de GET /solicitudes/:id (o el resumen del
+/// expediente): de ahí salen los títulos de secciones y documentos. Nunca se
+/// muestra el código interno (`antecedentes_medicos`) si hay un nombre.
+/// Lo usan el resumen médico y el resumen del expediente, para que ambos
+/// expliquen los pendientes igual.
+({String name, String reason}) followupMissingItem(
+    Map<dynamic, dynamic> missing, Map<dynamic, dynamic>? detail) {
+  final code = followupString(missing['codigo']);
+  String titleFrom(String listKey, String titleKey) {
+    for (final row in followupObjects(detail?[listKey])) {
+      if (row['codigo']?.toString() == code) {
+        final title = followupString(row[titleKey]);
+        if (title.isNotEmpty) return title;
+      }
+    }
+    return _humanizeCode(code);
+  }
+
+  final type = missing['tipo']?.toString();
+  final name = switch (type) {
+    'seccion' => titleFrom('secciones', 'titulo'),
+    'documento' => titleFrom('documentos', 'nombre'),
+    'profesional' => 'Profesional de salud',
+    'consentimiento' => followupConsentTitles[code] ?? _humanizeCode(code),
+    _ => _humanizeCode(code),
+  };
+  var reason = followupMissingReason(missing['motivo']);
+  // El backend marca al profesional "incompleto" también cuando sus datos
+  // están completos pero falta la certificación (completitud.js,
+  // estadoProfesional). Se dice qué falta en lugar de un "Incompleta" a secas.
+  if (type == 'profesional' && missing['motivo'] == 'incompleta') {
+    final professional = followupObject(detail?['profesional']);
+    final dataComplete = ['nombre', 'especialidad', 'telefono']
+        .every((key) => followupString(professional[key]).isNotEmpty);
+    if (dataComplete) reason = 'Falta la certificación médica';
+  }
+  return (name: name, reason: reason);
+}
+
+/// `antecedentes_medicos` → `Antecedentes medicos`. Último recurso cuando el
+/// backend no manda un título; evita mostrar guiones bajos.
+String _humanizeCode(String code) {
+  final words = code.replaceAll('_', ' ').trim();
+  if (words.isEmpty) return 'Requisito';
+  return words[0].toUpperCase() + words.substring(1);
+}
+
 String followupModality(dynamic value) => switch (value?.toString()) {
   'app' => 'Desde la app',
   'fotos' => 'Por fotos',

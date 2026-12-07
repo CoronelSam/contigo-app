@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-/// Pruebas de los hallazgos de REPORTE_PRUEBAS_ADMIN_MOVIL.md, en el ancho de un
+/// Pruebas de la administración en el móvil, en el ancho de un
 /// iPhone 13 Pro (390 pt).
 
 class _FakeSession extends Session {

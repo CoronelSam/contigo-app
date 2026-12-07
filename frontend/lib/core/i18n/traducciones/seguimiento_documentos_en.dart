@@ -74,6 +74,13 @@ const Map<String, String> seguimientoDocumentosEnglish = {
   'Sin validar': 'Not validated',
   'Pendiente de revisión': 'Pending review',
   'Firma pendiente': 'Signature pending',
+  'Falta la certificación médica': 'Medical certification missing',
+  'Autorización para divulgar información médica':
+      'Authorization to disclose medical information',
+  'Uso de fotografías e historias con fines de difusión':
+      'Use of photos and stories for outreach',
+  'Consentimiento para atención por telesalud': 'Consent for telehealth care',
+  'Condiciones de la atención': 'Terms of care',
   'Desde la app': 'In the app',
   'Por fotos': 'By photos',
   'Sin elegir': 'Not chosen',
@@ -116,7 +123,8 @@ const Map<String, String> seguimientoDocumentosEnglish = {
       'Notes and requests for additional information appear in the case file follow-up.',
   'Cierre del caso': 'Case closure',
   'Estado final del caso': 'Final case status',
-  'Consulta si el proceso ha terminado.': 'Check whether the process has ended.',
+  'Consulta si el proceso ha terminado.':
+      'Check whether the process has ended.',
   'El cierre del caso lo gestiona el equipo autorizado conforme al proceso de atención. Esta pantalla solo informa: no permite cambiar el estado desde la cuenta familiar.':
       'The case is closed by the authorized team according to the care process. This screen is for information only: the family account cannot change the status.',
 

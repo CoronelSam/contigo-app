@@ -8,16 +8,26 @@ String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
 /// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
 Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
-    valueListenable: ContigoLanguage.current, builder: (_, _, _) => build());
+  valueListenable: ContigoLanguage.current,
+  builder: (_, _, _) => build(),
+);
+
+/// Pasos del formulario médico: 6 secciones, profesional y consentimientos.
+/// El resumen no cuenta como paso.
+const medicalStepCount = 8;
 
 /// Presentación de las pantallas 13–20 basada en los prototipos oficiales.
 /// Es una vista real que recibe el estado del formulario; no utiliza datos de ejemplo.
 class MedicalPrototypeHeader extends StatelessWidget {
+  /// Paso actual, de 1 a [medicalStepCount].
   final int step;
+
+  /// Pasos (de 1 a [medicalStepCount]) que el backend da por completos. Un
+  /// paso visitado con campos pendientes no lleva ✓.
+  final Set<int> completedSteps;
   final String title;
   final String description;
   final IconData icon;
-  final String? stageLabel;
 
   const MedicalPrototypeHeader({
     super.key,
@@ -25,7 +35,7 @@ class MedicalPrototypeHeader extends StatelessWidget {
     required this.title,
     required this.description,
     required this.icon,
-    this.stageLabel,
+    this.completedSteps = const {},
   });
 
   @override
@@ -48,71 +58,73 @@ class MedicalPrototypeHeader extends StatelessWidget {
         const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(6, (i) {
+          children: List.generate(medicalStepCount, (i) {
             final number = i + 1;
-            final completed = number < step;
+            final completed = completedSteps.contains(number);
             final selected = number == step;
+            final filled = completed || selected;
             return Expanded(
-              child: Row(children: [
-                Container(
-                  width: 23,
-                  height: 23,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: completed || selected
-                        ? ContigoColors.vino
-                        : Colors.white,
-                    border: Border.all(
-                      color: completed || selected
-                          ? ContigoColors.vino
-                          : const Color(0xFFB8BAC1),
-                      width: 1.5,
+              child: Row(
+                children: [
+                  Container(
+                    width: 23,
+                    height: 23,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: filled ? ContigoColors.vino : Colors.white,
+                      border: Border.all(
+                        color: filled
+                            ? ContigoColors.vino
+                            : const Color(0xFFB8BAC1),
+                        width: selected && completed ? 2.5 : 1.5,
+                      ),
                     ),
+                    child: completed && !selected
+                        ? const Icon(Icons.check, size: 14, color: Colors.white)
+                        : Text(
+                            '$number',
+                            style: TextStyle(
+                              color: selected
+                                  ? Colors.white
+                                  : const Color(0xFF8A8C93),
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
-                  child: completed
-                      ? const Icon(Icons.check, size: 14, color: Colors.white)
-                      : selected
-                          ? Text('$number',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold))
-                          : null,
-                ),
-                if (number < 6)
-                  Expanded(
-                    child: Container(
-                      height: 2,
-                      color: completed
-                          ? ContigoColors.vino
-                          : const Color(0xFFE1D6D8),
+                  if (number < medicalStepCount)
+                    Expanded(
+                      child: Container(
+                        height: 2,
+                        color: completed
+                            ? ContigoColors.vino
+                            : const Color(0xFFE1D6D8),
+                      ),
                     ),
-                  ),
-              ]),
+                ],
+              ),
             );
           }),
         ),
         const SizedBox(height: 6),
         Text(
-          stageLabel != null
-              ? _tr(stageLabel!)
-              : '${_tr('Paso')} $step ${_tr('de')} 6',
+          '${_tr('Paso')} $step ${_tr('de')} $medicalStepCount',
           textAlign: TextAlign.center,
           style: const TextStyle(
-              color: ContigoColors.vinoOscuro,
-              fontSize: 13,
-              fontWeight: FontWeight.w600),
+            color: ContigoColors.vinoOscuro,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            gradient: const LinearGradient(colors: [
-              Color(0xFFFFE6EB),
-              Color(0xFFFBE9F0),
-            ]),
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFE6EB), Color(0xFFFBE9F0)],
+            ),
           ),
           child: Row(
             children: [
@@ -122,15 +134,22 @@ class MedicalPrototypeHeader extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ContigoText(title,
-                        style: const TextStyle(
-                            color: ContigoColors.vinoOscuro,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800)),
+                    ContigoText(
+                      title,
+                      style: const TextStyle(
+                        color: ContigoColors.vinoOscuro,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 3),
-                    ContigoText(description,
-                        style: const TextStyle(
-                            fontSize: 12.5, color: Color(0xFF35323A))),
+                    ContigoText(
+                      description,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFF35323A),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -170,17 +189,22 @@ class MedicalSummaryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ContigoText('Resumen de la solicitud',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: ContigoColors.vinoOscuro)),
-          SizedBox(height: 8),
-          ContigoText('Revisa la información registrada y el estado de cada sección.',
-              textAlign: TextAlign.center),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ContigoText(
+        'Resumen de la solicitud',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          color: ContigoColors.vinoOscuro,
+        ),
+      ),
+      SizedBox(height: 8),
+      ContigoText(
+        'Revisa la información registrada y el estado de cada sección.',
+        textAlign: TextAlign.center,
+      ),
+    ],
+  );
 }

@@ -116,7 +116,8 @@ const Map<String, String> medicoAdminEnglish = {
   'Otra terapia': 'Other therapy',
   'Actividades que puede hacer sin ayuda':
       'Activities your child can do without help',
-  '¿Asiste regularmente a la escuela?': 'Does your child attend school regularly?',
+  '¿Asiste regularmente a la escuela?':
+      'Does your child attend school regularly?',
   '¿Recibe educación especial?': 'Does your child receive special education?',
   'Preocupaciones escolares': 'School concerns',
 
@@ -204,8 +205,7 @@ const Map<String, String> medicoAdminEnglish = {
   'Cuenta actualizada.': 'Account updated.',
   'Motivo del cambio': 'Reason for the change',
   'Obligatorio si cambias el rol': 'Required if you change the role',
-  'Indica el motivo del cambio de rol.':
-      'Give the reason for the role change.',
+  'Indica el motivo del cambio de rol.': 'Give the reason for the role change.',
   'Confirmar cambios': 'Confirm changes',
   'Esta acción puede revocar sesiones y reasignar casos. ¿Continuar?':
       'This can revoke sessions and reassign cases. Continue?',
@@ -243,7 +243,8 @@ const Map<String, String> medicoAdminEnglish = {
   'Plantilla': 'Template',
   'Plantillas de formularios oficiales cargadas mediante la API.':
       'Official form templates uploaded through the API.',
-  'No hay plantillas para este filtro.': 'There are no templates for this filter.',
+  'No hay plantillas para este filtro.':
+      'There are no templates for this filter.',
   'Ver PDF oficial': 'View official PDF',
   'Editar / activar': 'Edit / activate',
   'Editar plantilla oficial': 'Edit official template',
@@ -319,4 +320,25 @@ const Map<String, String> medicoAdminEnglish = {
   'Confirmar estado': 'Confirm status',
   'Cambiar el estado puede afectar qué documentos se solicitan. ¿Continuar?':
       'Changing the status can affect which documents are requested. Continue?',
+  // Formulario médico: validación, navegación y resumen.
+  'Selecciona una opción': 'Choose an option',
+  'Por ejemplo, 2024-03': 'For example, 2024-03',
+  'Revisa los campos marcados en rojo.': 'Check the fields marked in red.',
+  'Usa el formato AAAA, AAAA-MM o AAAA-MM-DD (por ejemplo, 2024-03).':
+      'Use the format YYYY, YYYY-MM or YYYY-MM-DD (for example, 2024-03).',
+  'La fecha no puede ser posterior a hoy.': 'The date cannot be after today.',
+  'Escribe solo números.': 'Use numbers only.',
+  'Escribe un número entero, sin decimales.':
+      'Enter a whole number, without decimals.',
+  'El número no puede ser negativo.': 'The number cannot be negative.',
+  'Algún dato no tiene el formato correcto. Revisa los campos marcados e inténtalo de nuevo.':
+      'Some information is not in the right format. Check the marked fields and try again.',
+  'Esta sección cambió en otro dispositivo. Vuelve a abrirla para ver lo último guardado.':
+      'This section changed on another device. Open it again to see the latest saved version.',
+  'Falta la certificación médica. Esta parte quedará completa cuando la subas en Documentos; puedes hacerlo ahora o más tarde.':
+      'The medical certification is missing. This part will be complete once you upload it in Documents; you can do it now or later.',
+  'No hay requisitos pendientes.': 'There are no pending requirements.',
+  'Puedes enviar tu solicitud con pendientes; el equipo podrá pedirte la información que falte.':
+      'You can send your request with pending items; the team may ask you for the missing information.',
+  'Salir y continuar después': 'Exit and continue later',
 };

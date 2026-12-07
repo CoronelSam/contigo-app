@@ -216,7 +216,7 @@ class _NewRequestPageState extends State<NewRequestPage> {
                     'app',
                     'Llenar en la aplicación',
                     'Puedes responder las preguntas paso a paso.',
-                    Icons.laptop_mac_outlined,
+                    Icons.smartphone_outlined,
                     ContigoColors.rosa),
                 const SizedBox(height: 12),
                 _choice(
