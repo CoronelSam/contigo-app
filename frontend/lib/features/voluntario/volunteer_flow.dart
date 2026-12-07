@@ -405,7 +405,7 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                       if (mounted) _reload();
                     },
                     icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('37 · Captura en jornada'),
+                    label: const Text('Captura en jornada'),
                   ),
                   const SizedBox(height: 10),
                   FutureBuilder<dynamic>(
@@ -750,7 +750,7 @@ class _VolunteerDocumentPageState extends State<VolunteerDocumentPage> {
                       }
                     },
                     icon: const Icon(Icons.camera_enhance_outlined),
-                    label: const Text('41 · Solicitar nueva captura')),
+                    label: const Text('Solicitar nueva captura')),
                 const SizedBox(height: 8),
                 const Text(
                     'La validación o rechazo final de un documento corresponde al coordinador.'),
@@ -995,7 +995,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                           ? null
                           : () => _finishReview(fields.length),
                       icon: const Icon(Icons.verified_outlined),
-                      label: const Text('40 · Confirmar revisión completa')),
+                      label: const Text('Confirmar revisión completa')),
                 if (!finished &&
                     fields.isNotEmpty &&
                     !ocrReviewComplete(fields))
@@ -1015,7 +1015,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                   fieldsCount: fields.length,
                                   alreadyConfirmed: true))),
                       icon: const Icon(Icons.check_circle_outline),
-                      label: const Text('40 · Ver confirmación')),
+                      label: const Text('Ver confirmación')),
                 const SizedBox(height: 10),
                 const ContigoPanel(
                     color: ContigoColors.amarillo,

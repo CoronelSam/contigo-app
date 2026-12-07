@@ -5,6 +5,7 @@ import 'traducciones/coordinador_acciones_en.dart';
 import 'traducciones/familia_en.dart';
 import 'traducciones/honduras_en.dart';
 import 'traducciones/push_en.dart';
+import 'traducciones/seguimiento_documentos_en.dart';
 
 /// Idioma elegido en CONTIGO. Se comparte entre rutas y se recupera al abrir la app.
 /// Nunca modifica el idioma de un usuario remoto sin confirmar PATCH /me.
@@ -58,6 +59,11 @@ class ContigoLanguage {
     return spanish;
   }
 
+  /// Si el texto exacto tiene inglés en algún diccionario. Lo usan las pruebas
+  /// para detectar textos que se quedarían en español.
+  static bool hasEnglish(String spanish) =>
+      english.containsKey(spanish) || _porArea.containsKey(spanish);
+
   /// Traducciones de cada área, en `traducciones/`. `english` tiene prioridad.
   static final Map<String, String> _porArea = {
     ...familiaEnglish,
@@ -65,6 +71,7 @@ class ContigoLanguage {
     ...hondurasEnglish,
     ...adminConfiguracionEnglish,
     ...pushEnglish,
+    ...seguimientoDocumentosEnglish,
   };
 
   static const Map<String, String> english = {

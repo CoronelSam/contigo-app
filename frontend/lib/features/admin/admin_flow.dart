@@ -243,16 +243,16 @@ class _AdminHomePageState extends State<AdminHomePage> {
                           ))),
                       const SizedBox(height: 12),
                       _tile(
-                          '52 · Administración de usuarios',
+                          'Administración de usuarios',
                           Icons.people_alt_outlined,
                           () => _goTo(1)),
                       _tile(
-                          '53 · Roles y permisos',
+                          'Roles y permisos',
                           Icons.security_outlined,
                           () => _next(context,
                               RealAdminRolesPage(session: widget.session))),
                       _tile(
-                          '54 · Catálogos',
+                          'Catálogos',
                           Icons.folder_copy_outlined,
                           () => _goTo(2)),
                       _tile(
@@ -261,12 +261,12 @@ class _AdminHomePageState extends State<AdminHomePage> {
                           () => _next(context,
                               AdminConfigurationPage(session: widget.session))),
                       _tile(
-                          '55 · Plantillas oficiales',
+                          'Plantillas oficiales',
                           Icons.picture_as_pdf_outlined,
                           () => _next(context,
                               AdminTemplatesPage(session: widget.session))),
                       _tile(
-                          '56 · Reportes',
+                          'Reportes',
                           Icons.bar_chart_outlined,
                           () => _goTo(3)),
                     ]));

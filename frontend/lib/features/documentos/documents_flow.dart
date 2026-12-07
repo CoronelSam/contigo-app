@@ -6,12 +6,15 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
+import '../../core/i18n/family_status.dart';
 import '../familia/widgets/family_prototype_shell.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../medico/medical_flow.dart' show ProfessionalPage;
 import '../medico/professional_rules.dart';
+import '../pacientes/family_errors.dart';
 import '../seguimiento/family_followup.dart';
+import '../seguimiento/followup_data.dart';
 import 'document_page_rules.dart';
 import 'document_status.dart';
 
@@ -23,7 +26,18 @@ Map<String, dynamic> _map(dynamic value) =>
 List<Map<String, dynamic>> _maps(dynamic value) =>
     value is List ? value.whereType<Map>().map(_map).toList() : [];
 
-String _errorText(Object error) => error.toString();
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+
+/// Error en palabras para la familia y en el idioma elegido.
+String _errorText(Object error) => error is StateError
+    ? _tr(error.message)
+    : _tr(familyErrorText(error));
 
 /// Las vistas previas requieren una URL firmada; no se expone el JWT en URLs.
 Future<void> _openAuthorizedFile(
@@ -32,10 +46,15 @@ Future<void> _openAuthorizedFile(
     final result = _map(await session.api.get('/archivos/$archivoId/url'));
     final url = Uri.tryParse(result['url']?.toString() ?? '');
     if (url == null || !{'https', 'http'}.contains(url.scheme)) {
-      throw StateError('La vista previa no está disponible.');
+      if (context.mounted) {
+        showMessage(context, 'La vista previa no está disponible.');
+      }
+      return;
     }
     final success = await launchUrl(url, mode: LaunchMode.externalApplication);
-    if (!success) throw StateError('No se pudo abrir el archivo.');
+    if (!success && context.mounted) {
+      showMessage(context, 'No se pudo abrir el archivo.');
+    }
   } catch (e) {
     if (context.mounted) showMessage(context, _errorText(e));
   }
@@ -97,14 +116,14 @@ class _StageHeading extends StatelessWidget {
             Icon(icon, color: ContigoColors.vino, size: 27),
             const SizedBox(width: 10),
             Expanded(
-                child: Text(title,
+                child: ContigoText(title,
                     style: const TextStyle(
                         color: ContigoColors.vinoOscuro,
                         fontSize: 21,
                         fontWeight: FontWeight.w800))),
           ]),
           const SizedBox(height: 6),
-          Text(description),
+          ContigoText(description),
           const SizedBox(height: 14),
         ],
       );
@@ -172,7 +191,7 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
     final items = _maps(checklist?['requisitos']);
     final completed = items.where((r) => r['cumplido'] == true).length;
     final captured = items.where((r) => r['estado']?.toString().toUpperCase() == 'CAPTURADO').length;
-    return FamilyPrototypeShell(
+    return _localized(() => FamilyPrototypeShell(
         title: 'Documentos',
         child: RefreshIndicator(
           onRefresh: _load,
@@ -183,12 +202,13 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
                 const _StageHeading('Documentos requeridos',
                     'Revisa la lista de documentos que necesitas para completar tu solicitud.',
                     icon: Icons.folder_copy_outlined),
-                Text('Caso ${widget.caseCode}',
+                Text('${_tr('Caso')} ${widget.caseCode}',
                     style: const TextStyle(
                         color: ContigoColors.vinoOscuro,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
-                Text('$captured enviados para revisión · $completed aprobados de ${items.length}'),
+                Text('$captured ${_tr('enviados para revisión')} · '
+                    '$completed ${_tr('aprobados de')} ${items.length}'),
                 const SizedBox(height: 5),
                 LinearProgressIndicator(
                     value: items.isEmpty ? 0 : completed / items.length,
@@ -206,12 +226,12 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
                   OutlinedButton.icon(
                       onPressed: _load,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Reintentar')),
+                      label: const ContigoText('Reintentar')),
                 ],
                 if (!loading && error == null && items.isEmpty)
                   const ContigoPanel(
                       color: ContigoColors.azul,
-                      child: Text(
+                      child: ContigoText(
                           'El caso todavía no tiene requisitos documentales asignados.')),
                 ...items.asMap().entries.map((entry) {
                   final r = entry.value;
@@ -232,12 +252,12 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
                                 ? ContigoColors.verde
                                 : ContigoColors.vino)),
                     title: Text(
-                        '${entry.key + 1}. ${type['nombre'] ?? 'Documento'}',
+                        '${entry.key + 1}. ${type['nombre'] ?? _tr('Documento')}',
                         style: const TextStyle(
                             fontSize: 14, fontWeight: FontWeight.w600)),
-                    subtitle: Text('${documentStatusLabel(status)} · '
-                        '${r['obligatorio'] == true ? 'Requerido' : 'Opcional'}'
-                        '${r['cubiertoPorFormulario'] == true ? ' · Cubierto por formulario' : ''}'),
+                    subtitle: Text('${_tr(documentStatusLabel(status))} · '
+                        '${r['obligatorio'] == true ? _tr('Requerido') : _tr('Opcional')}'
+                        '${r['cubiertoPorFormulario'] == true ? ' · ${_tr('Cubierto por formulario')}' : ''}'),
                     trailing: const Icon(Icons.chevron_right,
                         color: ContigoColors.vino),
                     onTap: () => _open(r),
@@ -248,7 +268,7 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
                   OutlinedButton.icon(
                       onPressed: _load,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Actualizar lista de documentos')),
+                      label: const ContigoText('Actualizar lista de documentos')),
                   const SizedBox(height: 8),
                   ElevatedButton.icon(
                       onPressed: () async {
@@ -262,10 +282,10 @@ class _DocumentsFlowPageState extends State<DocumentsFlowPage> {
                         if (mounted) await _load();
                       },
                       icon: const Icon(Icons.arrow_forward),
-                      label: const Text('Siguiente · Revisar expediente')),
+                      label: const ContigoText('Siguiente · Revisar expediente')),
                 ],
               ]),
-        ));
+        )));
   }
 }
 
@@ -315,7 +335,7 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
                   requestId: widget.requestId,
                   documentTypeId: type['id']?.toString() ?? '',
                   documentTypeCode: type['codigo']?.toString() ?? '',
-                  title: type['nombre']?.toString() ?? 'Documento',
+                  title: type['nombre']?.toString() ?? _tr('Documento'),
                   existingId: id)));
       if (mounted) Navigator.pop(context);
     } catch (e) {
@@ -352,7 +372,7 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
     final type = info ?? _map(widget.requirement['tipoDocumento']);
     final status = widget.requirement['estado']?.toString();
     final current = _map(widget.requirement['documento']);
-    return FamilyPrototypeShell(
+    return _localized(() => FamilyPrototypeShell(
         title: 'Detalle del documento',
         child: ListView(padding: const EdgeInsets.all(18), children: [
           const _StageHeading('Detalle del documento',
@@ -368,26 +388,26 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text(type['nombre']?.toString() ?? 'Documento',
+                      Text(type['nombre']?.toString() ?? _tr('Documento'),
                           style: const TextStyle(
                               fontSize: 17, fontWeight: FontWeight.bold)),
-                      Text(documentStatusLabel(status)),
+                      ContigoText(documentStatusLabel(status)),
                     ])),
               ])),
           const SizedBox(height: 14),
-          const Text('¿Para qué sirve?',
+          const ContigoText('¿Para qué sirve?',
               style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
           Text(type['paraQueSirve']?.toString() ??
-              'Consulta las indicaciones del documento en el catálogo.'),
+              _tr('Consulta las indicaciones del documento en el catálogo.')),
           const SizedBox(height: 14),
-          const Text('¿Cómo fotografiarlo?',
+          const ContigoText('¿Cómo fotografiarlo?',
               style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 7),
           for (final tip in [
-            'Buena iluminación',
-            'Toda la hoja visible',
-            'Evita sombras'
+            _tr('Buena iluminación'),
+            _tr('Toda la hoja visible'),
+            _tr('Evita sombras')
           ])
             Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -407,13 +427,13 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
             TextButton.icon(
                 onPressed: _load,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Reintentar ayuda')),
+                label: const ContigoText('Reintentar ayuda')),
           ],
           const SizedBox(height: 18),
           if (!mayCaptureDocument(status))
             const ContigoPanel(
                 color: ContigoColors.azul,
-                child: Text(
+                child: ContigoText(
                     'Documento validado. Para sustituirlo se requiere autorización del coordinador.')),
           if (mayCaptureDocument(status)) ...[
             ElevatedButton.icon(
@@ -430,7 +450,7 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
                                   documentTypeCode:
                                       type['codigo']?.toString() ?? '',
                                   title:
-                                      type['nombre']?.toString() ?? 'Documento',
+                                      type['nombre']?.toString() ?? _tr('Documento'),
                                   existingId:
                                       status == 'FALTA' && current.isNotEmpty
                                           ? current['id']?.toString()
@@ -439,8 +459,8 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
                     },
               icon: const Icon(Icons.camera_alt_outlined),
               label: Text(current.isNotEmpty
-                  ? 'Continuar o repetir captura'
-                  : 'Tomar foto o seleccionar archivo'),
+                  ? _tr('Continuar o repetir captura')
+                  : _tr('Tomar foto o seleccionar archivo')),
             ),
             const SizedBox(height: 8),
           ],
@@ -462,8 +482,8 @@ class _DocumentDetailPageState extends State<DocumentDetailPage> {
           if (correctionError != null) ErrorNotice(correctionError!),
           OutlinedButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Atrás')),
-        ]));
+              child: const ContigoText('Atrás')),
+        ])));
   }
 }
 
@@ -553,7 +573,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
       if (photo == null) return;
       final bytes = await photo.readAsBytes();
       if (bytes.lengthInBytes > 10 * 1024 * 1024) {
-        if (mounted) setState(() => _error = 'La imagen supera 10 MB.');
+        if (mounted) setState(() => _error = _tr('La imagen supera 10 MB.'));
         return;
       }
       final lower = photo.name.toLowerCase();
@@ -580,7 +600,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
           allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf']);
       if (file == null) return;
       if (await file.length() > 10 * 1024 * 1024) {
-        if (mounted) setState(() => _error = 'El archivo supera 10 MB.');
+        if (mounted) setState(() => _error = _tr('El archivo supera 10 MB.'));
         return;
       }
       final bytes = await file.readAsBytes();
@@ -606,17 +626,17 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
     return await showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
-                  title: const Text('Captura sin guardar'),
-                  content: const Text(
+                  title: const ContigoText('Captura sin guardar'),
+                  content: const ContigoText(
                       'Las páginas que todavía no subiste se perderán si regresas. '
                       'Las páginas enviadas al servidor se conservarán.'),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Seguir aquí')),
+                        child: const ContigoText('Seguir aquí')),
                     TextButton(
                         onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text('Salir')),
+                        child: const ContigoText('Salir')),
                   ],
                 )) ??
         false;
@@ -725,7 +745,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
     setState(() {
       _working = true;
       _error = null;
-      _phase = 'Preparando documento';
+      _phase = _tr('Preparando documento');
     });
     try {
       if (_docId == null) {
@@ -744,13 +764,14 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
       for (var i = _uploaded; i < _local.length; i++) {
         if (mounted)
           setState(
-              () => _phase = 'Subiendo página ${i + 1} de ${_local.length}');
+              () => _phase =
+                  '${_tr('Subiendo página')} ${i + 1} ${_tr('de')} ${_local.length}');
         final page = _local[i];
         await widget.session.api.uploadPage('/documentos/$_docId/paginas',
             page.bytes, page.filename, page.mime, page.key);
         _uploaded = i + 1;
       }
-      if (mounted) setState(() => _phase = 'Procesando documento');
+      if (mounted) setState(() => _phase = _tr('Procesando documento'));
       final detail = _map(await widget.session.api.get('/documentos/$_docId'));
       final pages = _maps(detail['paginas']);
       if (pages.isEmpty) throw StateError('El documento no tiene páginas.');
@@ -768,13 +789,13 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
         setState(() {
           _remote = pages;
           _finished = true;
-          _phase = 'Captura recibida · pendiente de revisión';
+          _phase = _tr('Captura recibida · pendiente de revisión');
         });
       await _loadRemote();
     } catch (e) {
       if (mounted)
         setState(() => _error =
-            '${_errorText(e)}. Puedes volver a intentar sin perder las páginas subidas.');
+            '${_errorText(e)}. ${_tr('Puedes volver a intentar sin perder las páginas subidas.')}');
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -811,12 +832,12 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                       else
                         const Padding(
                             padding: EdgeInsets.all(20),
-                            child: Text(
+                            child: ContigoText(
                                 'PDF seleccionado. Se conservará el archivo original '
                                 'al subirlo.')),
                       TextButton(
                           onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Cerrar')),
+                          child: const ContigoText('Cerrar')),
                     ],
                   )),
             ));
@@ -834,37 +855,37 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
             Navigator.pop(context);
           }
         },
-        child: ContigoScaffold(
+        child: _localized(() => ContigoScaffold(
             title: _finished ? 'Captura recibida' : 'Capturar documento',
             child: ListView(padding: const EdgeInsets.all(18), children: [
               if (!_finished) ...[
                 _StageHeading(
                     widget.origin == 'jornada'
-                        ? 'Captura en jornada'
-                        : 'Capturar documento',
+                        ? _tr('Captura en jornada')
+                        : _tr('Capturar documento'),
                     widget.title,
                     icon: Icons.document_scanner_outlined),
                 const ContigoPanel(
                     color: ContigoColors.azul,
-                    child: Text(
+                    child: ContigoText(
                         'Buena iluminación · Toda la hoja visible · Evita sombras')),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
                     onPressed:
                         _working ? null : () => _take(ImageSource.camera),
                     icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('Tomar foto')),
+                    label: const ContigoText('Tomar foto')),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                     onPressed:
                         _working ? null : () => _take(ImageSource.gallery),
                     icon: const Icon(Icons.photo_library_outlined),
-                    label: const Text('Galería')),
+                    label: const ContigoText('Galería')),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                     onPressed: _working ? null : _chooseFile,
                     icon: const Icon(Icons.picture_as_pdf_outlined),
-                    label: const Text('Seleccionar imagen o PDF')),
+                    label: const ContigoText('Seleccionar imagen o PDF')),
                 const SizedBox(height: 20),
                 _StageHeading('Páginas capturadas',
                     'Revisa que estén completas y legibles antes de continuar.',
@@ -876,7 +897,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                         size: 100, color: ContigoColors.verde)),
                 const SizedBox(height: 12),
                 const Center(
-                    child: Text('Captura recibida',
+                    child: ContigoText('Captura recibida',
                         style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
@@ -884,15 +905,15 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                 const SizedBox(height: 12),
                 const ContigoPanel(
                     color: Color(0xFFE6F7ED),
-                    child: Text('Documento capturado correctamente. '
+                    child: ContigoText('Documento capturado correctamente. '
                         'El procesamiento OCR se realiza en el servidor. '
                         'Una persona revisará la información antes de validarla.')),
                 const SizedBox(height: 10),
-                Text(ocrStatusText(_ocrStatus), textAlign: TextAlign.center),
+                ContigoText(ocrStatusText(_ocrStatus), textAlign: TextAlign.center),
                 TextButton.icon(
                     onPressed: _loading ? null : _loadRemote,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Actualizar procesamiento')),
+                    label: const ContigoText('Actualizar procesamiento')),
                 if (canCancelCapture(_docState, _ocrStatus,
                     current: _current)) ...[
                   OutlinedButton.icon(
@@ -913,7 +934,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
               if (_loading) const LinearProgressIndicator(),
               if (_remote.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('Páginas en el servidor: ${_remote.length}',
+                Text('${_tr('Páginas en el servidor')}: ${_remote.length}',
                     style: const TextStyle(fontWeight: FontWeight.bold)),
                 if (!_finished &&
                     canReorderPages(_docState, _remote.length,
@@ -927,8 +948,8 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                       child: ListTile(
                     leading: const Icon(Icons.check_circle,
                         color: ContigoColors.verde),
-                    title: Text('Página ${page['orden'] ?? ''}'),
-                    subtitle: const Text('Guardada en el expediente'),
+                    title: Text('${_tr('Página')} ${page['orden'] ?? ''}'),
+                    subtitle: const ContigoText('Guardada en el expediente'),
                     onTap: page['archivoId'] == null
                         ? null
                         : () => _openAuthorizedFile(context, widget.session,
@@ -942,7 +963,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                                   count: _remote.length,
                                   onMove: _moveRemote),
                             IconButton(
-                                tooltip: 'Eliminar página del servidor',
+                                tooltip: _tr('Eliminar página del servidor'),
                                 visualDensity: VisualDensity.compact,
                                 icon: const Icon(Icons.delete_outline,
                                     color: ContigoColors.vino),
@@ -964,10 +985,10 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                 ..._local.asMap().entries.map((entry) => Card(
                         child: ListTile(
                       leading: _thumbnail(entry.value),
-                      title: Text('Página ${entry.key + 1}'),
+                      title: Text('${_tr('Página')} ${entry.key + 1}'),
                       subtitle: Text(
                           entry.key < _uploaded
-                              ? 'Subida al servidor'
+                              ? _tr('Subida al servidor')
                               : entry.value.filename,
                           maxLines: 2),
                       onTap: () => _preview(entry.value),
@@ -984,7 +1005,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                                         : (from, to) => _moveLocal(
                                             from + _uploaded, to + _uploaded)),
                               IconButton(
-                                  tooltip: 'Eliminar página',
+                                  tooltip: _tr('Eliminar página'),
                                   visualDensity: VisualDensity.compact,
                                   icon: const Icon(Icons.delete_outline,
                                       color: ContigoColors.vino),
@@ -998,17 +1019,17 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                   const ContigoPanel(
                       color: ContigoColors.amarillo,
                       child:
-                          Text('Agrega al menos una página para continuar.')),
+                          ContigoText('Agrega al menos una página para continuar.')),
               ],
               if (_phase != null) ...[
                 const SizedBox(height: 12),
                 ContigoPanel(
-                    color: ContigoColors.amarillo, child: Text(_phase!)),
+                    color: ContigoColors.amarillo, child: ContigoText(_phase!)),
               ],
               if (_working) ...[
                 const SizedBox(height: 10),
                 const LinearProgressIndicator(),
-                const Text(
+                const ContigoText(
                     'No cierres esta pantalla mientras se envía el archivo.'),
               ],
               if (_error != null) ...[
@@ -1017,7 +1038,7 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                   TextButton.icon(
                       onPressed: _working ? null : _loadRemote,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Consultar páginas en el servidor')),
+                      label: const ContigoText('Consultar páginas en el servidor')),
               ],
               const SizedBox(height: 14),
               if (!_finished)
@@ -1027,15 +1048,15 @@ class _DocumentCapturePageState extends State<DocumentCapturePage> {
                           ? null
                           : _upload,
                   icon: const Icon(Icons.cloud_upload_outlined),
-                  label: const Text('Subir páginas y finalizar captura'),
+                  label: const ContigoText('Subir páginas y finalizar captura'),
                 )
               else
                 ElevatedButton.icon(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.arrow_forward),
-                  label: const Text('Continuar'),
+                  label: const ContigoText('Continuar'),
                 ),
-            ])));
+            ]))));
   }
 }
 
@@ -1139,8 +1160,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
       // La corrección se resuelve justo después del guardado; no se vuelve a
       // ofrecer aunque la lista todavía no lo refleje.
       setState(() => _professionalCorrection = false);
-      showMessage(
-          context, 'Datos del profesional enviados al Equipo CONTIGO.');
+      showMessage(context, 'Datos del profesional enviados al Equipo CONTIGO.');
     }
   }
 
@@ -1184,7 +1204,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
         missingProfessionalFields(professional).isNotEmpty;
     final child = _map(_data?['paciente']);
     final code = _data?['codigo']?.toString() ?? widget.caseCode;
-    return FamilyPrototypeShell(
+    return _localized(() => FamilyPrototypeShell(
         title: _sent ? 'Envío confirmado' : 'Resumen del expediente',
         child: RefreshIndicator(
             onRefresh: _load,
@@ -1206,12 +1226,12 @@ class _SubmissionPageState extends State<SubmissionPage> {
                               children: [
                                 Text(
                                     child['nombreCompleto']?.toString() ??
-                                        'Niño o niña',
+                                        _tr('Niño o niña'),
                                     style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         color: ContigoColors.vinoOscuro,
                                         fontSize: 17)),
-                                Text('Caso: $code'),
+                                Text('${_tr('Caso')}: $code'),
                               ])),
                       if (_guardian != null) ...[
                         const SizedBox(height: 10),
@@ -1220,7 +1240,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Responsable legal',
+                                  const ContigoText('Responsable legal',
                                       style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: ContigoColors.vinoOscuro)),
@@ -1231,7 +1251,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                                 ])),
                       ],
                       const SizedBox(height: 16),
-                      const Text('Estado de las secciones',
+                      const ContigoText('Estado de las secciones',
                           style: TextStyle(
                               color: ContigoColors.vinoOscuro,
                               fontWeight: FontWeight.bold,
@@ -1248,10 +1268,10 @@ class _SubmissionPageState extends State<SubmissionPage> {
                           title: Text(s['titulo']?.toString() ??
                               s['codigo']?.toString() ??
                               ''),
-                          trailing: Text(s['estado']?.toString() ?? ''),
+                          trailing: Text(_tr(followupSectionStatus(s['estado']))),
                         ),
                       const SizedBox(height: 10),
-                      const Text('Documentos',
+                      const ContigoText('Documentos',
                           style: TextStyle(
                               color: ContigoColors.vinoOscuro,
                               fontWeight: FontWeight.bold,
@@ -1266,7 +1286,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                                   ? ContigoColors.verde
                                   : Colors.orange),
                           title: Text(d['nombre']?.toString() ?? ''),
-                          subtitle: Text(
+                          subtitle: ContigoText(
                               documentStatusLabel(d['estado']?.toString())),
                         ),
                       const SizedBox(height: 10),
@@ -1274,10 +1294,11 @@ class _SubmissionPageState extends State<SubmissionPage> {
                         ContigoPanel(
                             color: ContigoColors.amarillo,
                             child: Text(
-                                'Hay ${missing.length} elementos pendientes. '
-                                'El equipo podrá solicitar información adicional.')),
+                                '${_tr('Elementos pendientes')}: ${missing.length}. '
+                                '${_tr('El equipo podrá solicitar información adicional.')}')),
                       for (final m in missing)
-                        Text('• ${m['motivo'] ?? m['codigo'] ?? 'Pendiente'}'),
+                        Text('• ${_tr(followupMissingType(m['tipo']))} ${m['codigo'] ?? ''}: '
+                            '${_tr(followupMissingReason(m['motivo']))}'),
                       if (professionalBlocks) ...[
                         const SizedBox(height: 10),
                         const ContigoPanel(
@@ -1328,12 +1349,12 @@ class _SubmissionPageState extends State<SubmissionPage> {
                       OutlinedButton.icon(
                           onPressed: () => Navigator.pop(context),
                           icon: const Icon(Icons.edit_outlined),
-                          label: const Text('Editar información y documentos')),
+                          label: const ContigoText('Editar información y documentos')),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                           onPressed: () => Navigator.pop(context),
                           icon: const Icon(Icons.save_outlined),
-                          label: const Text('Conservar borrador y regresar')),
+                          label: const ContigoText('Conservar borrador y regresar')),
                       const SizedBox(height: 8),
                       ElevatedButton.icon(
                           onPressed: _sending ||
@@ -1344,13 +1365,13 @@ class _SubmissionPageState extends State<SubmissionPage> {
                               ? null
                               : _send,
                           icon: const Icon(Icons.send_outlined),
-                          label: const Text('Enviar a revisión')),
+                          label: const ContigoText('Enviar a revisión')),
                       if (!canSubmitRequest(_data?['estado']?.toString()))
                         Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
-                                'Estado actual: ${_data?['estado'] ?? ''}. '
-                                'Este expediente no permite un nuevo envío.')),
+                                '${_tr('Estado actual')}: ${familyStatusLabel(_data?['estadoFamilia'], internalCode: _data?['estado'])}. '
+                                '${_tr('Este expediente no permite un nuevo envío.')}')),
                     ],
                   ] else ...[
                     const SizedBox(height: 28),
@@ -1359,21 +1380,21 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             size: 110, color: ContigoColors.verde)),
                     const SizedBox(height: 18),
                     const Center(
-                        child: Text('¡Recibimos tus documentos!',
+                        child: ContigoText('¡Recibimos tus documentos!',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 color: ContigoColors.vinoOscuro,
                                 fontSize: 25,
                                 fontWeight: FontWeight.w800))),
                     const SizedBox(height: 14),
-                    const Text(
+                    const ContigoText(
                         'Nuestro equipo revisará la información y te notificará sobre el avance.',
                         textAlign: TextAlign.center),
                     const SizedBox(height: 20),
                     ContigoPanel(
                         color: ContigoColors.rosa,
                         child: Column(children: [
-                          const Text('Código de caso',
+                          const ContigoText('Código de caso',
                               style: TextStyle(fontWeight: FontWeight.bold)),
                           Text(code,
                               style: const TextStyle(
@@ -1384,7 +1405,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                     const SizedBox(height: 16),
                     const ContigoPanel(
                         color: ContigoColors.azul,
-                        child: Text(
+                        child: ContigoText(
                             'Este envío corresponde a la entrega de tu información '
                             'a CONTIGO. Aún no es la aceptación médica por parte de Shriners.')),
                     const SizedBox(height: 20),
@@ -1398,9 +1419,9 @@ class _SubmissionPageState extends State<SubmissionPage> {
                                     caseCode: code,
                                     childName:
                                         child['nombreCompleto']?.toString() ??
-                                            'Niño o niña'))),
+                                            _tr('Niño o niña')))),
                         icon: const Icon(Icons.arrow_forward),
-                        label: const Text('Ver seguimiento')),
+                        label: const ContigoText('Ver seguimiento')),
                   ],
                   if (_sending) const LinearProgressIndicator(),
                   if (_error != null) ...[
@@ -1408,8 +1429,8 @@ class _SubmissionPageState extends State<SubmissionPage> {
                     OutlinedButton.icon(
                         onPressed: _loading ? null : _load,
                         icon: const Icon(Icons.refresh),
-                        label: const Text('Consultar estado del expediente')),
+                        label: const ContigoText('Consultar estado del expediente')),
                   ],
-                ])));
+                ]))));
   }
 }

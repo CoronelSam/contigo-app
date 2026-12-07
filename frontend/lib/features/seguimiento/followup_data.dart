@@ -52,3 +52,36 @@ String followupDateTime(dynamic value) {
   final mm = time.minute.toString().padLeft(2, '0');
   return '${time.day.toString().padLeft(2, '0')}/${time.month.toString().padLeft(2, '0')}/${time.year} $hh:$mm';
 }
+
+/// Etiquetas en español de los códigos del backend (`core/expediente/completitud.js`).
+/// Se traducen al mostrarlas; un código desconocido se muestra tal cual.
+String followupSectionStatus(dynamic value) => switch (value?.toString()) {
+  'completa' || 'completada' => 'Completa',
+  'incompleta' => 'Incompleta',
+  'vacia' => 'Sin empezar',
+  final other => other ?? '',
+};
+
+String followupMissingType(dynamic value) => switch (value?.toString()) {
+  'seccion' => 'Sección',
+  'documento' => 'Documento',
+  'profesional' => 'Profesional de salud',
+  'consentimiento' => 'Consentimiento',
+  _ => 'Requisito',
+};
+
+String followupMissingReason(dynamic value) => switch (value?.toString()) {
+  'falta' => 'Falta',
+  'incompleta' => 'Incompleta',
+  'rechazado' => 'Rechazado',
+  'sin_validar' => 'Sin validar',
+  'ocr_sin_revisar' => 'Pendiente de revisión',
+  'firma_pendiente' => 'Firma pendiente',
+  final other => other ?? '',
+};
+
+String followupModality(dynamic value) => switch (value?.toString()) {
+  'app' => 'Desde la app',
+  'fotos' => 'Por fotos',
+  _ => 'Sin elegir',
+};

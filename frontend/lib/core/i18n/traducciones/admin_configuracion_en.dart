@@ -2,11 +2,10 @@
 /// Cada área tiene su propio archivo para que los cambios en paralelo no choquen.
 const Map<String, String> adminConfiguracionEnglish = {
   // Menú y encabezados
-  '52 · Administración de usuarios': '52 · User management',
-  '53 · Roles y permisos': '53 · Roles and permissions',
-  '54 · Catálogos': '54 · Catalogs',
-  '55 · Plantillas oficiales': '55 · Official templates',
-  '56 · Reportes': '56 · Reports',
+  'Administración de usuarios': 'User management',
+  'Roles y permisos': 'Roles and permissions',
+  'Catálogos': 'Catalogs',
+  'Reportes': 'Reports',
   'Ítems de catálogos': 'Catalog items',
   'Tipos de documento': 'Document types',
   'Plantillas oficiales': 'Official templates',

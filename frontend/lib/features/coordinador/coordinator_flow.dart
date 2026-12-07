@@ -928,7 +928,7 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
                 'La revisión del PDF es obligatoria antes del envío. El backend genera el archivo y devuelve enlaces temporales.')),
         const SizedBox(height: 14),
         _link(
-            '48 · Generar paquete PDF',
+            'Generar paquete PDF',
             Icons.document_scanner_outlined,
             () => _go(context,
                 CoordinatorGeneratePage(onGenerate: generate, busy: busy))),
@@ -974,7 +974,7 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
             }),
           if (CoordinatorRules.canRegisterShipment(package))
             _link(
-                '49 · Registrar envío',
+                'Registrar envío',
                 Icons.send_outlined,
                 () => _go(
                     context,
@@ -985,7 +985,7 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
                         destination: _str(package['paquete'], 'MEXICO')))),
         ],
         _link(
-            '50 · Registrar respuesta',
+            'Registrar respuesta',
             Icons.mark_email_read_outlined,
             () => _go(
                 context,

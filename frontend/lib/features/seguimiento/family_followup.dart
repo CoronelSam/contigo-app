@@ -11,7 +11,16 @@ import '../familia/widgets/family_prototype_shell.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+import '../documentos/document_status.dart';
 import '../documentos/documents_flow.dart';
+
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
 
 Map<String, dynamic> followupMap(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -61,7 +70,7 @@ class _FamilyCasesPageState extends State<FamilyCasesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => FamilyPrototypeShell(
+  Widget build(BuildContext context) => _localized(() => FamilyPrototypeShell(
         title: 'Mis solicitudes',
         child: FutureBuilder<dynamic>(
             future: data,
@@ -73,7 +82,7 @@ class _FamilyCasesPageState extends State<FamilyCasesPage> {
                 return ListView(padding: const EdgeInsets.all(18), children: [
                   ErrorNotice(snapshot.error.toString()),
                   ElevatedButton(
-                      onPressed: _reload, child: const Text('Reintentar')),
+                      onPressed: _reload, child: const ContigoText('Reintentar')),
                 ]);
               }
               final info = followupMap(snapshot.data);
@@ -102,7 +111,7 @@ class _FamilyCasesPageState extends State<FamilyCasesPage> {
                       if (cases.isEmpty)
                         const ContigoPanel(
                             color: ContigoColors.azul,
-                            child: Text(
+                            child: ContigoText(
                                 'Todavía no hay solicitudes registradas para consultar.')),
                       ...cases.map((c) {
                         final request = followupMap(c['ultimaSolicitud']);
@@ -112,9 +121,9 @@ class _FamilyCasesPageState extends State<FamilyCasesPage> {
                               session: widget.session,
                               photoId: c['fotoArchivoId']?.toString()),
                           title:
-                              Text(c['nombreCompleto']?.toString() ?? 'Niño'),
+                              Text(c['nombreCompleto']?.toString() ?? _tr('Niño')),
                           subtitle: Text(
-                              'Caso ${request['codigo'] ?? ''}\n${ContigoLanguage.current.value == 'en' ? 'Status' : 'Estado'}: ${familyStatusLabel(request['estadoFamilia'], internalCode: request['estado'])}'),
+                              '${_tr('Caso')} ${request['codigo'] ?? ''}\n${_tr('Estado')}: ${familyStatusLabel(request['estadoFamilia'], internalCode: request['estado'])}'),
                           isThreeLine: true,
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.push(
@@ -127,13 +136,13 @@ class _FamilyCasesPageState extends State<FamilyCasesPage> {
                                           request['codigo']?.toString() ?? '',
                                       childName:
                                           c['nombreCompleto']?.toString() ??
-                                              'Niño'))),
+                                              _tr('Niño')))),
                         ));
                       }),
                     ],
                   ));
             }),
-      );
+      ));
 }
 
 class CaseFollowupPage extends StatefulWidget {
@@ -164,7 +173,7 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
   }
 
   @override
-  Widget build(BuildContext context) => FamilyPrototypeShell(
+  Widget build(BuildContext context) => _localized(() => FamilyPrototypeShell(
         title: 'Seguimiento',
         child: FutureBuilder<dynamic>(
             future: data,
@@ -175,7 +184,7 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                 return ListView(padding: const EdgeInsets.all(18), children: [
                   ErrorNotice(snapshot.error.toString()),
                   ElevatedButton(
-                      onPressed: _reload, child: const Text('Reintentar')),
+                      onPressed: _reload, child: const ContigoText('Reintentar')),
                 ]);
               final info = followupMap(snapshot.data);
               final steps = (info['pasos'] as List? ?? [])
@@ -208,8 +217,8 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                                           fontWeight: FontWeight.bold,
                                           fontSize: 17)),
                                   Text(
-                                      'Caso ${widget.caseCode} · ${familyStatusLabel(info['estadoFamilia'], internalCode: info['estado'])}'),
-                                  Text('Ruta: ${info['ruta'] ?? 'Por definir'}')
+                                      '${_tr('Caso')} ${widget.caseCode} · ${familyStatusLabel(info['estadoFamilia'], internalCode: info['estado'])}'),
+                                  Text('${_tr('Ruta')}: ${info['ruta'] ?? _tr('Por definir')}')
                                 ])),
                         const SizedBox(height: 14),
                         ...steps.map((s) {
@@ -246,25 +255,25 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                                                   CrossAxisAlignment.start,
                                               children: [
                                             Text(
-                                                followupLabel(
+                                                _tr(followupLabel(
                                                     s['codigo']?.toString() ??
-                                                        ''),
+                                                        '')),
                                                 style: const TextStyle(
                                                     fontWeight: FontWeight.w700,
                                                     fontSize: 15)),
                                             Text(finished
-                                                ? 'Completado · ${followupDate(s['fecha'])}'
+                                                ? '${_tr('Completado')} · ${_tr(followupDate(s['fecha']))}'
                                                 : active
-                                                    ? 'En curso'
-                                                    : 'Pendiente'),
+                                                    ? _tr('En curso')
+                                                    : _tr('Pendiente')),
                                             if (s['cita'] is Map)
                                               Text(
-                                                  'Cita: ${followupMap(s['cita'])['fecha']} · ${followupMap(s['cita'])['hora'] ?? 'Hora por confirmar'}'),
+                                                  '${_tr('Cita')}: ${followupMap(s['cita'])['fecha']} · ${followupMap(s['cita'])['hora'] ?? _tr('Hora por confirmar')}'),
                                             if (s['resultado'] != null)
                                               Text(
-                                                  'Resultado: ${s['resultado']}'),
+                                                  '${_tr('Resultado')}: ${s['resultado']}'),
                                             ...events.map((e) => Text(
-                                                'Información adicional solicitada · ${followupDate(e['fecha'])}',
+                                                '${_tr('Información adicional solicitada')} · ${_tr(followupDate(e['fecha']))}',
                                                 style: const TextStyle(
                                                     color:
                                                         ContigoColors.vino))),
@@ -274,7 +283,7 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                         }),
                         const SizedBox(height: 14),
                         _action(
-                            '31 · Mensajes',
+                            'Mensajes',
                             Icons.chat_bubble_outline,
                             () => Navigator.push(
                                 context,
@@ -284,7 +293,7 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                                         requestId: widget.requestId,
                                         caseCode: widget.caseCode)))),
                         _action(
-                            '32 · Notificaciones',
+                            'Notificaciones',
                             Icons.notifications_outlined,
                             () => Navigator.push(
                                 context,
@@ -293,7 +302,7 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                                         session: widget.session,
                                         caseCode: widget.caseCode)))),
                         _action(
-                            '33 · Ayuda y recursos',
+                            'Ayuda y recursos',
                             Icons.help_outline,
                             () => Navigator.push(
                                 context,
@@ -301,7 +310,7 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                                     builder: (_) => FamilyHelpPage(
                                         session: widget.session)))),
                         _action(
-                            '34 · Corrección de documento',
+                            'Corrección de documento',
                             Icons.camera_alt_outlined,
                             () => Navigator.push(
                                 context,
@@ -329,14 +338,14 @@ class _CaseFollowupPageState extends State<CaseFollowupPage> {
                                         CaseAppointmentsPage(steps: steps)))),
                       ]));
             }),
-      );
+      ));
 
   Widget _action(String title, IconData icon, VoidCallback action) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Card(
           child: ListTile(
               leading: Icon(icon, color: ContigoColors.vino),
-              title: Text(title),
+              title: ContigoText(title),
               trailing: const Icon(Icons.chevron_right),
               onTap: action)));
 }
@@ -427,7 +436,7 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
       await _load();
       if (mounted) showMessage(context, 'Mensaje enviado');
     } catch (e) {
-      if (mounted) showMessage(context, 'No se envió el mensaje: $e');
+      if (mounted) showMessage(context, '${_tr('No se envió el mensaje')}: $e');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -470,7 +479,7 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
       await _load();
       if (mounted) showMessage(context, 'Archivo enviado');
     } catch (e) {
-      if (mounted) showMessage(context, 'No se pudo adjuntar: $e');
+      if (mounted) showMessage(context, '${_tr('No se pudo adjuntar')}: $e');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -482,11 +491,15 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
           followupObject(await widget.session.api.get('/archivos/$id/url'));
       final url = Uri.tryParse(followupString(data['url']));
       if (url == null || !['http', 'https'].contains(url.scheme)) {
-        throw const FormatException(
-            'No hay una URL autorizada para este archivo.');
+        if (mounted) {
+          showMessage(context, 'No hay una URL autorizada para este archivo.');
+        }
+        return;
       }
       final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
-      if (!opened) throw StateError('No se pudo abrir el adjunto.');
+      if (!opened && mounted) {
+        showMessage(context, 'No se pudo abrir el adjunto.');
+      }
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
     }
@@ -500,7 +513,7 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => FamilyPrototypeShell(
+  Widget build(BuildContext context) => _localized(() => FamilyPrototypeShell(
         title: 'Mensajes',
         child: Column(children: [
           Padding(
@@ -524,11 +537,11 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                            const Text('Coordinador del caso',
+                            const ContigoText('Coordinador del caso',
                                 style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     color: ContigoColors.vinoOscuro)),
-                            Text('Equipo CONTIGO · Caso ${widget.caseCode}'),
+                            Text('${_tr('Equipo CONTIGO')} · ${_tr('Caso')} ${widget.caseCode}'),
                           ])),
                     ])),
               ])),
@@ -546,7 +559,7 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
                                     OutlinedButton.icon(
                                         onPressed: _load,
                                         icon: const Icon(Icons.refresh),
-                                        label: const Text('Reintentar')),
+                                        label: const ContigoText('Reintentar')),
                                   ])))
                       : RefreshIndicator(
                           onRefresh: _load,
@@ -560,7 +573,7 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
                               if (_items.isEmpty)
                                 const Padding(
                                     padding: EdgeInsets.all(20),
-                                    child: Text(
+                                    child: ContigoText(
                                         'Todavía no hay mensajes. Escribe al coordinador de tu caso.',
                                         textAlign: TextAlign.center)),
                               for (final item in _items) _bubble(item),
@@ -578,7 +591,7 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
                                                     CircularProgressIndicator(
                                                         strokeWidth: 2))
                                             : const Icon(Icons.history),
-                                        label: const Text(
+                                        label: const ContigoText(
                                             'Ver mensajes anteriores'))),
                               if (_error != null) ErrorNotice(_error!),
                             ],
@@ -592,7 +605,7 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
                   IconButton(
                       onPressed: _sending ? null : _attach,
                       icon: const Icon(Icons.attach_file_rounded),
-                      tooltip: 'Adjuntar imagen o PDF',
+                      tooltip: _tr('Adjuntar imagen o PDF'),
                       color: ContigoColors.vino),
                   Expanded(
                       child: TextField(
@@ -602,15 +615,15 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
                           minLines: 1,
                           maxLength: 4000,
                           textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(
-                              hintText: 'Escribe un mensaje...',
+                          decoration: InputDecoration(
+                              hintText: _tr('Escribe un mensaje...'),
                               counterText: ''))),
                   const SizedBox(width: 6),
                   CircleAvatar(
                       backgroundColor: ContigoColors.vino,
                       child: IconButton(
                           onPressed: _sending ? null : _send,
-                          tooltip: 'Enviar mensaje',
+                          tooltip: _tr('Enviar mensaje'),
                           icon: _sending
                               ? const SizedBox(
                                   height: 18,
@@ -622,7 +635,7 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
                 ]),
               )),
         ]),
-      );
+      ));
 
   Widget _bubble(Map<String, dynamic> item) {
     final mine = item['esMio'] == true;
@@ -644,8 +657,9 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
                 mine
-                    ? 'Tú'
-                    : followupString(author['etiqueta'], 'Coordinador del caso')
+                    ? _tr('Tú')
+                    : followupString(
+                            author['etiqueta'], _tr('Coordinador del caso'))
                         .replaceAll('Vanguardia', 'CONTIGO'),
                 style: const TextStyle(
                     color: ContigoColors.vinoOscuro,
@@ -657,10 +671,10 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
               TextButton.icon(
                   onPressed: () => _openAttachment(file['id'].toString()),
                   icon: const Icon(Icons.attach_file),
-                  label: const Text('Abrir archivo adjunto')),
+                  label: const ContigoText('Abrir archivo adjunto')),
             const SizedBox(height: 5),
             Text(
-                '${followupDateTime(item['creadoEn'])}${mine && item['leidoEn'] != null ? ' · Leído' : ''}',
+                '${followupDateTime(item['creadoEn'])}${mine && item['leidoEn'] != null ? ' · ${_tr('Leído')}' : ''}',
                 style: const TextStyle(fontSize: 11, color: Colors.black54)),
           ]),
         ),
@@ -682,7 +696,7 @@ class _FamilyCaseDetailPageState extends State<FamilyCaseDetailPage> {
   late final Future<dynamic> data =
       widget.session.api.get('/solicitudes/${widget.requestId}');
   @override
-  Widget build(BuildContext context) => FamilyPrototypeShell(
+  Widget build(BuildContext context) => _localized(() => FamilyPrototypeShell(
         title: 'Detalle del caso',
         child: FutureBuilder<dynamic>(
             future: data,
@@ -713,15 +727,16 @@ class _FamilyCaseDetailPageState extends State<FamilyCaseDetailPage> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Caso ${info['codigo'] ?? ''}',
+                          Text('${_tr('Caso')} ${info['codigo'] ?? ''}',
                               style:
                                   const TextStyle(fontWeight: FontWeight.bold)),
-                          Text('Estado: ${info['estado'] ?? 'Sin estado'}'),
                           Text(
-                              'Modalidad: ${info['modalidad'] ?? 'Sin elegir'}')
+                              '${_tr('Estado')}: ${familyStatusLabel(info['estadoFamilia'], internalCode: info['estado'])}'),
+                          Text(
+                              '${_tr('Modalidad')}: ${_tr(followupModality(info['modalidad']))}')
                         ])),
                 const SizedBox(height: 14),
-                Text('Formulario médico (${sections.length})',
+                Text('${_tr('Formulario médico')} (${sections.length})',
                     style: Theme.of(context).textTheme.titleMedium),
                 ...sections.map((s) => ListTile(
                     dense: true,
@@ -729,29 +744,29 @@ class _FamilyCaseDetailPageState extends State<FamilyCaseDetailPage> {
                         color: ContigoColors.vino),
                     title:
                         Text(s['titulo']?.toString() ?? s['codigo'].toString()),
-                    trailing: Text(s['estado']?.toString() ?? ''))),
-                Text('Documentos (${documents.length})',
+                    trailing: Text(_tr(followupSectionStatus(s['estado']))))),
+                Text('${_tr('Documentos')} (${documents.length})',
                     style: Theme.of(context).textTheme.titleMedium),
                 ...documents.map((d) => ListTile(
                     dense: true,
                     leading: const Icon(Icons.folder_outlined),
-                    title: Text(d['nombre']?.toString() ?? 'Documento'),
-                    trailing: Text(d['estado']?.toString() ?? ''))),
+                    title: Text(d['nombre']?.toString() ?? _tr('Documento')),
+                    trailing: Text(_tr(documentStatusLabel(d['estado']?.toString()))))),
                 const SizedBox(height: 8),
-                Text('Pendientes (${missing.length})',
+                Text('${_tr('Pendientes')} (${missing.length})',
                     style: Theme.of(context).textTheme.titleMedium),
                 if (missing.isEmpty)
-                  const Text('No hay faltantes reportados por el servidor.'),
+                  const ContigoText('No hay faltantes reportados por el servidor.'),
                 ...missing.map((m) => ListTile(
                     dense: true,
                     leading: const Icon(Icons.info_outline,
                         color: ContigoColors.vino),
                     title: Text(
-                        '${m['tipo'] ?? 'Requisito'}: ${m['codigo'] ?? ''}'),
-                    subtitle: Text(m['motivo']?.toString() ?? ''))),
+                        '${_tr(followupMissingType(m['tipo']))}: ${m['codigo'] ?? ''}'),
+                    subtitle: Text(_tr(followupMissingReason(m['motivo']))))),
               ]);
             }),
-      );
+      ));
 }
 
 class CaseAppointmentsPage extends StatelessWidget {
@@ -760,7 +775,7 @@ class CaseAppointmentsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appointments = steps.where((p) => p['cita'] is Map).toList();
-    return FamilyPrototypeShell(
+    return _localized(() => FamilyPrototypeShell(
         title: 'Citas',
         child: ListView(padding: const EdgeInsets.all(18), children: [
           const FamilyStepHeader(
@@ -773,7 +788,7 @@ class CaseAppointmentsPage extends StatelessWidget {
           if (appointments.isEmpty)
             const ContigoPanel(
                 color: ContigoColors.amarillo,
-                child: Text(
+                child: ContigoText(
                     'Por ahora no hay citas registradas. No significa que tu solicitud haya sido rechazada.')),
           ...appointments.map((s) {
             final appointment = followupMap(s['cita']);
@@ -781,14 +796,14 @@ class CaseAppointmentsPage extends StatelessWidget {
                 child: ListTile(
                     leading: const Icon(Icons.event_available,
                         color: ContigoColors.verde),
-                    title: Text(followupLabel(s['codigo']?.toString() ?? '')),
+                    title: Text(_tr(followupLabel(s['codigo']?.toString() ?? ''))),
                     subtitle: Text(
-                        'Fecha: ${appointment['fecha']}\nHora: ${appointment['hora'] ?? 'Por confirmar'}')));
+                        '${_tr('Fecha')}: ${appointment['fecha']}\n${_tr('Hora')}: ${appointment['hora'] ?? _tr('Por confirmar')}')));
           }),
           const SizedBox(height: 12),
-          const Text(
+          const ContigoText(
               'Las observaciones o solicitudes de información adicional se reflejan en el seguimiento del expediente.'),
-        ]));
+        ])));
   }
 }
 
@@ -797,7 +812,7 @@ class CaseClosurePage extends StatelessWidget {
   const CaseClosurePage(
       {super.key, required this.caseCode, required this.state});
   @override
-  Widget build(BuildContext context) => FamilyPrototypeShell(
+  Widget build(BuildContext context) => _localized(() => FamilyPrototypeShell(
       title: 'Cierre del caso',
       child: ListView(
         padding: const EdgeInsets.all(18),
@@ -813,17 +828,17 @@ class CaseClosurePage extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Caso $caseCode',
+                    Text('${_tr('Caso')} $caseCode',
                         style: const TextStyle(fontWeight: FontWeight.bold)),
-                    Text('Estado actual: $state')
+                    Text('${_tr('Estado actual')}: ${_tr(state)}')
                   ])),
           const SizedBox(height: 14),
           const ContigoPanel(
               color: ContigoColors.azul,
-              child: Text(
+              child: ContigoText(
                   'El cierre del caso lo gestiona el equipo autorizado conforme al proceso de atención. Esta pantalla solo informa: no permite cambiar el estado desde la cuenta familiar.')),
         ],
-      ));
+      )));
 }
 
 // Pantalla 32: bandeja real, filtros, paginación y navegación al expediente.
@@ -931,7 +946,7 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
       return;
     }
     String caseCode = '';
-    String childName = 'Seguimiento del caso';
+    String childName = _tr('Seguimiento del caso');
     try {
       final detail = followupObject(
           await widget.session.api.get('/solicitudes/$requestId'));
@@ -974,7 +989,7 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => FamilyPrototypeShell(
+  Widget build(BuildContext context) => _localized(() => FamilyPrototypeShell(
       title: 'Notificaciones',
       child: RefreshIndicator(
           onRefresh: _load,
@@ -995,7 +1010,7 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
                   ('leidas', 'Leídas')
                 ])
                   ChoiceChip(
-                      label: Text(option.$2),
+                      label: ContigoText(option.$2),
                       selected: _filter == option.$1,
                       selectedColor: ContigoColors.vino,
                       labelStyle: TextStyle(
@@ -1009,11 +1024,11 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
               ]),
               const SizedBox(height: 8),
               Row(children: [
-                Text('Sin leer: $_unread'),
+                Text('${_tr('Sin leer')}: $_unread'),
                 const Spacer(),
                 TextButton(
                     onPressed: _working ? null : _markAll,
-                    child: const Text('Marcar todas como leídas')),
+                    child: const ContigoText('Marcar todas como leídas')),
               ]),
               if (_loading)
                 const Padding(
@@ -1024,12 +1039,12 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
                 OutlinedButton.icon(
                     onPressed: _load,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Reintentar')),
+                    label: const ContigoText('Reintentar')),
               ],
               if (!_loading && _items.isEmpty && _error == null)
                 const ContigoPanel(
                     color: ContigoColors.azul,
-                    child: Text('No tienes notificaciones en esta categoría.')),
+                    child: ContigoText('No tienes notificaciones en esta categoría.')),
               for (final item in _items) _notification(item),
               if (_items.length < _total)
                 Center(
@@ -1043,9 +1058,9 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
                                 child:
                                     CircularProgressIndicator(strokeWidth: 2))
                             : const Icon(Icons.expand_more),
-                        label: const Text('Ver más notificaciones'))),
+                        label: const ContigoText('Ver más notificaciones'))),
             ],
-          )));
+          ))));
 
   Widget _notification(Map<String, dynamic> item) {
     final unread = item['leidaEn'] == null;
@@ -1067,7 +1082,7 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
             child: Icon(icon, color: ContigoColors.vino)),
         title: Row(children: [
           Expanded(
-              child: Text(followupString(item['titulo'], 'Notificación'),
+              child: Text(followupString(item['titulo'], _tr('Notificación')),
                   style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       color: ContigoColors.vinoOscuro))),
@@ -1127,8 +1142,9 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
       return;
     }
     try {
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        throw StateError('No se pudo abrir el contacto.');
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+          mounted) {
+        showMessage(context, 'No se pudo abrir el contacto.');
       }
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
@@ -1136,7 +1152,7 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
   }
 
   @override
-  Widget build(BuildContext context) => FamilyPrototypeShell(
+  Widget build(BuildContext context) => _localized(() => FamilyPrototypeShell(
       title: 'Ayuda y recursos',
       child: FutureBuilder<List<dynamic>>(
           future: _loadFuture,
@@ -1170,12 +1186,12 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
                       OutlinedButton.icon(
                           onPressed: _load,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('Reintentar')),
+                          label: const ContigoText('Reintentar')),
                     ],
                     if (snap.hasData && articles.isEmpty)
                       const ContigoPanel(
                           color: ContigoColors.azul,
-                          child: Text(
+                          child: ContigoText(
                               'No hay guías publicadas por el equipo por el momento.')),
                     for (var i = 0; i < articles.length; i++)
                       _helpArticle(articles[i], i),
@@ -1183,7 +1199,7 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
                     if (contacts.isNotEmpty) _contactsPanel(contacts),
                   ]),
             );
-          }));
+          })));
 
   Widget _helpArticle(Map<String, dynamic> article, int index) {
     const colors = [
@@ -1198,7 +1214,7 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
       Icons.help_outline,
       Icons.shield_outlined
     ];
-    final title = followupString(article['titulo'], 'Guía de ayuda');
+    final title = followupString(article['titulo'], _tr('Guía de ayuda'));
     final body =
         followupString(article['cuerpo'], followupString(article['contenido']));
     final displayedBody = body.isEmpty || followupIsPlaceholderContent(body)
@@ -1237,13 +1253,13 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
                 Row(children: [
                   Icon(Icons.support_agent, color: ContigoColors.vino),
                   SizedBox(width: 8),
-                  Text('Contacto de apoyo',
+                  ContigoText('Contacto de apoyo',
                       style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: ContigoColors.vinoOscuro,
                           fontSize: 17))
                 ]),
-                Text(
+                ContigoText(
                     'Los contactos oficiales de apoyo están pendientes de publicación.')
               ]));
     }
@@ -1267,21 +1283,21 @@ class _FamilyHelpPageState extends State<FamilyHelpPage> {
           const Row(children: [
             Icon(Icons.support_agent, color: ContigoColors.vino),
             SizedBox(width: 8),
-            Text('Contacto de apoyo',
+            ContigoText('Contacto de apoyo',
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: ContigoColors.vinoOscuro,
                     fontSize: 17))
           ]),
-          if (hours.isNotEmpty) Text('Horario: $hours'),
+          if (hours.isNotEmpty) Text('${_tr('Horario')}: $hours'),
           if (contactsFlat.isEmpty)
-            const Text('Los contactos oficiales estarán disponibles aquí.'),
+            const ContigoText('Los contactos oficiales estarán disponibles aquí.'),
           for (final entry in contactsFlat)
             ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading:
                     const Icon(Icons.chevron_right, color: ContigoColors.vino),
-                title: Text(entry.$1),
+                title: ContigoText(entry.$1),
                 subtitle: Text(entry.$3),
                 onTap: () => _contact(entry.$2, entry.$3)),
         ]));
@@ -1331,10 +1347,12 @@ class _FamilyDocumentCorrectionPageState
           followupObject(await widget.session.api.get('/archivos/$fileId/url'));
       final url = Uri.tryParse(followupString(signed['url']));
       if (url == null || !['http', 'https'].contains(url.scheme)) {
-        throw StateError('No se pudo recuperar el archivo.');
+        if (mounted) showMessage(context, 'No se pudo recuperar el archivo.');
+        return;
       }
-      if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-        throw StateError('No se pudo abrir el archivo.');
+      if (!await launchUrl(url, mode: LaunchMode.externalApplication) &&
+          mounted) {
+        showMessage(context, 'No se pudo abrir el archivo.');
       }
     } catch (e) {
       if (mounted) showMessage(context, e.toString());
@@ -1342,7 +1360,7 @@ class _FamilyDocumentCorrectionPageState
   }
 
   @override
-  Widget build(BuildContext context) => FamilyPrototypeShell(
+  Widget build(BuildContext context) => _localized(() => FamilyPrototypeShell(
         title: 'Corrección de documento',
         child: FutureBuilder<dynamic>(
             future: _future,
@@ -1360,7 +1378,7 @@ class _FamilyDocumentCorrectionPageState
                           OutlinedButton.icon(
                               onPressed: _reload,
                               icon: const Icon(Icons.refresh),
-                              label: const Text('Reintentar')),
+                              label: const ContigoText('Reintentar')),
                         ])));
               }
               final requirements =
@@ -1385,7 +1403,7 @@ class _FamilyDocumentCorrectionPageState
                     if (corrections.isEmpty)
                       const ContigoPanel(
                           color: ContigoColors.verde,
-                          child: Text(
+                          child: ContigoText(
                               'No tienes documentos con nuevas capturas pendientes.')),
                     for (final requirement in corrections)
                       _correctionCard(requirement),
@@ -1402,19 +1420,19 @@ class _FamilyDocumentCorrectionPageState
                           if (mounted) _reload();
                         },
                         icon: const Icon(Icons.folder_open_outlined),
-                        label: const Text('Ver todos los documentos')),
+                        label: const ContigoText('Ver todos los documentos')),
                   ],
                 ),
               );
             }),
-      );
+      ));
 
   Widget _correctionCard(Map<String, dynamic> requirement) {
     final type = followupObject(requirement['tipoDocumento']);
     final correction = followupObject(requirement['correccion']);
-    final name = followupString(type['nombre'], 'Documento');
-    final reason = followupString(
-        correction['motivo'], 'Este documento necesita una captura nueva.');
+    final name = followupString(type['nombre'], _tr('Documento'));
+    final reason = followupString(correction['motivo'],
+        _tr('Este documento necesita una captura nueva.'));
     final observations = followupString(correction['observaciones']);
     final fileId = followupFileId(requirement);
     return Card(
@@ -1431,7 +1449,7 @@ class _FamilyDocumentCorrectionPageState
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    const Text('Se necesita una nueva captura',
+                    const ContigoText('Se necesita una nueva captura',
                         style: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: ContigoColors.vinoOscuro)),
@@ -1444,22 +1462,22 @@ class _FamilyDocumentCorrectionPageState
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.description_outlined,
                 color: ContigoColors.vino),
-            title: const Text('Documento:'),
+            title: const ContigoText('Documento:'),
             subtitle: Text(name,
                 style: const TextStyle(fontWeight: FontWeight.bold))),
         if (fileId != null) ...[
-          const Text('Archivo anterior:',
+          const ContigoText('Archivo anterior:',
               style: TextStyle(fontWeight: FontWeight.w600)),
           OutlinedButton.icon(
               onPressed: () => _preview(fileId),
               icon: const Icon(Icons.visibility_outlined),
-              label: const Text('Ver imagen o archivo enviado')),
+              label: const ContigoText('Ver imagen o archivo enviado')),
         ],
         const SizedBox(height: 12),
         ElevatedButton.icon(
             onPressed: () => _open(requirement),
             icon: const Icon(Icons.camera_alt_outlined),
-            label: const Text('Tomar nueva foto o elegir archivo')),
+            label: const ContigoText('Tomar nueva foto o elegir archivo')),
       ]),
     ));
   }

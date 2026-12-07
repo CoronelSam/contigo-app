@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/i18n/contigo_language.dart';
 import '../../../core/theme/contigo_theme.dart';
 
 /// Encabezado reutilizable para las pantallas 07 a 12.
@@ -37,7 +38,7 @@ class FamilyStepHeader extends StatelessWidget {
             child: Icon(icon, color: ContigoColors.vino, size: 26),
           ),
           const Spacer(),
-          Text(
+          ContigoText(
               screen <= 12
                   ? 'ÁREA FAMILIAR'
                   : screen <= 21
@@ -57,13 +58,13 @@ class FamilyStepHeader extends StatelessWidget {
                   fontWeight: FontWeight.w700)),
         ]),
         const SizedBox(height: 12),
-        Text(title,
+        ContigoText(title,
             style: const TextStyle(
                 fontSize: 23,
                 color: ContigoColors.vinoOscuro,
                 fontWeight: FontWeight.w800)),
         const SizedBox(height: 5),
-        Text(subtitle,
+        ContigoText(subtitle,
             style: const TextStyle(
                 fontSize: 13, height: 1.4, color: Color(0xFF56535C))),
       ]),
