@@ -35,9 +35,9 @@ class _ProfilePageState extends State<ProfilePage> {
     String language = profile['idioma'] == 'en' ? 'en' : 'es';
     final key = GlobalKey<FormState>();
     bool saving = false;
-    try {
-      await showDialog<void>(
+    await showDialogDisposing<void>(
           context: context,
+          controllers: [names, last, phone],
           builder: (dialogContext) => StatefulBuilder(
               builder: (ctx, update) => AlertDialog(
                     title: const ContigoText('Editar perfil'),
@@ -131,18 +131,13 @@ class _ProfilePageState extends State<ProfilePage> {
                           child: const ContigoText('Guardar')),
                     ],
                   )));
-    } finally {
-      names.dispose();
-      last.dispose();
-      phone.dispose();
-    }
   }
 
   Future<void> _verifyEmail() async {
     final token = TextEditingController();
-    try {
-      await showDialog<void>(
+    await showDialogDisposing<void>(
           context: context,
+          controllers: [token],
           builder: (dialogContext) => AlertDialog(
                 title: const ContigoText('Verificar correo'),
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -197,9 +192,6 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: const ContigoText('Verificar')),
                 ],
               ));
-    } finally {
-      token.dispose();
-    }
   }
 
   Future<void> _preferences() async {
@@ -283,9 +275,9 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _passwordDialog() async {
     final current = TextEditingController();
     final next = TextEditingController();
-    try {
-      await showDialog<void>(
+    await showDialogDisposing<void>(
           context: context,
+          controllers: [current, next],
           builder: (dialogContext) => AlertDialog(
                 title: const ContigoText('Cambiar contraseña'),
                 content: SingleChildScrollView(
@@ -329,10 +321,6 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: const ContigoText('Guardar')),
                 ],
               ));
-    } finally {
-      current.dispose();
-      next.dispose();
-    }
   }
 
   @override
