@@ -1,12 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
 import '../documentos/documents_flow.dart';
 import 'volunteer_rules.dart';
 import 'ocr_field_correction_page.dart';
+import '../coordinador/coordinator_action_rules.dart';
+import '../documentos/document_status.dart';
+import '../seguimiento/followup_data.dart';
+
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
 
 Map<String, dynamic> _map(dynamic data) =>
     data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
@@ -16,7 +28,7 @@ List<Map<String, dynamic>> _maps(dynamic data) => data is List
 String _date(dynamic value) {
   final d = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
   return d == null
-      ? 'Sin fecha'
+      ? _tr('Sin fecha')
       : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 }
 
@@ -41,11 +53,11 @@ class _VolunteerHomePageState extends State<VolunteerHomePage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
         title: 'Voluntario',
         actions: [
           IconButton(
-              tooltip: 'Cerrar sesión',
+              tooltip: _tr('Cerrar sesión'),
               icon: const Icon(Icons.logout),
               onPressed: widget.session.signOut)
         ],
@@ -92,7 +104,7 @@ class _VolunteerHomePageState extends State<VolunteerHomePage> {
                                     builder: (_) => VolunteerCasesPage(
                                         session: widget.session))),
                             icon: const Icon(Icons.folder_open_outlined),
-                            label: const Text('Ver casos asignados')),
+                            label: const ContigoText('Ver casos asignados')),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                             onPressed: () => Navigator.push(
@@ -102,15 +114,15 @@ class _VolunteerHomePageState extends State<VolunteerHomePage> {
                                         session: widget.session,
                                         captureMode: true))),
                             icon: const Icon(Icons.camera_alt_outlined),
-                            label: const Text('Captura en jornada')),
+                            label: const ContigoText('Captura en jornada')),
                         const SizedBox(height: 12),
                         const ContigoPanel(
                             color: ContigoColors.azul,
-                            child: Text(
+                            child: ContigoText(
                                 'El voluntario verifica el OCR y solicita nuevas capturas. La validación final del documento corresponde al coordinador.')),
                       ]));
             }),
-      );
+      ));
   Widget _stat(String label, dynamic count, Color color) => Container(
       width: 148,
       padding: const EdgeInsets.all(13),
@@ -122,7 +134,7 @@ class _VolunteerHomePageState extends State<VolunteerHomePage> {
                 fontSize: 25,
                 fontWeight: FontWeight.bold,
                 color: ContigoColors.vinoOscuro)),
-        Text(label, style: const TextStyle(fontSize: 12)),
+        ContigoText(label, style: const TextStyle(fontSize: 12)),
       ]));
 }
 
@@ -167,7 +179,7 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title:
           widget.captureMode ? 'Elegir caso para captura' : 'Casos asignados',
       child: Column(children: [
@@ -183,9 +195,9 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
               const SizedBox(height: 10),
               TextField(
                   controller: searchController,
-                  decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      labelText: 'Buscar caso (2 caracteres o más)'),
+                  decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      labelText: _tr('Buscar caso (2 caracteres o más)')),
                   onChanged: (v) {
                     search = v;
                   },
@@ -194,12 +206,12 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
               DropdownButtonFormField<String>(
                 key: ValueKey(state),
                 initialValue: state,
-                decoration: const InputDecoration(
-                    labelText: 'Estado de asignación',
-                    prefixIcon: Icon(Icons.filter_alt_outlined)),
+                decoration: InputDecoration(
+                    labelText: _tr('Estado de asignación'),
+                    prefixIcon: const Icon(Icons.filter_alt_outlined)),
                 items: volunteerCaseStates.entries
                     .map((e) =>
-                        DropdownMenuItem(value: e.key, child: Text(e.value)))
+                        DropdownMenuItem(value: e.key, child: ContigoText(e.value)))
                     .toList(),
                 onChanged: (value) {
                   setState(() => state = value ?? '');
@@ -212,7 +224,7 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                     child: OutlinedButton.icon(
                         onPressed: () => _reload(resetPage: true),
                         icon: const Icon(Icons.search),
-                        label: const Text('Buscar'))),
+                        label: const ContigoText('Buscar'))),
                 const SizedBox(width: 8),
                 IconButton(
                     onPressed: () {
@@ -221,7 +233,7 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                       state = '';
                       _reload(resetPage: true);
                     },
-                    tooltip: 'Volver a listar',
+                    tooltip: _tr('Volver a listar'),
                     icon: const Icon(Icons.refresh))
               ]),
             ])),
@@ -238,7 +250,7 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                           ErrorNotice(snap.error.toString()),
                           ElevatedButton(
                               onPressed: _reload,
-                              child: const Text('Reintentar'))
+                              child: const ContigoText('Reintentar'))
                         ]);
                   final cases = _maps(_map(snap.data)['datos']);
                   return RefreshIndicator(
@@ -253,7 +265,7 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                           if (cases.isEmpty)
                             const ContigoPanel(
                                 color: ContigoColors.azul,
-                                child: Text(
+                                child: ContigoText(
                                     'No hay casos asignados con estos filtros.')),
                           ...cases.map((c) {
                             final patient = _map(c['paciente']);
@@ -265,10 +277,11 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                                   child: Icon(Icons.folder_open,
                                       color: ContigoColors.vino)),
                               title: Text(
-                                  '${c['codigo'] ?? ''} · ${patient['nombreCompleto'] ?? 'Paciente'}'),
+                                  '${c['codigo'] ?? ''} · ${patient['nombreCompleto'] ?? _tr('Paciente')}'),
                               subtitle: Text(
-                                  'Asignación: ${c['estadoAsignacion'] ?? ''}\n'
-                                  'Documentos pendientes: ${pending['documentos'] ?? 0} · OCR: ${pending['revisionesOcr'] ?? 0}'),
+                                  '${_tr('Asignación')}: ${_tr(volunteerCaseStates[c['estadoAsignacion']] ?? '${c['estadoAsignacion'] ?? ''}')}\n'
+                                  '${_tr('Documentos pendientes')}: ${pending['documentos'] ?? 0} · '
+                                  '${_tr('Revisiones OCR')}: ${pending['revisionesOcr'] ?? 0}'),
                               isThreeLine: true,
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () async {
@@ -286,7 +299,7 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                                                 patientName:
                                                     patient['nombreCompleto']
                                                             ?.toString() ??
-                                                        'Paciente')
+                                                        _tr('Paciente'))
                                             : VolunteerCasePage(
                                                 session: widget.session,
                                                 caseData: c)));
@@ -304,7 +317,7 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                             if (total <= 20) return const SizedBox.shrink();
                             return Row(children: [
                               IconButton(
-                                  tooltip: 'Página anterior',
+                                  tooltip: _tr('Página anterior'),
                                   onPressed: page > 1
                                       ? () {
                                           page--;
@@ -314,10 +327,10 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                                   icon: const Icon(Icons.chevron_left)),
                               Expanded(
                                   child: Text(
-                                      'Página $page de ${(total + 19) ~/ 20}',
+                                      '${_tr('Página')} $page ${_tr('de')} ${(total + 19) ~/ 20}',
                                       textAlign: TextAlign.center)),
                               IconButton(
-                                  tooltip: 'Página siguiente',
+                                  tooltip: _tr('Página siguiente'),
                                   onPressed: page * 20 < total
                                       ? () {
                                           page++;
@@ -330,7 +343,7 @@ class _VolunteerCasesPageState extends State<VolunteerCasesPage> {
                         ],
                       ));
                 })),
-      ]));
+      ])));
 }
 
 class VolunteerCasePage extends StatefulWidget {
@@ -360,7 +373,7 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
         title: 'Caso asignado',
         child: RefreshIndicator(
             onRefresh: () async {
@@ -377,14 +390,15 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                       screen: 37,
                       title: 'Revisión de documentos',
                       subtitle:
-                          'Caso ${widget.caseData['codigo'] ?? ''}. Verifica el expediente del paciente asignado.',
+                          '${_tr('Caso')} ${widget.caseData['codigo'] ?? ''}. '
+                          '${_tr('Verifica el expediente del paciente asignado.')}',
                       icon: Icons.fact_check_outlined),
                   const SizedBox(height: 10),
                   ContigoPanel(
                       color: ContigoColors.rosa,
                       child: Text(
-                          '${_map(widget.caseData['paciente'])['nombreCompleto'] ?? 'Paciente'}\n'
-                          'Estado de solicitud: ${widget.caseData['estadoSolicitud'] ?? ''}')),
+                          '${_map(widget.caseData['paciente'])['nombreCompleto'] ?? _tr('Paciente')}\n'
+                          '${_tr('Estado de solicitud')}: ${_tr(coordinatorCaseStateLabel(widget.caseData['estadoSolicitud']?.toString()))}')),
                   const SizedBox(height: 10),
                   FilledButton.icon(
                     onPressed: () async {
@@ -399,13 +413,13 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                               patientName: _map(widget.caseData['paciente'])[
                                           'nombreCompleto']
                                       ?.toString() ??
-                                  'Paciente',
+                                  _tr('Paciente'),
                             ),
                           ));
                       if (mounted) _reload();
                     },
                     icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('Captura en jornada'),
+                    label: const ContigoText('Captura en jornada'),
                   ),
                   const SizedBox(height: 10),
                   FutureBuilder<dynamic>(
@@ -420,7 +434,7 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                           if (items.isEmpty)
                             const ContigoPanel(
                                 color: ContigoColors.azul,
-                                child: Text(
+                                child: ContigoText(
                                     'Este caso todavía no tiene requisitos documentales activos.')),
                           ...items.map((r) {
                             final doc = _map(r['documento']);
@@ -430,10 +444,11 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                                 child: Column(children: [
                               ListTile(
                                 title: Text(
-                                    type['nombre']?.toString() ?? 'Documento'),
+                                    type['nombre']?.toString() ?? _tr('Documento')),
                                 subtitle: Text(
-                                    'Estado: ${r['estado'] ?? 'FALTA'} · '
-                                    'Hojas: ${_maps(doc['paginas']).length} · OCR: ${extraction['estado'] ?? 'No iniciado'}'),
+                                    '${_tr('Estado')}: ${_tr(documentStatusLabel(r['estado']?.toString()))} · '
+                                    '${_tr('Hojas')}: ${_maps(doc['paginas']).length} · '
+                                    '${_tr(ocrStatusText(extraction['estado']?.toString()))}'),
                                 trailing: const Icon(Icons.chevron_right),
                                 onTap: doc['id'] == null
                                     ? null
@@ -450,7 +465,7 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                                                         documentName: type[
                                                                     'nombre']
                                                                 ?.toString() ??
-                                                            'Documento')));
+                                                            _tr('Documento'))));
                                         if (mounted) _reload();
                                       },
                               ),
@@ -472,7 +487,7 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                                         },
                                         icon: const Icon(
                                             Icons.document_scanner_outlined),
-                                        label: const Text('Revisar OCR'))),
+                                        label: const ContigoText('Revisar OCR'))),
                             ]));
                           }),
                         ]);
@@ -486,8 +501,8 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                                   session: widget.session,
                                   requestId: requestId))),
                       icon: const Icon(Icons.history),
-                      label: const Text('Historial de correcciones')),
-                  Text('Correcciones recientes',
+                      label: const ContigoText('Historial de correcciones')),
+                  ContigoText('Correcciones recientes',
                       style: Theme.of(context).textTheme.titleMedium),
                   FutureBuilder<dynamic>(
                       future: corrections,
@@ -498,7 +513,7 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                           return ErrorNotice(snap.error.toString());
                         final items = _maps(snap.data);
                         if (items.isEmpty)
-                          return const Text(
+                          return const ContigoText(
                               'Aún no hay correcciones registradas.');
                         return Column(
                             children: items
@@ -507,14 +522,14 @@ class _VolunteerCasePageState extends State<VolunteerCasePage> {
                                       leading: const Icon(Icons.history,
                                           color: ContigoColors.vino),
                                       title: Text(
-                                          '${c['tipo'] ?? 'Corrección'} · ${c['estado'] ?? ''}'),
+                                          '${_tr(followupMissingType(c['tipo']))} · ${_tr(volunteerCorrectionState(c['estado']?.toString()))}'),
                                       subtitle: Text(
-                                          '${c['motivo'] ?? ''}\n${c['observaciones'] ?? ''}\n${_date(c['creadaEn'])}'),
+                                          '${_tr(CoordinatorCorrectionRules.reasonLabel(c['motivo']?.toString()))}\n${c['observaciones'] ?? ''}\n${_date(c['creadaEn'])}'),
                                     )))
                                 .toList());
                       }),
                 ])),
-      );
+      ));
 }
 
 /// Pantalla 37. La sesión y permisos son los del voluntario asignado;
@@ -558,7 +573,7 @@ class _VolunteerCapturePageState extends State<VolunteerCapturePage> {
                   requestId: widget.requestId,
                   documentTypeId: type['id'].toString(),
                   documentTypeCode: type['codigo']?.toString() ?? '',
-                  title: type['nombre']?.toString() ?? 'Documento',
+                  title: type['nombre']?.toString() ?? _tr('Documento'),
                   existingId:
                       doc['estado'] == 'FALTA' ? doc['id']?.toString() : null,
                   origin: 'jornada',
@@ -567,7 +582,7 @@ class _VolunteerCapturePageState extends State<VolunteerCapturePage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
         title: 'Captura en jornada',
         child: FutureBuilder<dynamic>(
             future: requirements,
@@ -581,7 +596,7 @@ class _VolunteerCapturePageState extends State<VolunteerCapturePage> {
                   OutlinedButton.icon(
                       onPressed: _refresh,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Reintentar')),
+                      label: const ContigoText('Reintentar')),
                 ]);
               }
               final entries = _maps(_map(snap.data)['requisitos']);
@@ -606,17 +621,17 @@ class _VolunteerCapturePageState extends State<VolunteerCapturePage> {
                       ContigoPanel(
                           color: ContigoColors.rosa,
                           child: Text(
-                              '${widget.patientName} · Caso ${widget.caseCode}',
+                              '${widget.patientName} · ${_tr('Caso')} ${widget.caseCode}',
                               style: const TextStyle(
                                   fontWeight: FontWeight.bold))),
                       const SizedBox(height: 16),
-                      Text('Selecciona el tipo de documento',
+                      ContigoText('Selecciona el tipo de documento',
                           style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 8),
                       if (options.isEmpty)
                         const ContigoPanel(
                             color: ContigoColors.azul,
-                            child: Text(
+                            child: ContigoText(
                                 'No hay documentos que se puedan capturar en esta etapa.')),
                       ...options.map((r) {
                         final type = _map(r['tipoDocumento']);
@@ -626,8 +641,9 @@ class _VolunteerCapturePageState extends State<VolunteerCapturePage> {
                           leading: const Icon(Icons.description_outlined,
                               color: ContigoColors.vino),
                           title:
-                              Text(type['nombre']?.toString() ?? 'Documento'),
-                          subtitle: Text('Estado: $status'),
+                              Text(type['nombre']?.toString() ?? _tr('Documento')),
+                          subtitle: Text(
+                              '${_tr('Estado')}: ${_tr(documentStatusLabel(status))}'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => _capture(r),
                         ));
@@ -638,19 +654,19 @@ class _VolunteerCapturePageState extends State<VolunteerCapturePage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Toma una fotografía del documento',
+                              ContigoText('Toma una fotografía del documento',
                                   style:
                                       TextStyle(fontWeight: FontWeight.bold)),
                               SizedBox(height: 8),
-                              Text('✓ Buena iluminación'),
-                              Text('✓ Toda la hoja visible'),
-                              Text('✓ Evita sombras y reflejos'),
+                              ContigoText('✓ Buena iluminación'),
+                              ContigoText('✓ Toda la hoja visible'),
+                              ContigoText('✓ Evita sombras y reflejos'),
                             ],
                           )),
                     ],
                   ));
             }),
-      );
+      ));
 }
 
 class VolunteerDocumentPage extends StatefulWidget {
@@ -680,7 +696,7 @@ class _VolunteerDocumentPageState extends State<VolunteerDocumentPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
         title: 'Documento',
         child: FutureBuilder<dynamic>(
             future: data,
@@ -702,14 +718,16 @@ class _VolunteerDocumentPageState extends State<VolunteerDocumentPage> {
                 const SizedBox(height: 14),
                 ContigoPanel(
                     color: ContigoColors.azul,
-                    child: Text('Estado: ${doc['estado'] ?? ''}\n'
-                        'Versión: ${doc['version'] ?? ''}\nPáginas: ${pages.length}')),
+                    child: Text(
+                        '${_tr('Estado')}: ${_tr(documentStatusLabel(doc['estado']?.toString()))}\n'
+                        '${_tr('Versión')}: ${doc['version'] ?? ''}\n'
+                        '${_tr('Páginas')}: ${pages.length}')),
                 const SizedBox(height: 14),
                 ...pages.map((p) => Card(
                         child: ListTile(
                       leading: const Icon(Icons.image_outlined,
                           color: ContigoColors.vino),
-                      title: Text('Página ${p['orden'] ?? ''}'),
+                      title: Text('${_tr('Página')} ${p['orden'] ?? ''}'),
                       subtitle: Text(p['mime']?.toString() ?? ''),
                       trailing: const Icon(Icons.open_in_new),
                       onTap: p['archivoId'] == null
@@ -732,7 +750,7 @@ class _VolunteerDocumentPageState extends State<VolunteerDocumentPage> {
                                   session: widget.session,
                                   extractionId: extraction['id'].toString()))),
                       icon: const Icon(Icons.fact_check_outlined),
-                      label: const Text('Revisar OCR')),
+                      label: const ContigoText('Revisar OCR')),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                     onPressed: () async {
@@ -750,13 +768,13 @@ class _VolunteerDocumentPageState extends State<VolunteerDocumentPage> {
                       }
                     },
                     icon: const Icon(Icons.camera_enhance_outlined),
-                    label: const Text('Solicitar nueva captura')),
+                    label: const ContigoText('Solicitar nueva captura')),
                 const SizedBox(height: 8),
-                const Text(
+                const ContigoText(
                     'La validación o rechazo final de un documento corresponde al coordinador.'),
               ]);
             }),
-      );
+      ));
 }
 
 class VolunteerFilePage extends StatefulWidget {
@@ -775,7 +793,7 @@ class _VolunteerFilePageState extends State<VolunteerFilePage> {
   late final Future<dynamic> url =
       widget.session.api.get('/archivos/${widget.fileId}/url');
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
         title: 'Ver página',
         child: FutureBuilder<dynamic>(
             future: url,
@@ -786,14 +804,14 @@ class _VolunteerFilePageState extends State<VolunteerFilePage> {
                 return Center(child: ErrorNotice(snap.error.toString()));
               final address = _map(snap.data)['url']?.toString() ?? '';
               if (address.isEmpty)
-                return const Center(child: Text('No se encontró la página.'));
+                return const Center(child: ContigoText('No se encontró la página.'));
               if (widget.mime.toLowerCase().contains('pdf'))
                 return Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       const ContigoPanel(
                           color: ContigoColors.amarillo,
-                          child: Text(
+                          child: ContigoText(
                               'Este documento es un PDF; se abrirá con el visor disponible en el dispositivo.')),
                       const SizedBox(height: 12),
                       FilledButton.icon(
@@ -805,7 +823,7 @@ class _VolunteerFilePageState extends State<VolunteerFilePage> {
                             }
                           },
                           icon: const Icon(Icons.picture_as_pdf_outlined),
-                          label: const Text('Abrir PDF')),
+                          label: const ContigoText('Abrir PDF')),
                     ]));
               return InteractiveViewer(
                   minScale: 0.5,
@@ -815,7 +833,7 @@ class _VolunteerFilePageState extends State<VolunteerFilePage> {
                           errorBuilder: (_, error, stack) =>
                               ErrorNotice(error.toString()))));
             }),
-      );
+      ));
 }
 
 class OcrReviewPage extends StatefulWidget {
@@ -891,7 +909,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
         title: 'Revisar OCR',
         child: FutureBuilder<dynamic>(
             future: data,
@@ -909,7 +927,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                           OutlinedButton.icon(
                               onPressed: _reload,
                               icon: const Icon(Icons.refresh),
-                              label: const Text('Reintentar')),
+                              label: const ContigoText('Reintentar')),
                         ])));
               final info = _map(snap.data);
               final fields = _maps(info['campos']);
@@ -924,8 +942,10 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                 const SizedBox(height: 12),
                 ContigoPanel(
                     color: ContigoColors.azul,
-                    child: Text('Estado: ${info['estado'] ?? ''}\n'
-                        'Procesamiento: ${info['progreso'] ?? 0}% · Campos: ${fields.length}')),
+                    child: Text(
+                        '${_tr(ocrStatusText(info['estado']?.toString()))}\n'
+                        '${_tr('Procesamiento')}: ${info['progreso'] ?? 0}% · '
+                        '${_tr('Campos')}: ${fields.length}')),
                 if (error != null) ErrorNotice(error!),
                 const SizedBox(height: 12),
                 ...fields.map((f) {
@@ -944,7 +964,7 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                               Row(children: [
                                 Expanded(
                                     child: Text(
-                                        f['campo']?.toString() ?? 'Campo',
+                                        f['campo']?.toString() ?? _tr('Campo'),
                                         style: const TextStyle(
                                             fontWeight: FontWeight.bold))),
                                 Icon(
@@ -959,13 +979,15 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                             ? Colors.orange
                                             : ContigoColors.vino)
                               ]),
-                              Text('Leído: ${f['valorLeido'] ?? '(vacío)'}'),
-                              if (f['valorFinal'] != null)
-                                Text('Revisado: ${f['valorFinal']}'),
                               Text(
-                                  'Estado: ${f['estado'] ?? 'propuesto'}${suspicious ? ' · requiere comprobación' : ''}'),
+                                  '${_tr('Leído')}: ${f['valorLeido'] ?? _tr('(vacío)')}'),
+                              if (f['valorFinal'] != null)
+                                Text('${_tr('Revisado')}: ${f['valorFinal']}'),
+                              Text(
+                                  '${_tr('Estado')}: ${_tr(ocrFieldState(f['estado']?.toString()))}'
+                                  '${suspicious ? ' · ${_tr('requiere comprobación')}' : ''}'),
                               if (doubt != null)
-                                Text(doubt,
+                                ContigoText(doubt,
                                     style: TextStyle(
                                         color: Colors.deepOrange.shade900,
                                         fontWeight: FontWeight.w600)),
@@ -978,12 +1000,12 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                               () => widget.session.api.patch(
                                                   '/extracciones/${widget.extractionId}/campos/${f['id']}',
                                                   {'confirmar': true}),
-                                              'Campo confirmado'),
-                                      child: const Text('Confirmar')),
+                                              _tr('Campo confirmado')),
+                                      child: const ContigoText('Confirmar')),
                                   TextButton(
                                       onPressed:
                                           saving ? null : () => _correct(f),
-                                      child: const Text('Corregir')),
+                                      child: const ContigoText('Corregir')),
                                 ]),
                             ],
                           )));
@@ -995,13 +1017,13 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                           ? null
                           : () => _finishReview(fields.length),
                       icon: const Icon(Icons.verified_outlined),
-                      label: const Text('Confirmar revisión completa')),
+                      label: const ContigoText('Confirmar revisión completa')),
                 if (!finished &&
                     fields.isNotEmpty &&
                     !ocrReviewComplete(fields))
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
+                    child: ContigoText(
                         'Confirma o corrige todos los campos antes de finalizar la revisión.'),
                   ),
                 if (finished)
@@ -1015,15 +1037,15 @@ class _OcrReviewPageState extends State<OcrReviewPage> {
                                   fieldsCount: fields.length,
                                   alreadyConfirmed: true))),
                       icon: const Icon(Icons.check_circle_outline),
-                      label: const Text('Ver confirmación')),
+                      label: const ContigoText('Ver confirmación')),
                 const SizedBox(height: 10),
                 const ContigoPanel(
                     color: ContigoColors.amarillo,
-                    child: Text(
+                    child: ContigoText(
                         'La confianza automática no equivale a verificación humana. Cada campo debe revisarse.')),
               ]);
             }),
-      );
+      ));
 }
 
 class RequestRecapturePage extends StatefulWidget {
@@ -1060,16 +1082,16 @@ class _RequestRecapturePageState extends State<RequestRecapturePage> {
     final confirm = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-              title: const Text('¿Enviar solicitud de nueva captura?'),
-              content: const Text(
+              title: const ContigoText('¿Enviar solicitud de nueva captura?'),
+              content: const ContigoText(
                   'Se notificará a la familia y se abrirá una corrección para este documento.'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Cancelar')),
+                    child: const ContigoText('Cancelar')),
                 ElevatedButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('Enviar'))
+                    child: const ContigoText('Enviar'))
               ],
             ));
     if (confirm != true || !mounted) return;
@@ -1093,7 +1115,7 @@ class _RequestRecapturePageState extends State<RequestRecapturePage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Nueva captura',
       child: ListView(
         padding: const EdgeInsets.all(18),
@@ -1110,10 +1132,10 @@ class _RequestRecapturePageState extends State<RequestRecapturePage> {
               child: Text(widget.title,
                   style: const TextStyle(fontWeight: FontWeight.w700))),
           const SizedBox(height: 15),
-          const Text('Motivo de la solicitud',
+          const ContigoText('Motivo de la solicitud',
               style: TextStyle(fontWeight: FontWeight.bold)),
           ...reasons.entries.map((entry) => RadioListTile<String>(
-              title: Text(entry.value),
+              title: ContigoText(entry.value),
               value: entry.key,
               groupValue: reason,
               onChanged: sending
@@ -1126,22 +1148,22 @@ class _RequestRecapturePageState extends State<RequestRecapturePage> {
             controller: notes,
             maxLines: 4,
             maxLength: 1000,
-            decoration: const InputDecoration(
-                labelText: 'Instrucciones para la familia (opcional)'),
+            decoration: InputDecoration(
+                labelText: _tr('Instrucciones para la familia (opcional)')),
           ),
           if (error != null) ErrorNotice(error!),
           const SizedBox(height: 8),
           ElevatedButton.icon(
               onPressed: sending ? null : _send,
               icon: const Icon(Icons.send_outlined),
-              label: Text(sending ? 'Enviando…' : 'Enviar solicitud')),
+              label: Text(sending ? _tr('Enviando…') : _tr('Enviar solicitud'))),
           const SizedBox(height: 10),
           const ContigoPanel(
               color: ContigoColors.azul,
-              child: Text(
+              child: ContigoText(
                   'Solicitar una nueva captura no significa rechazar la atención médica.')),
         ],
-      ));
+      )));
 }
 
 /// Pantalla 40: el botón del prototipo es quien confirma ante el backend.
@@ -1186,7 +1208,7 @@ class _VolunteerReviewConfirmationPageState
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Confirmar revisión',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         const FamilyStepHeader(
@@ -1205,14 +1227,17 @@ class _VolunteerReviewConfirmationPageState
                   color: confirmed ? Colors.green : ContigoColors.vino,
                   size: 52),
               const SizedBox(height: 8),
-              Text(confirmed ? 'Revisión finalizada' : 'Revisión preparada',
+              Text(
+                  confirmed
+                      ? _tr('Revisión finalizada')
+                      : _tr('Revisión preparada'),
                   style: const TextStyle(
                       fontWeight: FontWeight.bold, fontSize: 20)),
               const SizedBox(height: 8),
-              Text('Campos revisados: ${widget.fieldsCount}'),
+              Text('${_tr('Campos revisados')}: ${widget.fieldsCount}'),
             ])),
         const SizedBox(height: 14),
-        const Text('Esta operación confirma los valores OCR revisados. '
+        const ContigoText('Esta operación confirma los valores OCR revisados. '
             'La validación final del documento corresponde al coordinador.'),
         if (error != null) ...[
           const SizedBox(height: 12),
@@ -1228,9 +1253,11 @@ class _VolunteerReviewConfirmationPageState
                   : _confirm,
           icon: Icon(confirmed ? Icons.arrow_back : Icons.check_circle_outline),
           label:
-              Text(confirmed ? 'Volver al expediente' : 'Marcar como revisado'),
+              Text(confirmed
+                  ? _tr('Volver al expediente')
+                  : _tr('Marcar como revisado')),
         ),
-      ]));
+      ])));
 }
 
 class VolunteerCorrectionsHistoryPage extends StatelessWidget {
@@ -1239,7 +1266,7 @@ class VolunteerCorrectionsHistoryPage extends StatelessWidget {
   const VolunteerCorrectionsHistoryPage(
       {super.key, required this.session, required this.requestId});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Historial de acciones',
       child: FutureBuilder<dynamic>(
           future: session.api.get('/solicitudes/$requestId/correcciones'),
@@ -1260,16 +1287,16 @@ class VolunteerCorrectionsHistoryPage extends StatelessWidget {
               if (history.isEmpty)
                 const ContigoPanel(
                     color: ContigoColors.azul,
-                    child: Text(
+                    child: ContigoText(
                         'No hay correcciones registradas para este expediente.')),
               ...history.map((c) => Card(
                   child: ListTile(
                       leading: const Icon(Icons.checklist_outlined,
                           color: ContigoColors.vino),
                       title: Text(
-                          '${c['tipo'] ?? 'Corrección'} · ${c['estado'] ?? ''}'),
+                          '${_tr(followupMissingType(c['tipo']))} · ${_tr(volunteerCorrectionState(c['estado']?.toString()))}'),
                       subtitle: Text(
-                          '${c['motivo'] ?? ''}\n${_date(c['creadaEn'])}')))),
+                          '${_tr(CoordinatorCorrectionRules.reasonLabel(c['motivo']?.toString()))}\n${_date(c['creadaEn'])}')))),
             ]);
-          }));
+          })));
 }

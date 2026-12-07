@@ -28,4 +28,22 @@ class CoordinatorRules {
 
   static bool isFinalState(String state) =>
       state == 'ACEPTADA' || state == 'DENEGADA' || state == 'ATENDIDA_HN';
+
+  /// Destino o ruta (`rutaDecidida`, `paquete`), en palabras.
+  static String routeLabel(String? route) => switch (route) {
+        'MEXICO' => 'Hospital Shriners México',
+        'INTERNACIONAL' => 'Programa internacional',
+        'HONDURAS' => 'Atención en Honduras',
+        null || '' => 'Sin decidir',
+        final other => other,
+      };
+
+  /// Estado del paquete PDF (`paquetes_pdf.estado`), en palabras.
+  static String packageStateLabel(String? state) => switch (state) {
+        null || 'en_cola' => 'En cola',
+        'generando' => 'Generando',
+        'listo' => 'Listo',
+        'fallido' => 'Falló',
+        final other => other,
+      };
 }

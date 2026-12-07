@@ -2,16 +2,25 @@ import 'dart:io';
 
 import 'package:contigo_frontend/core/api/api_client.dart';
 import 'package:contigo_frontend/core/i18n/contigo_language.dart';
+import 'package:contigo_frontend/features/coordinador/coordinator_rules.dart';
 import 'package:contigo_frontend/features/documentos/document_page_rules.dart';
 import 'package:contigo_frontend/features/documentos/document_status.dart';
 import 'package:contigo_frontend/features/seguimiento/family_followup.dart';
 import 'package:contigo_frontend/features/seguimiento/followup_data.dart';
+import 'package:contigo_frontend/features/voluntario/volunteer_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Pantallas de la familia cuyos textos deben estar completos en inglés.
+/// Pantallas cuyos textos deben estar completos en inglés. Al traducir otra
+/// área, agrega aquí sus pantallas.
 const _screens = [
   'lib/features/seguimiento/family_followup.dart',
   'lib/features/documentos/documents_flow.dart',
+  'lib/features/voluntario/volunteer_flow.dart',
+  'lib/features/voluntario/ocr_field_correction_page.dart',
+  'lib/features/coordinador/coordinator_flow.dart',
+  'lib/features/coordinador/coordinator_honduras_page.dart',
+  'lib/features/coordinador/coordinator_assignment_page.dart',
+  'lib/features/coordinador/coordinator_corrections.dart',
 ];
 
 /// Uno o varios literales seguidos ('a' 'b'), unidos como los une Dart.
@@ -28,8 +37,17 @@ String _join(String group) => RegExp(r"'((?:[^'\\]|\\.)*)'")
 Set<String> _translatable(String source) {
   final patterns = [
     // _tr('…'), ContigoText('…'), ErrorNotice('…'), showMessage(context, '…').
-    RegExp(r"(?:_tr|ContigoText|ContigoLanguage\.translate|ErrorNotice)\(\s*" +
+    RegExp(r"(?:_tr|_t|ContigoText|ContigoLanguage\.translate|ErrorNotice)\(\s*" +
         _literals),
+    // Ayudantes que traducen su texto: fieldDecoration, _link, _stat.
+    RegExp(r"\b(?:fieldDecoration|_link|_stat)\(\s*" + _literals),
+    // _heading(42, 'título', 'subtítulo', …) del coordinador.
+    RegExp(r"_heading\(\s*\d+,\s*" + _literals),
+    RegExp(r"_heading\(\s*\d+,\s*'[^']*',\s*" + _literals),
+    // Errores propios que la pantalla muestra sin el prefijo de StateError.
+    RegExp(r"StateError\(\s*" + _literals),
+    // Mapas código → etiqueta ('imagen_borrosa': 'Imagen borrosa').
+    RegExp(r"'[a-z_]+':\s*" + _literals + r","),
     RegExp(r"showMessage\(\s*context,\s*" + _literals),
     // title: / subtitle: de FamilyStepHeader, FamilyPrototypeShell y ContigoScaffold.
     RegExp(r"\b(?:title|subtitle):\s*" + _literals),
@@ -40,7 +58,8 @@ Set<String> _translatable(String source) {
     RegExp(r"_StageHeading\(\s*'[^']*',\s*" + _literals),
     // Filtros ('codigo', 'Etiqueta') y contactos add('Etiqueta', …).
     RegExp(r"\('[a-z_]+',\s*" + _literals + r"\)"),
-    RegExp(r"\badd\(\s*" + _literals),
+    // Solo etiquetas: add('q=…') arma parámetros de la URL.
+    RegExp(r"\badd\(\s*(?='[A-ZÁÉÍÓÚ])" + _literals),
   ];
   return {
     for (final pattern in patterns)
@@ -68,7 +87,7 @@ void main() {
           reason: 'Una cadena con \${…} nunca coincide con el diccionario');
       final raw = RegExp(
               r"(?<![A-Za-z])Text\(\s*'[A-Za-zÁÉÍÓÚÑáéíóúñ¿¡]|"
-              r"\b(?:tooltip|hintText|labelText):\s*'")
+              r"\b(?:tooltip|hintText|labelText|helperText):\s*'")
           .allMatches(source)
           .map((m) => source.substring(m.start, m.end + 30))
           .toList();
@@ -76,8 +95,27 @@ void main() {
     });
   }
 
-  test('las etiquetas calculadas de seguimiento y documentos tienen inglés', () {
+  test('las etiquetas calculadas tienen inglés', () {
     final texts = <String>{
+      ...volunteerCaseStates.values,
+      for (final code in const ['abierta', 'resuelta', 'anulada'])
+        volunteerCorrectionState(code),
+      for (final code in const ['propuesto', 'confirmado', 'corregido', null])
+        ocrFieldState(code),
+      for (final code in const [
+        'CONFIANZA_BAJA',
+        'FECHA_INVALIDA',
+        'FECHA_FUTURA',
+        'NUMERO_INVALIDO',
+        'MUY_GRANDE',
+        'VALOR_NO_PERMITIDO',
+        'OTRO',
+      ])
+        ocrDoubtReason(code)!,
+      for (final code in const ['MEXICO', 'INTERNACIONAL', 'HONDURAS', null])
+        CoordinatorRules.routeLabel(code),
+      for (final code in const ['en_cola', 'generando', 'listo', 'fallido'])
+        CoordinatorRules.packageStateLabel(code),
       for (final code in const [
         'SOLICITUD_CREADA',
         'CAPTURA',

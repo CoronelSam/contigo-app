@@ -6,6 +6,7 @@ import 'traducciones/familia_en.dart';
 import 'traducciones/honduras_en.dart';
 import 'traducciones/push_en.dart';
 import 'traducciones/seguimiento_documentos_en.dart';
+import 'traducciones/voluntario_coordinador_en.dart';
 
 /// Idioma elegido en CONTIGO. Se comparte entre rutas y se recupera al abrir la app.
 /// Nunca modifica el idioma de un usuario remoto sin confirmar PATCH /me.
@@ -72,6 +73,7 @@ class ContigoLanguage {
     ...adminConfiguracionEnglish,
     ...pushEnglish,
     ...seguimientoDocumentosEnglish,
+    ...voluntarioCoordinadorEnglish,
   };
 
   static const Map<String, String> english = {

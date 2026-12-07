@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
@@ -9,6 +10,29 @@ import 'coordinator_corrections.dart';
 import 'coordinator_rules.dart';
 import 'coordinator_package_store.dart';
 import 'coordinator_honduras_page.dart';
+import 'coordinator_action_rules.dart';
+import '../documentos/document_status.dart';
+import '../seguimiento/followup_data.dart';
+
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
+
+/// Estado de un bloque de validación: sección del formulario o documento.
+String _blockState(dynamic state) {
+  final value = state?.toString();
+  return const {'FALTA', 'CAPTURADO', 'VALIDADO', 'RECHAZADO'}.contains(value)
+      ? documentStatusLabel(value)
+      : followupSectionStatus(value);
+}
+
+/// Mensaje de un error para mostrar; un `StateError` sin su prefijo técnico.
+String _errorText(Object error) =>
+    error is StateError ? error.message : error.toString();
 
 Map<String, dynamic> _obj(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -17,9 +41,9 @@ List<Map<String, dynamic>> _items(dynamic value) => value is List
     : <Map<String, dynamic>>[];
 String _isoDay(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-String _str(dynamic value, [String fallback = 'No disponible']) =>
+String _str(dynamic value, [String? fallback]) =>
     value == null || value.toString().trim().isEmpty
-        ? fallback
+        ? fallback ?? _tr('No disponible')
         : value.toString();
 
 void _go(BuildContext context, Widget page) {
@@ -35,7 +59,7 @@ Widget _link(String title, IconData icon, VoidCallback onTap,
     Card(
         child: ListTile(
       leading: Icon(icon, color: ContigoColors.vino),
-      title: Text(title),
+      title: ContigoText(title),
       subtitle: subtitle == null ? null : Text(subtitle),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
@@ -62,11 +86,11 @@ class _CoordinatorHomePageState extends State<CoordinatorHomePage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
         title: 'Coordinador',
         actions: [
           IconButton(
-              tooltip: 'Cerrar sesión',
+              tooltip: _tr('Cerrar sesión'),
               onPressed: widget.session.signOut,
               icon: const Icon(Icons.logout_rounded))
         ],
@@ -98,7 +122,7 @@ class _CoordinatorHomePageState extends State<CoordinatorHomePage> {
                           ErrorNotice(snap.error.toString()),
                           TextButton(
                               onPressed: _load,
-                              child: const Text('Reintentar')),
+                              child: const ContigoText('Reintentar')),
                         ],
                         GridView.count(
                             shrinkWrap: true,
@@ -133,7 +157,7 @@ class _CoordinatorHomePageState extends State<CoordinatorHomePage> {
                                 CoordinatorActivityPage(
                                     session: widget.session))),
                         const SizedBox(height: 12),
-                        Text('Actividad reciente',
+                        ContigoText('Actividad reciente',
                             style: Theme.of(context).textTheme.titleMedium),
                         ..._items(data['actividad']).take(5).map((a) =>
                             ListTile(
@@ -142,18 +166,18 @@ class _CoordinatorHomePageState extends State<CoordinatorHomePage> {
                                 title: Text(
                                     _str(a['descripcion'], _str(a['accion']))),
                                 subtitle: Text(_str(a['codigoCaso'],
-                                    'Actividad del sistema')))),
+                                    _tr('Actividad del sistema'))))),
                         if (snap.connectionState == ConnectionState.done &&
                             !snap.hasError &&
                             _items(data['actividad']).isEmpty)
-                          const Text('No hay actividad reciente registrada.'),
+                          const ContigoText('No hay actividad reciente registrada.'),
                       ]));
             }),
-      );
+      ));
   Widget _stat(String title, dynamic count, Color color) => ContigoPanel(
       color: color,
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(title,
+        ContigoText(title,
             textAlign: TextAlign.center,
             style: const TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
@@ -200,7 +224,7 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Solicitudes',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         _heading(43, 'Tablero de solicitudes', 'Busca y filtra los casos.',
@@ -216,16 +240,16 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
             value: state,
             decoration: fieldDecoration('Estado'),
             items: const [
-              DropdownMenuItem(value: '', child: Text('Todos')),
+              DropdownMenuItem(value: '', child: ContigoText('Todos')),
               DropdownMenuItem(
-                  value: 'EN_REVISION', child: Text('En revisión')),
+                  value: 'EN_REVISION', child: ContigoText('En revisión')),
               DropdownMenuItem(
                   value: 'INFO_ADICIONAL',
-                  child: Text('Información adicional')),
-              DropdownMenuItem(value: 'COMPLETA', child: Text('Completo')),
-              DropdownMenuItem(value: 'ENVIADA', child: Text('Enviado')),
+                  child: ContigoText('Información adicional')),
+              DropdownMenuItem(value: 'COMPLETA', child: ContigoText('Completo')),
+              DropdownMenuItem(value: 'ENVIADA', child: ContigoText('Enviado')),
               DropdownMenuItem(
-                  value: 'EN_EVALUACION', child: Text('En evaluación')),
+                  value: 'EN_EVALUACION', child: ContigoText('En evaluación')),
             ],
             onChanged: (v) {
               state = v ?? '';
@@ -236,15 +260,15 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
             initialValue: destination,
             decoration: fieldDecoration('Destino'),
             items: const [
-              DropdownMenuItem(value: '', child: Text('Todos')),
+              DropdownMenuItem(value: '', child: ContigoText('Todos')),
               DropdownMenuItem(
-                  value: 'MEXICO', child: Text('Hospital Shriners México')),
+                  value: 'MEXICO', child: ContigoText('Hospital Shriners México')),
               DropdownMenuItem(
                   value: 'INTERNACIONAL',
-                  child: Text('Programa internacional')),
-              DropdownMenuItem(value: 'HONDURAS', child: Text('Honduras')),
+                  child: ContigoText('Programa internacional')),
+              DropdownMenuItem(value: 'HONDURAS', child: ContigoText('Honduras')),
               DropdownMenuItem(
-                  value: 'sin_decidir', child: Text('Sin decidir')),
+                  value: 'sin_decidir', child: ContigoText('Sin decidir')),
             ],
             onChanged: (v) {
               destination = v ?? '';
@@ -254,7 +278,7 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
         OutlinedButton.icon(
             onPressed: () => _load(resetPage: true),
             icon: const Icon(Icons.refresh),
-            label: const Text('Buscar / actualizar')),
+            label: const ContigoText('Buscar / actualizar')),
         FutureBuilder<dynamic>(
             future: future,
             builder: (context, snap) {
@@ -266,7 +290,7 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
                 return Column(children: [
                   const Padding(
                       padding: EdgeInsets.all(14),
-                      child: Text('No se encontraron casos.')),
+                      child: ContigoText('No se encontraron casos.')),
                   if (page > 1)
                     TextButton.icon(
                       icon: const Icon(Icons.chevron_left),
@@ -274,7 +298,7 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
                         page--;
                         _load();
                       },
-                      label: const Text('Página anterior'),
+                      label: const ContigoText('Página anterior'),
                     ),
                 ]);
               }
@@ -283,7 +307,7 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
                   final patient = _obj(c['paciente']);
                   final id = _str(c['id'], '');
                   return _link(
-                      _str(patient['nombreCompleto'], 'Paciente'),
+                      _str(patient['nombreCompleto'], _tr('Paciente')),
                       Icons.child_care_outlined,
                       () => _go(
                           context,
@@ -292,10 +316,10 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
                               requestId: id,
                               code: _str(c['codigo'], ''),
                               name:
-                                  _str(patient['nombreCompleto'], 'Paciente'))),
+                                  _str(patient['nombreCompleto'], _tr('Paciente')))),
                       subtitle:
-                          '${_str(c['codigo'], '')} · ${_str(c['estado'])}\n'
-                          'En estado: ${_str(c['diasEnEstado'], '0')} días');
+                          '${_str(c['codigo'], '')} · ${_tr(coordinatorCaseStateLabel(c['estado']?.toString()))}\n'
+                          '${_tr('Días en este estado')}: ${_str(c['diasEnEstado'], '0')}');
                 }),
                 const SizedBox(height: 10),
                 Builder(builder: (context) {
@@ -314,8 +338,8 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
                                     page--;
                                     _load();
                                   },
-                            child: const Text('Anterior')),
-                        Text('Página $page · $total casos'),
+                            child: const ContigoText('Anterior')),
+                        Text('${_tr('Página')} $page · $total ${_tr('casos')}'),
                         OutlinedButton(
                             onPressed: CoordinatorRules.hasMore(page, total)
                                 ? () {
@@ -323,19 +347,19 @@ class _CoordinatorCasesPageState extends State<CoordinatorCasesPage> {
                                     _load();
                                   }
                                 : null,
-                            child: const Text('Siguiente')),
+                            child: const ContigoText('Siguiente')),
                       ]);
                 }),
               ]);
             }),
-      ]));
+      ])));
 }
 
 class CoordinatorActivityPage extends StatelessWidget {
   final Session session;
   const CoordinatorActivityPage({super.key, required this.session});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Actividad',
       child: FutureBuilder<dynamic>(
           future: session.api.get('/actividad?limit=50'),
@@ -347,14 +371,14 @@ class CoordinatorActivityPage extends StatelessWidget {
             return ListView(padding: const EdgeInsets.all(18), children: [
               _heading(42, 'Actividad reciente',
                   'Movimientos registrados en el sistema.', Icons.history),
-              if (entries.isEmpty) const Text('No hay actividad.'),
+              if (entries.isEmpty) const ContigoText('No hay actividad.'),
               ...entries.map((e) => Card(
                   child: ListTile(
                       title: Text(_str(e['descripcion'], _str(e['accion']))),
                       subtitle: Text(
                           '${_str(e['codigoCaso'], '')} · ${_str(e['fecha'])}')))),
             ]);
-          }));
+          })));
 }
 
 class CoordinatorCasePage extends StatelessWidget {
@@ -367,7 +391,7 @@ class CoordinatorCasePage extends StatelessWidget {
       required this.code,
       required this.name});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Expediente',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         _heading(
@@ -383,7 +407,7 @@ class CoordinatorCasePage extends StatelessWidget {
               Text(name,
                   style: const TextStyle(
                       fontWeight: FontWeight.bold, fontSize: 17)),
-              Text('Caso $code')
+              Text('${_tr('Caso')} $code')
             ])),
         FutureBuilder<dynamic>(
           future: session.api.get('/solicitudes/$requestId'),
@@ -402,9 +426,12 @@ class CoordinatorCasePage extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Estado del expediente: $estado',
+                    Text(
+                        '${_tr('Estado del expediente')}: ${_tr(coordinatorCaseStateLabel(estado))}',
                         style: const TextStyle(fontWeight: FontWeight.w600)),
-                    if (ruta != null) Text('Destino: ${_str(ruta)}'),
+                    if (ruta != null)
+                      Text(
+                          '${_tr('Destino')}: ${_tr(CoordinatorRules.routeLabel(ruta.toString()))}'),
                   ]),
             );
             return Column(children: [
@@ -461,7 +488,7 @@ class CoordinatorCasePage extends StatelessWidget {
                 context,
                 CoordinatorPackagePage(
                     session: session, requestId: requestId))),
-      ]));
+      ])));
 }
 
 class CoordinatorClinicalPage extends StatelessWidget {
@@ -470,7 +497,7 @@ class CoordinatorClinicalPage extends StatelessWidget {
   const CoordinatorClinicalPage(
       {super.key, required this.session, required this.requestId});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Historia clínica',
       child: FutureBuilder<dynamic>(
           future: session.api.get('/solicitudes/$requestId/historia-clinica'),
@@ -490,7 +517,8 @@ class CoordinatorClinicalPage extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium),
               ..._items(data['secciones']).map((s) => ExpansionTile(
                   title: Text(_str(s['titulo'], _str(s['codigo']))),
-                  subtitle: Text('Estado: ${_str(s['estado'])}'),
+                  subtitle: Text(
+                      '${_tr('Estado')}: ${_tr(followupSectionStatus(s['estado']))}'),
                   children: _obj(s['datos'])
                       .entries
                       .map((e) => ListTile(
@@ -498,11 +526,11 @@ class CoordinatorClinicalPage extends StatelessWidget {
                       .toList())),
               const Divider(),
               Text(
-                  'Profesional de salud: ${_str(_obj(data['profesional'])['nombre'])}'),
+                  '${_tr('Profesional de salud')}: ${_str(_obj(data['profesional'])['nombre'])}'),
               Text(
-                  'Consentimientos registrados: ${_items(data['consentimientos']).length}'),
+                  '${_tr('Consentimientos registrados')}: ${_items(data['consentimientos']).length}'),
             ]);
-          }));
+          })));
 }
 
 class CoordinatorAuditPage extends StatelessWidget {
@@ -511,7 +539,7 @@ class CoordinatorAuditPage extends StatelessWidget {
   const CoordinatorAuditPage(
       {super.key, required this.session, required this.requestId});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Bitácora',
       child: FutureBuilder<dynamic>(
           future: session.api.get('/solicitudes/$requestId/bitacora?limit=50'),
@@ -526,14 +554,14 @@ class CoordinatorAuditPage extends StatelessWidget {
                   'Bitácora del expediente',
                   'Registro de modificaciones realizadas.',
                   Icons.history_outlined),
-              if (events.isEmpty) const Text('No hay movimientos registrados.'),
+              if (events.isEmpty) const ContigoText('No hay movimientos registrados.'),
               ...events.map((e) => Card(
                   child: ListTile(
                       title: Text(_str(e['accion'])),
                       subtitle: Text(
                           '${_str(_obj(e['autor'])['nombre'])}\n${_str(e['fecha'])}')))),
             ]);
-          }));
+          })));
 }
 
 class CoordinatorValidationPage extends StatefulWidget {
@@ -569,16 +597,16 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
     final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('Confirmar expediente'),
-                content: const Text(
+                title: const ContigoText('Confirmar expediente'),
+                content: const ContigoText(
                     'El sistema verificará todos los requisitos. ¿Deseas confirmar esta etapa?'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Cancelar')),
+                      child: const ContigoText('Cancelar')),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Confirmar'))
+                      child: const ContigoText('Confirmar'))
                 ]));
     if (yes != true || !mounted) return;
     setState(() => busy = true);
@@ -599,16 +627,16 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
     final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('Validar documento'),
-                content: const Text(
+                title: const ContigoText('Validar documento'),
+                content: const ContigoText(
                     'Confirma únicamente si ya revisaste las páginas y el OCR.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Cancelar')),
+                      child: const ContigoText('Cancelar')),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Validar'))
+                      child: const ContigoText('Validar'))
                 ]));
     if (yes != true || !mounted) return;
     setState(() => busy = true);
@@ -626,7 +654,7 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Validación',
       child: FutureBuilder<dynamic>(
           future: future,
@@ -636,7 +664,7 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
             if (snap.hasError)
               return ListView(padding: const EdgeInsets.all(18), children: [
                 ErrorNotice(snap.error.toString()),
-                TextButton(onPressed: reload, child: const Text('Reintentar'))
+                TextButton(onPressed: reload, child: const ContigoText('Reintentar'))
               ]);
             final data = _obj(snap.data);
             final blocks = _items(data['bloques']),
@@ -665,7 +693,7 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
                               : ContigoColors.vino),
                       title: Text(_str(b['titulo'], _str(b['codigo']))),
                       subtitle: Text(
-                          '${_str(b['estado'])}${b['motivo'] == null ? '' : '\n${b['motivo']}'}'),
+                          '${_tr(_blockState(b['estado']))}${b['motivo'] == null ? '' : '\n${_tr(followupMissingReason(b['motivo']))}'}'),
                     ),
                     if (b['acciones'] is List &&
                         (b['acciones'] as List).contains('validar_documento') &&
@@ -676,7 +704,7 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
                               : () =>
                                   validateDocument(b['documentoId'].toString()),
                           icon: const Icon(Icons.check),
-                          label: const Text('Validar documento')),
+                          label: const ContigoText('Validar documento')),
                     CoordinatorCorrectionActions(
                         session: widget.session,
                         requestId: widget.requestId,
@@ -689,15 +717,16 @@ class _CoordinatorValidationPageState extends State<CoordinatorValidationPage> {
                 ContigoPanel(
                     color: ContigoColors.amarillo,
                     child: Text(
-                        'Requisitos pendientes: ${missing.length}. Revisa antes de confirmar.')),
+                        '${_tr('Requisitos pendientes')}: ${missing.length}. '
+                        '${_tr('Revisa antes de confirmar.')}')),
               const SizedBox(height: 16),
               FilledButton.icon(
                   onPressed:
                       busy || data['puedeConfirmar'] != true ? null : confirm,
                   icon: const Icon(Icons.verified_outlined),
-                  label: const Text('Confirmar expediente completo')),
+                  label: const ContigoText('Confirmar expediente completo')),
             ]);
-          }));
+          })));
 }
 
 class CoordinatorDestinationPage extends StatefulWidget {
@@ -740,16 +769,17 @@ class _CoordinatorDestinationPageState
     final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('Confirmar decisión de ruta'),
+                title: const ContigoText('Confirmar decisión de ruta'),
                 content: Text(
-                    '¿Registrar la ruta $route? Esta es una decisión del equipo autorizado.'),
+                    '${_tr('Ruta a registrar')}: ${_tr(CoordinatorRules.routeLabel(route))}. '
+                    '${_tr('Esta es una decisión del equipo autorizado.')}'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Cancelar')),
+                      child: const ContigoText('Cancelar')),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Registrar'))
+                      child: const ContigoText('Registrar'))
                 ]));
     if (yes != true || !mounted || saved) return;
     setState(() => busy = true);
@@ -776,7 +806,7 @@ class _CoordinatorDestinationPageState
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Destino',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         _heading(
@@ -795,8 +825,8 @@ class _CoordinatorDestinationPageState
               return ContigoPanel(
                   color: ContigoColors.azul,
                   child: Text(
-                      'Sugerencia del sistema: ${_str(obj['rutaSugerida'], _str(obj['ruta']))}.\n'
-                      'La sugerencia no constituye una decisión médica ni autorización de atención.'));
+                      '${_tr('Sugerencia del sistema')}: ${_tr(CoordinatorRules.routeLabel((obj['rutaSugerida'] ?? obj['ruta'])?.toString()))}.\n'
+                      '${_tr('La sugerencia no constituye una decisión médica ni autorización de atención.')}'));
             }),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
@@ -804,12 +834,12 @@ class _CoordinatorDestinationPageState
             decoration: fieldDecoration('Destino decidido'),
             items: const [
               DropdownMenuItem(
-                  value: 'MEXICO', child: Text('Hospital Shriners México')),
+                  value: 'MEXICO', child: ContigoText('Hospital Shriners México')),
               DropdownMenuItem(
                   value: 'INTERNACIONAL',
-                  child: Text('Programa internacional')),
+                  child: ContigoText('Programa internacional')),
               DropdownMenuItem(
-                  value: 'HONDURAS', child: Text('Atención en Honduras')),
+                  value: 'HONDURAS', child: ContigoText('Atención en Honduras')),
             ],
             onChanged: (v) => setState(() => route = v ?? route)),
         const SizedBox(height: 12),
@@ -826,9 +856,9 @@ class _CoordinatorDestinationPageState
             decoration: fieldDecoration('Tipo de dictamen'),
             items: const [
               DropdownMenuItem(
-                  value: 'medico_evaluador', child: Text('Médico evaluador')),
+                  value: 'medico_evaluador', child: ContigoText('Médico evaluador')),
               DropdownMenuItem(
-                  value: 'comite_medico', child: Text('Comité médico')),
+                  value: 'comite_medico', child: ContigoText('Comité médico')),
             ],
             onChanged: (v) => setState(() => type = v ?? type)),
         const SizedBox(height: 12),
@@ -841,11 +871,12 @@ class _CoordinatorDestinationPageState
         FilledButton.icon(
             onPressed: busy || saved ? null : save,
             icon: const Icon(Icons.check_circle_outline),
-            label: Text(saved ? 'Destino confirmado' : 'Confirmar destino')),
+            label: Text(
+                saved ? _tr('Destino confirmado') : _tr('Confirmar destino'))),
         if (saved && route == 'HONDURAS')
           HondurasDecisionNextStep(
               session: widget.session, requestId: widget.requestId),
-      ]));
+      ])));
 }
 
 class CoordinatorPackagePage extends StatefulWidget {
@@ -906,14 +937,14 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
       }
       if (mounted) setState(() {});
     } catch (e) {
-      if (mounted) showMessage(context, e.toString());
+      if (mounted) showMessage(context, _errorText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Paquete PDF',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         _heading(
@@ -924,7 +955,7 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
         const SizedBox(height: 14),
         const ContigoPanel(
             color: ContigoColors.amarillo,
-            child: Text(
+            child: ContigoText(
                 'La revisión del PDF es obligatoria antes del envío. El backend genera el archivo y devuelve enlaces temporales.')),
         const SizedBox(height: 14),
         _link(
@@ -933,7 +964,7 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
             () => _go(context,
                 CoordinatorGeneratePage(onGenerate: generate, busy: busy))),
         if (packageId != null) ...[
-          Text('Paquete: $packageId'),
+          Text('${_tr('Paquete')}: $packageId'),
           TextButton.icon(
             onPressed: busy
                 ? null
@@ -947,17 +978,18 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
                       });
                   },
             icon: const Icon(Icons.restart_alt),
-            label: const Text('Preparar otro paquete'),
+            label: const ContigoText('Preparar otro paquete'),
           ),
           OutlinedButton.icon(
               onPressed: busy ? null : refresh,
               icon: const Icon(Icons.sync),
-              label: const Text('Actualizar progreso')),
-          Text('Estado: ${_str(package['estado'], 'en_cola')}'),
-          Text('Progreso: ${_str(package['progreso'], '0')} %'),
+              label: const ContigoText('Actualizar progreso')),
+          Text(
+              '${_tr('Estado')}: ${_tr(CoordinatorRules.packageStateLabel(package['estado']?.toString()))}'),
+          Text('${_tr('Progreso')}: ${_str(package['progreso'], '0')} %'),
           if (package['estado'] == 'fallido')
             ErrorNotice(
-                'Falló la generación del PDF: ${_str(package['error'])}'),
+                '${_tr('Falló la generación del PDF')}: ${_str(package['error'])}'),
           if (package['estado'] == 'listo')
             _link('Revisar y confirmar el PDF', Icons.visibility_outlined,
                 () async {
@@ -991,7 +1023,7 @@ class _CoordinatorPackagePageState extends State<CoordinatorPackagePage> {
                 context,
                 CoordinatorResponsePage(
                     session: widget.session, requestId: widget.requestId))),
-      ]));
+      ])));
 }
 
 class CoordinatorGeneratePage extends StatelessWidget {
@@ -1000,7 +1032,7 @@ class CoordinatorGeneratePage extends StatelessWidget {
   const CoordinatorGeneratePage(
       {super.key, required this.onGenerate, required this.busy});
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Generar PDF',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         _heading(48, 'Generar paquete PDF',
@@ -1008,16 +1040,16 @@ class CoordinatorGeneratePage extends StatelessWidget {
         const SizedBox(height: 16),
         const ContigoPanel(
             color: ContigoColors.azul,
-            child: Text(
+            child: ContigoText(
                 'Borrador: permite revisar. Final: únicamente cuando el expediente esté COMPLETA y sin faltantes.')),
         const SizedBox(height: 12),
         FilledButton(
             onPressed: busy ? null : () => onGenerate('borrador'),
-            child: const Text('Generar borrador')),
+            child: const ContigoText('Generar borrador')),
         OutlinedButton(
             onPressed: busy ? null : () => onGenerate('final'),
-            child: const Text('Generar paquete final')),
-      ]));
+            child: const ContigoText('Generar paquete final')),
+      ])));
 }
 
 class CoordinatorPackageReviewPage extends StatefulWidget {
@@ -1063,7 +1095,7 @@ class _CoordinatorPackageReviewPageState
       }
       if (mounted) setState(() => viewedPages.add(page));
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = _errorText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1097,14 +1129,14 @@ class _CoordinatorPackageReviewPageState
             'La revisión quedó registrada, pero no se pudo abrir el PDF.');
       }
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = _errorText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Revisión PDF',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         _heading(
@@ -1113,7 +1145,8 @@ class _CoordinatorPackageReviewPageState
             'Revisa anexos y advertencias antes de confirmar.',
             Icons.preview_outlined),
         const SizedBox(height: 12),
-        Text('Páginas: ${pageCount == 0 ? 'No disponible' : pageCount}'),
+        Text(
+            '${_tr('Páginas')}: ${pageCount == 0 ? _tr('No disponible') : pageCount}'),
         ..._items(widget.package['avisos']).map((a) => ListTile(
             leading: const Icon(Icons.warning_amber, color: Colors.orange),
             title: Text(_str(a['tipo'])),
@@ -1125,15 +1158,15 @@ class _CoordinatorPackageReviewPageState
               child: Column(children: [
                 const Icon(Icons.picture_as_pdf_outlined,
                     size: 62, color: ContigoColors.vino),
-                Text(
-                    'Página $page de $pageCount · ${viewedPages.length} revisadas'),
-                const Text(
+                Text('${_tr('Página')} $page ${_tr('de')} $pageCount · '
+                    '${_tr('Revisadas')}: ${viewedPages.length}'),
+                const ContigoText(
                     'Abre cada página para revisar el contenido original del PDF.'),
               ])),
           LinearProgressIndicator(value: viewedPages.length / pageCount),
           Row(children: [
             IconButton(
-              tooltip: 'Página anterior',
+              tooltip: _tr('Página anterior'),
               onPressed:
                   busy || page <= 1 ? null : () => setState(() => page--),
               icon: const Icon(Icons.chevron_left),
@@ -1142,11 +1175,13 @@ class _CoordinatorPackageReviewPageState
               child: OutlinedButton.icon(
                 onPressed: busy ? null : _openPage,
                 icon: const Icon(Icons.open_in_new),
-                label: Text(busy ? 'Abriendo…' : 'Abrir página $page'),
+                label: Text(busy
+                    ? _tr('Abriendo…')
+                    : '${_tr('Abrir página')} $page'),
               ),
             ),
             IconButton(
-              tooltip: 'Página siguiente',
+              tooltip: _tr('Página siguiente'),
               onPressed: busy || page >= pageCount
                   ? null
                   : () => setState(() => page++),
@@ -1159,7 +1194,7 @@ class _CoordinatorPackageReviewPageState
         if (widget.package['tipo'] != 'final')
           const ContigoPanel(
               color: ContigoColors.amarillo,
-              child: Text(
+              child: ContigoText(
                   'El paquete borrador se puede revisar, pero debes generar el paquete final para compartirlo.')),
         if (widget.package['tipo'] == 'final' &&
             widget.package['estado'] == 'listo')
@@ -1168,7 +1203,7 @@ class _CoordinatorPackageReviewPageState
                 ? null
                 : _confirmReview,
             icon: const Icon(Icons.verified_outlined),
-            label: const Text('Confirmar revisión y abrir PDF completo'),
+            label: const ContigoText('Confirmar revisión y abrir PDF completo'),
           ),
         if (fullPdfUrl != null)
           OutlinedButton.icon(
@@ -1182,9 +1217,9 @@ class _CoordinatorPackageReviewPageState
                     }
                   },
             icon: const Icon(Icons.picture_as_pdf_outlined),
-            label: const Text('Abrir PDF completo'),
+            label: const ContigoText('Abrir PDF completo'),
           ),
-      ]));
+      ])));
 }
 
 class CoordinatorSendPage extends StatefulWidget {
@@ -1217,16 +1252,16 @@ class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
     final agreed = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('Registrar envío'),
-                content: const Text(
+                title: const ContigoText('Registrar envío'),
+                content: const ContigoText(
                     'Esto registra un envío realizado fuera de la aplicación. ¿Confirmas que el envío ya se efectuó?'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Cancelar')),
+                      child: const ContigoText('Cancelar')),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Confirmar'))
+                      child: const ContigoText('Confirmar'))
                 ]));
     if (agreed != true || !mounted) return;
     if (sent) return;
@@ -1253,7 +1288,7 @@ class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Registrar envío',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         _heading(49, 'Registrar envío', 'Registra el envío externo a Shriners.',
@@ -1261,17 +1296,17 @@ class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
         const SizedBox(height: 12),
         const ContigoPanel(
             color: ContigoColors.amarillo,
-            child: Text(
+            child: ContigoText(
                 'El backend no envía automáticamente documentos a Shriners. Esta pantalla registra un envío que ya ocurrió.')),
         const SizedBox(height: 12),
         ContigoPanel(
             color: ContigoColors.rosa,
             child: Text(
-                'Destino confirmado del paquete: ${widget.destination == 'MEXICO' ? 'Hospital Shriners México' : 'Programa internacional'}')),
+                '${_tr('Destino confirmado del paquete')}: ${_tr(CoordinatorRules.routeLabel(widget.destination))}')),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           icon: const Icon(Icons.event),
-          label: Text('Fecha del envío: ${_isoDay(selectedDate)}'),
+          label: Text('${_tr('Fecha del envío')}: ${_isoDay(selectedDate)}'),
           onPressed: busy || sent
               ? null
               : () async {
@@ -1289,12 +1324,12 @@ class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
             value: method,
             decoration: fieldDecoration('Método de envío'),
             items: const [
-              DropdownMenuItem(value: 'correo', child: Text('Correo')),
-              DropdownMenuItem(value: 'mensajeria', child: Text('Mensajería')),
-              DropdownMenuItem(value: 'portal', child: Text('Portal')),
+              DropdownMenuItem(value: 'correo', child: ContigoText('Correo')),
+              DropdownMenuItem(value: 'mensajeria', child: ContigoText('Mensajería')),
+              DropdownMenuItem(value: 'portal', child: ContigoText('Portal')),
               DropdownMenuItem(
-                  value: 'entrega_personal', child: Text('Entrega personal')),
-              DropdownMenuItem(value: 'otro', child: Text('Otro')),
+                  value: 'entrega_personal', child: ContigoText('Entrega personal')),
+              DropdownMenuItem(value: 'otro', child: ContigoText('Otro')),
             ],
             onChanged: (v) => setState(() => method = v ?? method)),
         const SizedBox(height: 12),
@@ -1309,8 +1344,8 @@ class _CoordinatorSendPageState extends State<CoordinatorSendPage> {
         const SizedBox(height: 14),
         FilledButton(
             onPressed: busy || sent ? null : send,
-            child: Text(sent ? 'Envío registrado' : 'Registrar envío')),
-      ]));
+            child: Text(sent ? _tr('Envío registrado') : _tr('Registrar envío'))),
+      ])));
 }
 
 class CoordinatorResponsePage extends StatefulWidget {
@@ -1339,16 +1374,16 @@ class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
     final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-                title: const Text('Confirmar respuesta'),
-                content: const Text(
+                title: const ContigoText('Confirmar respuesta'),
+                content: const ContigoText(
                     'Verifica que exista una respuesta oficial antes de registrarla.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c, false),
-                      child: const Text('Cancelar')),
+                      child: const ContigoText('Cancelar')),
                   FilledButton(
                       onPressed: () => Navigator.pop(c, true),
-                      child: const Text('Registrar'))
+                      child: const ContigoText('Registrar'))
                 ]));
     if (yes != true || !mounted || saved) return;
     setState(() => busy = true);
@@ -1372,7 +1407,7 @@ class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
       title: 'Respuesta',
       child: ListView(padding: const EdgeInsets.all(18), children: [
         _heading(
@@ -1383,7 +1418,7 @@ class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
         const SizedBox(height: 14),
         OutlinedButton.icon(
           icon: const Icon(Icons.event),
-          label: Text('Fecha de respuesta: ${_isoDay(selectedDate)}'),
+          label: Text('${_tr('Fecha de respuesta')}: ${_isoDay(selectedDate)}'),
           onPressed: busy || saved
               ? null
               : () async {
@@ -1403,9 +1438,9 @@ class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
             items: const [
               DropdownMenuItem(
                   value: 'informacion_adicional',
-                  child: Text('Requiere más información')),
-              DropdownMenuItem(value: 'aceptada', child: Text('Aceptada')),
-              DropdownMenuItem(value: 'denegada', child: Text('Denegada')),
+                  child: ContigoText('Requiere más información')),
+              DropdownMenuItem(value: 'aceptada', child: ContigoText('Aceptada')),
+              DropdownMenuItem(value: 'denegada', child: ContigoText('Denegada')),
             ],
             onChanged: (v) => setState(() => result = v ?? result)),
         const SizedBox(height: 14),
@@ -1416,11 +1451,12 @@ class _CoordinatorResponsePageState extends State<CoordinatorResponsePage> {
         const SizedBox(height: 14),
         const ContigoPanel(
             color: ContigoColors.azul,
-            child: Text(
+            child: ContigoText(
                 'Registrar una respuesta no equivale a prometer atención. Solo registra lo que fue comunicado oficialmente.')),
         const SizedBox(height: 14),
         FilledButton(
             onPressed: busy || saved ? null : save,
-            child: Text(saved ? 'Respuesta registrada' : 'Guardar respuesta')),
-      ]));
+            child: Text(
+                saved ? _tr('Respuesta registrada') : _tr('Guardar respuesta'))),
+      ])));
 }

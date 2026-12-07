@@ -45,3 +45,19 @@ String? ocrDoubtReason(String? reason) => switch (reason) {
         'El valor leído no es una de las opciones del formulario.',
       _ => 'El formulario no aceptaría el valor leído. Corrígelo con la foto.',
     };
+
+/// Estado de una corrección (`solicitudes_correccion.estado`), en palabras.
+String volunteerCorrectionState(String? state) => switch (state) {
+      'abierta' => 'Abierta',
+      'resuelta' => 'Resuelta',
+      'anulada' => 'Anulada',
+      final other => other ?? '',
+    };
+
+/// Estado de un campo extraído por el OCR (`campos_extraidos.estado`).
+String ocrFieldState(String? state) => switch (state) {
+      'confirmado' => 'Confirmado',
+      'corregido' => 'Corregido',
+      null || 'propuesto' => 'Propuesto',
+      final other => other,
+    };

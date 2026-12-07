@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
 import '../../core/auth/session.dart';
+import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
+
+/// Los textos fijos se escriben en español y se traducen al mostrarlos.
+/// Nunca pases una cadena con `${...}` a `_tr`: el diccionario no la encontraría.
+String _tr(String spanish) => ContigoLanguage.translate(spanish);
+
+/// Reconstruye la pantalla si cambia el idioma, también los textos compuestos.
+Widget _localized(Widget Function() build) => ValueListenableBuilder<String>(
+    valueListenable: ContigoLanguage.current, builder: (_, __, ___) => build());
 
 /// Pantalla 39: edición real de un dato extraído, confirmada por el servidor.
 class OcrFieldCorrectionPage extends StatefulWidget {
@@ -56,20 +65,20 @@ class _OcrFieldCorrectionPageState extends State<OcrFieldCorrectionPage> {
       value = box;
     } else if (fieldType == 'opcion') {
       if (option == null) {
-        setState(() => error = 'Selecciona una opción.');
+        setState(() => error = _tr('Selecciona una opción.'));
         return;
       }
       value = option;
     } else if (fieldType == 'numero') {
       value = num.tryParse(controller.text.trim());
       if (value == null) {
-        setState(() => error = 'Introduce un número válido.');
+        setState(() => error = _tr('Introduce un número válido.'));
         return;
       }
     } else {
       value = controller.text.trim();
       if (fieldType == 'fecha' && value.isEmpty) {
-        setState(() => error = 'Introduce la fecha del documento.');
+        setState(() => error = _tr('Introduce la fecha del documento.'));
         return;
       }
     }
@@ -90,7 +99,7 @@ class _OcrFieldCorrectionPageState extends State<OcrFieldCorrectionPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ContigoScaffold(
+  Widget build(BuildContext context) => _localized(() => ContigoScaffold(
         title: 'Corregir OCR',
         child: ListView(padding: const EdgeInsets.all(18), children: [
           const FamilyStepHeader(
@@ -102,28 +111,28 @@ class _OcrFieldCorrectionPageState extends State<OcrFieldCorrectionPage> {
           const SizedBox(height: 14),
           const ContigoPanel(
               color: ContigoColors.amarillo,
-              child: Text(
+              child: ContigoText(
                   'Verifica la información con el documento original antes de corregirla.')),
           const SizedBox(height: 16),
-          Text(widget.field['campo']?.toString() ?? 'Campo',
+          Text(widget.field['campo']?.toString() ?? _tr('Campo'),
               style:
                   const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           const SizedBox(height: 10),
           ContigoPanel(
               color: ContigoColors.rosa,
               child: Text(
-                  'Valor leído por OCR: ${widget.field['valorLeido'] ?? '(vacío)'}')),
+                  '${_tr('Valor leído por OCR')}: ${widget.field['valorLeido'] ?? _tr('(vacío)')}')),
           const SizedBox(height: 14),
           if (fieldType == 'casilla')
             SwitchListTile(
-              title: const Text('Casilla marcada'),
+              title: const ContigoText('Casilla marcada'),
               value: box,
               onChanged: saving ? null : (v) => setState(() => box = v),
             )
           else if (fieldType == 'opcion')
             DropdownButtonFormField<String>(
               initialValue: option,
-              decoration: const InputDecoration(labelText: 'Valor correcto'),
+              decoration: InputDecoration(labelText: _tr('Valor correcto')),
               items: options
                   .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                   .toList(),
@@ -139,9 +148,9 @@ class _OcrFieldCorrectionPageState extends State<OcrFieldCorrectionPage> {
                       decimal: true, signed: true)
                   : TextInputType.text,
               decoration: InputDecoration(
-                labelText: 'Valor corregido',
+                labelText: _tr('Valor corregido'),
                 helperText: fieldType == 'fecha'
-                    ? 'Respeta el formato de fecha que indica el documento.'
+                    ? _tr('Respeta el formato de fecha que indica el documento.')
                     : null,
               ),
             ),
@@ -154,13 +163,13 @@ class _OcrFieldCorrectionPageState extends State<OcrFieldCorrectionPage> {
           FilledButton.icon(
             onPressed: saving ? null : _save,
             icon: const Icon(Icons.check),
-            label: Text(saving ? 'Guardando…' : 'Guardar corrección'),
+            label: Text(saving ? _tr('Guardando…') : _tr('Guardar corrección')),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
             onPressed: saving ? null : () => Navigator.pop(context, false),
-            child: const Text('Volver a revisar'),
+            child: const ContigoText('Volver a revisar'),
           ),
         ]),
-      );
+      ));
 }
