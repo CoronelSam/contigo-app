@@ -18,6 +18,10 @@ async function obtener(req, res) {
   res.json(await paquetes.obtenerPaquete(req.usuario, id(req)));
 }
 
+async function listar(req, res) {
+  res.json(await paquetes.listarPaquetes(req.usuario, id(req)));
+}
+
 async function pagina(req, res) {
   res.json(await paquetes.pagina(req.usuario, id(req), req.validado.params.n));
 }
@@ -34,6 +38,14 @@ async function registrarEnvio(req, res) {
 
 async function registrarRespuesta(req, res) {
   res.status(201).json(await envios.registrarRespuesta(req.usuario, id(req), body(req)));
+}
+
+async function listarEnvios(req, res) {
+  res.json(await envios.listarEnvios(req.usuario, id(req)));
+}
+
+async function listarRespuestas(req, res) {
+  res.json(await envios.listarRespuestas(req.usuario, id(req)));
 }
 
 // --- Plantillas (administración)
@@ -53,10 +65,13 @@ async function cambiarPlantilla(req, res) {
 module.exports = {
   solicitar,
   obtener,
+  listar,
   pagina,
   enlace,
   registrarEnvio,
   registrarRespuesta,
+  listarEnvios,
+  listarRespuestas,
   listarPlantillas,
   registrarPlantilla,
   cambiarPlantilla,

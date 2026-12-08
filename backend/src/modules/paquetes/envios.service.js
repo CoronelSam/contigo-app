@@ -186,4 +186,40 @@ async function registrarRespuesta(usuario, solicitudId, cuerpo) {
   });
 }
 
-module.exports = { registrarEnvio, registrarRespuesta, ESTADO_DE_RESULTADO };
+/** Filas de `modelo` de la solicitud, de la más reciente a la más antigua, ya formateadas. */
+async function listar(usuario, solicitudId, modelo, formato) {
+  await obtenerSolicitudConAcceso(usuario, solicitudId);
+  const filas = await modelos()[modelo].findAll({
+    where: { solicitudId },
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'DESC'],
+    ],
+  });
+  const usuarioDe = await usuariosBreves(filas.map((f) => f.registradoPor));
+  return filas.map((f) => formato(f, usuarioDe));
+}
+
+/**
+ * Envíos a Shriners registrados para la solicitud, del más reciente al más antiguo.
+ * @param {{ id: string, rol: string }} usuario
+ * @param {string} solicitudId
+ */
+const listarEnvios = (usuario, solicitudId) =>
+  listar(usuario, solicitudId, 'Envio', formatearEnvio);
+
+/**
+ * Respuestas de Shriners registradas para la solicitud, de la más reciente a la más antigua.
+ * @param {{ id: string, rol: string }} usuario
+ * @param {string} solicitudId
+ */
+const listarRespuestas = (usuario, solicitudId) =>
+  listar(usuario, solicitudId, 'RespuestaShriners', formatearRespuesta);
+
+module.exports = {
+  registrarEnvio,
+  registrarRespuesta,
+  listarEnvios,
+  listarRespuestas,
+  ESTADO_DE_RESULTADO,
+};

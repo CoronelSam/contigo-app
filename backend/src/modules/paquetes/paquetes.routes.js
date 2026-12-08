@@ -5,6 +5,7 @@
 const { Router } = require('express');
 const { requiereAuth, requierePermiso } = require('../../core/auth');
 const { validar } = require('../../core/http/validar');
+const { z } = require('../../openapi/zod');
 const { registrarRuta } = require('../../openapi/registro');
 const { entrada, salida } = require('./paquetes.schemas');
 const c = require('./paquetes.controller');
@@ -35,6 +36,20 @@ registrarRuta({
   params: entrada.paramsId,
   respuestas: { 202: { descripcion: 'Paquete en cola', esquema: salida.paqueteEnCola } },
   errores: [409],
+});
+
+router.get('/solicitudes/:id/paquetes', ...con('paquete.generar'), params, c.listar);
+registrarRuta({
+  metodo: 'get',
+  ruta: '/solicitudes/:id/paquetes',
+  etiquetas: PAQUETE,
+  resumen: 'Paquetes de la solicitud',
+  descripcion:
+    'Todos los paquetes generados para la solicitud (borradores, finales, en cola y fallidos), ' +
+    'del más reciente al más antiguo, con el mismo formato que `GET /paquetes/{id}`. Lista vacía ' +
+    'si aún no hay ninguno.',
+  params: entrada.paramsId,
+  respuestas: { 200: { descripcion: 'Paquetes', esquema: z.array(salida.paqueteSalida) } },
 });
 
 router.get('/paquetes/:id', ...con('paquete.generar'), params, c.obtener);
@@ -114,6 +129,19 @@ registrarRuta({
   errores: [409],
 });
 
+router.get('/solicitudes/:id/envios', ...con('envio.registrar'), params, c.listarEnvios);
+registrarRuta({
+  metodo: 'get',
+  ruta: '/solicitudes/:id/envios',
+  etiquetas: ENVIO,
+  resumen: 'Envíos a Shriners de la solicitud',
+  descripcion:
+    'Envíos registrados, del más reciente al más antiguo. Hay más de uno si Shriners pidió ' +
+    'información adicional y el expediente se volvió a enviar. Lista vacía si no hay envíos.',
+  params: entrada.paramsId,
+  respuestas: { 200: { descripcion: 'Envíos', esquema: z.array(salida.envioSalida) } },
+});
+
 router.post(
   '/solicitudes/:id/respuestas',
   ...con('respuesta.registrar'),
@@ -136,6 +164,26 @@ registrarRuta({
     201: { descripcion: 'Respuesta registrada', esquema: salida.respuestaRegistrada },
   },
   errores: [409],
+});
+
+router.get(
+  '/solicitudes/:id/respuestas',
+  ...con('respuesta.registrar'),
+  params,
+  c.listarRespuestas,
+);
+registrarRuta({
+  metodo: 'get',
+  ruta: '/solicitudes/:id/respuestas',
+  etiquetas: ENVIO,
+  resumen: 'Respuestas de Shriners de la solicitud',
+  descripcion:
+    'Respuestas registradas, de la más reciente a la más antigua; `envioId` indica a qué envío ' +
+    'responden. Lista vacía si no hay respuestas.',
+  params: entrada.paramsId,
+  respuestas: {
+    200: { descripcion: 'Respuestas', esquema: z.array(salida.respuestaSalida) },
+  },
 });
 
 module.exports = router;

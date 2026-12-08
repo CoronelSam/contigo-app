@@ -215,6 +215,11 @@
     "ruta": "/solicitudes/:id/documentos"
   },
   {
+    "modulo": "paquetes",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/envios"
+  },
+  {
     "modulo": "ruta",
     "metodo": "GET",
     "ruta": "/solicitudes/:id/evaluaciones"
@@ -228,6 +233,16 @@
     "modulo": "comunicacion",
     "metodo": "GET",
     "ruta": "/solicitudes/:id/mensajes"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/paquetes"
+  },
+  {
+    "modulo": "paquetes",
+    "metodo": "GET",
+    "ruta": "/solicitudes/:id/respuestas"
   },
   {
     "modulo": "ruta",

@@ -280,6 +280,8 @@ module.exports = {
   salida: {
     paqueteSalida,
     paqueteEnCola,
+    envioSalida,
+    respuestaSalida,
     pagina,
     enlaceSalida,
     envioRegistrado: z

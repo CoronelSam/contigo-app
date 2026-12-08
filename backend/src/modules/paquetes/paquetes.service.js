@@ -142,6 +142,25 @@ async function obtenerPaquete(usuario, paqueteId) {
 }
 
 /**
+ * Paquetes de la solicitud, del más reciente al más antiguo (borradores, finales y fallidos).
+ * @param {{ id: string, rol: string }} usuario
+ * @param {string} solicitudId
+ */
+async function listarPaquetes(usuario, solicitudId) {
+  const { PaquetePdf } = modelos();
+  await obtenerSolicitudConAcceso(usuario, solicitudId);
+  const filas = await PaquetePdf.findAll({
+    where: { solicitudId },
+    order: [
+      ['createdAt', 'DESC'],
+      ['id', 'DESC'],
+    ],
+  });
+  const usuarioDe = await usuariosBreves(filas.flatMap((p) => [p.generadoPor, p.revisadoPor]));
+  return filas.map((p) => formatear(p, usuarioDe));
+}
+
+/**
  * URL firmada de un PDF con la página `n` del paquete. La página se extrae una vez y queda en
  * caché en el almacenamiento.
  */
@@ -223,4 +242,11 @@ async function enlace(usuario, paqueteId) {
   });
 }
 
-module.exports = { solicitarPaquete, obtenerPaquete, pagina, enlace, clavePagina };
+module.exports = {
+  solicitarPaquete,
+  obtenerPaquete,
+  listarPaquetes,
+  pagina,
+  enlace,
+  clavePagina,
+};
