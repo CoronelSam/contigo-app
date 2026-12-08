@@ -84,7 +84,7 @@ flutter run --dart-define-from-file=config/contigo.dev.json
 | `CONTIGO_TERMS_URL` y `CONTIGO_PRIVACY_URL` | Direcciones **HTTPS** de los términos y del aviso de privacidad que aprobó la organización |
 | `CONTIGO_TERMS_VERSION` | Versión de esos documentos, por ejemplo `2026-11`; el backend la guarda al registrar la cuenta |
 
-Sin las tres claves legales, la pantalla de registro queda deshabilitada a propósito (la app no registra la aceptación de documentos que no existen). Para la prueba conjunta, usa las páginas HTTPS que el equipo acuerde para ese fin y una versión que deje claro que es de prueba. Iniciar sesión con usuarios ya creados, como los `*.demo@vanguardia.test`, no necesita esas claves.
+Sin las tres claves legales, el registro usa los **términos y la política de privacidad de demostración** del MVP ([`legal_demo_documents.dart`](lib/features/access/legal_demo_documents.dart)): se leen dentro de la app, se marcan como no oficiales y el backend guarda la versión `demo-2026-12`. Al configurar las tres claves, la app usa los documentos oficiales. Para un build de producción que nunca debe usar la demostración, agrega `--dart-define=CONTIGO_LEGAL_DEMO=false`: sin documentos oficiales, el registro queda deshabilitado. Iniciar sesión con usuarios ya creados, como los `*.demo@vanguardia.test`, no necesita esas claves.
 
 ## 4. Flujos implementados
 

@@ -163,6 +163,8 @@ class ContigoLanguage {
         'Could not restore the secure session. Check the device storage settings and try again.',
     'Configura los documentos legales oficiales para habilitar el registro.':
         'Configure the official legal documents to enable registration.',
+    'Documentos de demostración: no son los términos oficiales.':
+        'Demo documents: these are not the official terms.',
     'No se pudo actualizar el resumen.': 'Could not update the summary.',
     'No se pudieron cargar tus solicitudes.': 'Could not load your requests.',
     'Todavía no tienes solicitudes con documentos. Crea una solicitud desde Inicio.':
