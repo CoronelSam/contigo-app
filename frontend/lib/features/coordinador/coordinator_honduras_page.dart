@@ -6,6 +6,7 @@ import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
 import 'honduras_rules.dart';
+import 'coordinator_errors.dart';
 
 // Ruta Honduras del coordinador (F4): derivar a un proveedor local, seguir las citas del caso,
 // registrar su resultado y reabrir la evaluación de ruta. Lenguaje claro, nunca un diagnóstico.
@@ -26,8 +27,8 @@ String? _text(dynamic value) {
 
 /// Mensaje claro y traducido para un error de la API.
 String hondurasErrorText(Object error) => error is ApiException
-    ? _t(HondurasRules.errorMessage(error.code, error.message))
-    : _t(error.toString());
+    ? _t(HondurasRules.errorMessage(error.code, mensajeDeError(error)))
+    : mensajeDeError(error);
 
 Future<List<Map<String, dynamic>>> _loadSpecialties(
   Session session,

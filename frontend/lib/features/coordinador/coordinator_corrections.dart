@@ -1,17 +1,15 @@
 import 'package:material_ui/material_ui.dart';
-import '../../core/api/api_client.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/step_header.dart';
 import 'coordinator_action_rules.dart';
+import 'coordinator_errors.dart';
 
 String _tr(String spanish) => ContigoLanguage.translate(spanish);
 
-String _errorText(Object error) => error is ApiException
-    ? _tr(coordinatorActionErrorText(error.code, error.message))
-    : _tr(error.toString());
+String _errorText(Object error) => mensajeDeError(error);
 
 Map<String, dynamic> _obj(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
