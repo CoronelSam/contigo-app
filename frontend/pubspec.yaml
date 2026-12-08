@@ -28,6 +28,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
@@ -37,3 +38,10 @@ flutter:
 
 dependency_overrides:
   shared_preferences_foundation: 2.5.4
+
+flutter_launcher_icons:
+  ios: true
+  android: false
+  image_path: "assets/imagenes/logoCONTIGO.png"
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"

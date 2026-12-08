@@ -2,6 +2,32 @@ import '../i18n/contigo_language.dart';
 import 'package:material_ui/material_ui.dart';
 import '../theme/contigo_theme.dart';
 
+/// Logo de CONTIGO sobre un círculo blanco, para que se lea igual sobre los
+/// fondos vino que sobre los claros. El dibujo ya trae su propio margen.
+class ContigoLogo extends StatelessWidget {
+  final double size;
+  const ContigoLogo({super.key, required this.size});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Logo de CONTIGO',
+        image: true,
+        child: ClipOval(
+          child: ColoredBox(
+            color: Colors.white,
+            child: Image.asset(
+              'assets/imagenes/logoCONTIGO.png',
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              cacheWidth:
+                  (size * MediaQuery.devicePixelRatioOf(context)).round(),
+            ),
+          ),
+        ),
+      );
+}
+
 class ContigoScaffold extends StatelessWidget {
   final String title;
   final Widget child;
@@ -18,7 +44,7 @@ class ContigoScaffold extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.favorite_rounded, color: Colors.white, size: 20),
+            const ContigoLogo(size: 30),
             const SizedBox(width: 8),
             Flexible(
                 child: Column(

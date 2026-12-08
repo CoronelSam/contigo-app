@@ -241,7 +241,7 @@ class _AccessScreenState extends State<AccessScreen> {
                     child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const _ContigoMark(size: 74, color: Colors.white),
+                          const ContigoLogo(size: 96),
                           const SizedBox(height: 8),
                           const FittedBox(
                               child: ContigoText('CONTIGO',
@@ -687,7 +687,7 @@ class ContigoBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Row(mainAxisSize: MainAxisSize.min, children: [
-        const _ContigoMark(size: 45, color: ContigoColors.vino),
+        const ContigoLogo(size: 48),
         const SizedBox(width: 8),
         Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -703,24 +703,6 @@ class ContigoBrand extends StatelessWidget {
                   style: TextStyle(fontSize: 13)),
             ]),
       ]);
-}
-
-class _ContigoMark extends StatelessWidget {
-  final double size;
-  final Color color;
-  const _ContigoMark({required this.size, required this.color});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: color, width: 2.5),
-        ),
-        child: Icon(Icons.family_restroom, color: color, size: size * .62),
-      );
 }
 
 class _AccessIllustration extends StatelessWidget {
