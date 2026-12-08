@@ -186,7 +186,7 @@ async function enviar(usuario, solicitudId, { cuerpo }, adjunto) {
  * @returns {Promise<{ marcados: number, noLeidos: number }>}
  */
 async function marcarLeidos(usuario, solicitudId, { hastaId }) {
-  const { sequelize, Mensaje } = modelos();
+  const { sequelize, Mensaje, Notificacion } = modelos();
   return sequelize.transaction(async (transaction) => {
     const solicitud = await casoDelChat(usuario, solicitudId, { transaction });
     const cursor = await mensajeDelCaso(solicitud.id, hastaId, 'hastaId', transaction);
@@ -207,6 +207,22 @@ async function marcarLeidos(usuario, solicitudId, { hastaId }) {
       where: { solicitudId: solicitud.id, leidoEn: null, ...otroLado },
       transaction,
     });
+    // Leída la conversación, sus avisos MENSAJE_NUEVO dejan de estar pendientes: cada mensaje
+    // crea uno y abrir uno solo dejaba los demás sin leer en la campana.
+    if (noLeidos === 0) {
+      await Notificacion.update(
+        { leidaEn: new Date() },
+        {
+          where: {
+            usuarioId: usuario.id,
+            solicitudId: solicitud.id,
+            tipo: 'MENSAJE_NUEVO',
+            leidaEn: null,
+          },
+          transaction,
+        },
+      );
+    }
     return { marcados, noLeidos };
   });
 }

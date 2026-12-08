@@ -81,6 +81,10 @@ const fila = z
     voluntarios: z.array(persona),
     coordinador: persona.nullable(),
     posibleDuplicado: z.boolean(),
+    mensajesNoLeidos: z
+      .number()
+      .int()
+      .openapi({ description: 'Mensajes de la familia que el equipo todavía no leyó' }),
   })
   .openapi('FilaTablero');
 

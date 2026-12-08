@@ -6,7 +6,7 @@
 const { Op } = require('sequelize');
 const { obtenerSolicitudConAcceso } = require('../../core/acceso');
 const { registrarAcceso } = require('../../core/auditoria');
-const { cambiarEstado } = require('../../core/estados');
+const { cambiarEstado, TRANSICIONES } = require('../../core/estados');
 const {
   ESTADOS_SOLICITUD: E,
   ETAPAS,
@@ -169,6 +169,12 @@ const INCLUIR_AUTOR = {
 /** Distancia máxima entre una entrada de la bitácora y su fila del historial (misma transacción). */
 const VENTANA_HISTORIAL_MS = 60 * 1000;
 
+/** Acción (`solicitud.enviar`, …) de un cambio de estado del historial. */
+function accionDeCambio(de, a) {
+  const transicion = TRANSICIONES.find((t) => t.a === a && t.de.includes(de));
+  return `solicitud.${transicion?.accion ?? 'cambio_estado'}`;
+}
+
 /** Estado anterior y nuevo si la entrada es un cambio de estado de la solicitud; si no, null. */
 function cambioDeEstado(entrada) {
   if (entrada.entidad !== 'solicitudes' || !entrada.despues?.estado) return null;
@@ -230,7 +236,7 @@ async function notasDelHistorial(solicitudId, entradas) {
  * @param {{ page: number, limit: number, incluirAccesos?: boolean }} filtros
  */
 async function bitacora(usuario, solicitudId, { page, limit, incluirAccesos }) {
-  const { Bitacora, RegistroAcceso } = modelos();
+  const { Bitacora, HistorialEstado, RegistroAcceso, Usuario, sequelize } = modelos();
   const solicitud = await obtenerSolicitudConAcceso(usuario, solicitudId);
   const pagina = { limit, offset: (page - 1) * limit };
   const orden = [
@@ -238,16 +244,74 @@ async function bitacora(usuario, solicitudId, { page, limit, incluirAccesos }) {
     ['id', 'ASC'],
   ];
 
-  const cambios = await Bitacora.findAndCountAll({
-    where: { solicitudId: solicitud.id },
-    include: [{ association: 'usuario', ...INCLUIR_AUTOR }],
-    order: orden,
-    ...pagina,
+  // Página de eventos: la bitácora y, para no perder la trazabilidad de los casos anteriores a
+  // que cada cambio de estado se escribiera también en la bitácora, las filas de
+  // `historial_estados` sin su entrada en la bitácora (misma transición, dentro de la ventana).
+  const tipo = { type: sequelize.QueryTypes.SELECT };
+  const replacements = { solicitudId: solicitud.id, ventana: VENTANA_HISTORIAL_MS / 1000 };
+  const eventos = `
+    FROM (
+      SELECT b.id, 'bitacora' AS origen, b.created_at
+        FROM bitacora b
+       WHERE b.solicitud_id = :solicitudId
+      UNION ALL
+      SELECT h.id, 'historial' AS origen, h.created_at
+        FROM historial_estados h
+       WHERE h.solicitud_id = :solicitudId
+         AND NOT EXISTS (
+           SELECT 1 FROM bitacora b
+            WHERE b.solicitud_id = h.solicitud_id
+              AND b.entidad = 'solicitudes'
+              AND b.despues->>'estado' = h.estado_nuevo
+              AND b.created_at BETWEEN h.created_at - make_interval(secs => :ventana)
+                                   AND h.created_at + make_interval(secs => :ventana))
+    ) e`;
+  const [filas, [{ total }]] = await Promise.all([
+    sequelize.query(
+      `SELECT e.id, e.origen ${eventos} ORDER BY e.created_at DESC, e.id ASC LIMIT :limit OFFSET :offset`,
+      { ...tipo, replacements: { ...replacements, ...pagina } },
+    ),
+    sequelize.query(`SELECT count(*)::int AS total ${eventos}`, { ...tipo, replacements }),
+  ]);
+  const idsDe = (origen) => filas.filter((f) => f.origen === origen).map((f) => f.id);
+  const [entradas, antiguos] = await Promise.all([
+    Bitacora.findAll({
+      where: { id: idsDe('bitacora') },
+      include: [{ association: 'usuario', ...INCLUIR_AUTOR }],
+    }),
+    HistorialEstado.findAll({ where: { id: idsDe('historial') } }),
+  ]);
+  const autoresAntiguos = await Usuario.findAll({
+    where: { id: [...new Set(antiguos.map((h) => h.usuarioId).filter(Boolean))] },
+    ...INCLUIR_AUTOR,
   });
+  const autorPorId = new Map(autoresAntiguos.map((u) => [u.id, u]));
+  const entradaPorId = new Map(entradas.map((b) => [b.id, b]));
+  const antiguoPorId = new Map(antiguos.map((h) => [h.id, h]));
+
   const idioma = idiomaDe(usuario);
-  const notas = await notasDelHistorial(solicitud.id, cambios.rows);
+  const notas = await notasDelHistorial(solicitud.id, entradas);
   const respuesta = {
-    datos: cambios.rows.map((b) => {
+    datos: filas.map(({ id, origen }) => {
+      if (origen === 'historial') {
+        const h = antiguoPorId.get(id);
+        const accion = accionDeCambio(h.estadoAnterior, h.estadoNuevo);
+        return {
+          id: h.id,
+          accion,
+          descripcion: describir(accion, idioma),
+          entidad: 'solicitudes',
+          entidadId: solicitud.id,
+          antes: h.estadoAnterior ? { estado: h.estadoAnterior } : null,
+          despues: { estado: h.estadoNuevo },
+          estadoAnterior: h.estadoAnterior ?? null,
+          estadoNuevo: h.estadoNuevo,
+          nota: h.nota ?? null,
+          autor: autorDe(autorPorId.get(h.usuarioId)),
+          fecha: iso(h.createdAt),
+        };
+      }
+      const b = entradaPorId.get(id);
       const cambio = cambioDeEstado(b);
       return {
         id: b.id,
@@ -264,7 +328,7 @@ async function bitacora(usuario, solicitudId, { page, limit, incluirAccesos }) {
         fecha: iso(b.createdAt),
       };
     }),
-    paginacion: { page, limit, total: cambios.count },
+    paginacion: { page, limit, total },
   };
 
   if (incluirAccesos) {

@@ -276,6 +276,26 @@ describe('POST /solicitudes/:id/mensajes/leidos', () => {
   });
 });
 
+describe('avisos de la conversación al leerla', () => {
+  test('leer todos los mensajes marca todos los MENSAJE_NUEVO del caso; con pendientes, no', async () => {
+    await escribir(tf, { cuerpo: 'Primer mensaje ficticio' }).expect(201);
+    const segundo = await escribir(tf, { cuerpo: 'Segundo mensaje ficticio' }).expect(201);
+    const pendientes = () =>
+      db.Notificacion.count({
+        where: { usuarioId: coord.id, tipo: 'MENSAJE_NUEVO', leidaEn: null },
+      });
+    expect(await pendientes()).toBe(2);
+
+    // Solo hasta el primero: queda un mensaje sin leer, los avisos siguen pendientes.
+    const primero = (await leer(tc).expect(200)).body.datos.at(-1);
+    expect((await marcar(tc, primero.id).expect(200)).body.noLeidos).toBe(1);
+    expect(await pendientes()).toBe(2);
+
+    expect((await marcar(tc, segundo.body.id).expect(200)).body.noLeidos).toBe(0);
+    expect(await pendientes()).toBe(0);
+  });
+});
+
 describe('acceso al chat', () => {
   test('familia ajena → 404; voluntario y administrador → 403; sin token → 401', async () => {
     const mensaje = await f.crearMensaje({ solicitud, autor: coord });

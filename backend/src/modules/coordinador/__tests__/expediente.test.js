@@ -213,6 +213,27 @@ describe('GET /solicitudes/:id/bitacora', () => {
     expect(en.body.paginacion).toEqual({ page: 1, limit: 2, total: 5 });
   });
 
+  test('casos anteriores: los cambios de estado solo en historial_estados también aparecen', async () => {
+    const s = await f.crearSolicitud({ paciente: familia.paciente, estado: 'EN_REVISION' });
+    await db.HistorialEstado.create({
+      solicitudId: s.id,
+      estadoAnterior: 'CAPTURA',
+      estadoNuevo: 'EN_REVISION',
+      usuarioId: familia.usuario.id,
+      nota: 'Envío sin entrada en la bitácora (ficticio)',
+    });
+    const res = await get(`/solicitudes/${s.id}/bitacora`).expect(200);
+    expect(res.body.paginacion.total).toBe(1);
+    expect(res.body.datos[0]).toMatchObject({
+      accion: 'solicitud.enviar',
+      descripcion: 'Solicitud enviada a revisión',
+      estadoAnterior: 'CAPTURA',
+      estadoNuevo: 'EN_REVISION',
+      nota: 'Envío sin entrada en la bitácora (ficticio)',
+      autor: expect.objectContaining({ id: familia.usuario.id, rol: 'familia' }),
+    });
+  });
+
   test('toda transición de estado tiene descripción en es y en', () => {
     for (const t of TRANSICIONES) {
       const d = DESCRIPCIONES[`solicitud.${t.accion}`];

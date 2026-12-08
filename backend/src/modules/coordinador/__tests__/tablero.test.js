@@ -161,6 +161,12 @@ describe('GET /solicitudes (tablero)', () => {
     });
     await f.crearAsignacion({ solicitud: s, voluntario });
     await f.crearAsignacion({ solicitud: s, activa: false });
+    // Dos de la familia sin leer, uno ya leído y uno del equipo: cuentan 2.
+    await f.crearMensaje({ solicitud: s, autor: familia.usuario });
+    await f.crearMensaje({ solicitud: s, autor: familia.usuario });
+    const leido = await f.crearMensaje({ solicitud: s, autor: familia.usuario });
+    await leido.update({ leidoEn: new Date() });
+    await f.crearMensaje({ solicitud: s, autor: coordinador });
 
     const [fila] = (await get('/solicitudes').expect(200)).body.datos;
     expect(fila).toMatchObject({
@@ -179,6 +185,7 @@ describe('GET /solicitudes (tablero)', () => {
       voluntarios: [{ id: voluntario.id, nombre: 'Voluntaria Uno' }],
       coordinador: { id: coordinador.id, nombre: 'Coordinación Prueba' },
       posibleDuplicado: true,
+      mensajesNoLeidos: 2,
     });
   });
 

@@ -2,7 +2,11 @@
 
 // Inicio (42), actividad reciente y tablero (43) del coordinador.
 
-const { ESTADOS_SOLICITUD: E, LISTA_ESTADOS_SOLICITUD } = require('../../core/estados/constantes');
+const {
+  ESTADOS_SOLICITUD: E,
+  LISTA_ESTADOS_SOLICITUD,
+  ROLES,
+} = require('../../core/estados/constantes');
 const { TRANSICIONES } = require('../../core/estados');
 const {
   iso,
@@ -239,7 +243,7 @@ async function tablero(usuario, filtros) {
   ]);
 
   const ids = filas.map((f) => f.id);
-  const [asignaciones, coordinadores] = await Promise.all([
+  const [asignaciones, coordinadores, noLeidos] = await Promise.all([
     ids.length
       ? Asignacion.findAll({
           where: { solicitudId: ids, activa: true },
@@ -251,7 +255,20 @@ async function tablero(usuario, filtros) {
       where: { id: [...new Set(filas.map((f) => f.coordinador_id).filter(Boolean))] },
       attributes: ['id', 'nombres', 'apellidos'],
     }),
+    // Mensajes de la familia sin leer por caso, para marcar el caso en el tablero.
+    ids.length
+      ? sequelize.query(
+          `SELECT m.solicitud_id, count(*)::int AS n
+             FROM mensajes m
+             JOIN usuarios u ON u.id = m.autor_id
+             JOIN roles r ON r.id = u.rol_id
+            WHERE m.solicitud_id IN (:ids) AND m.leido_en IS NULL AND r.codigo = :familia
+            GROUP BY m.solicitud_id`,
+          { ...tipo, replacements: { ids, familia: ROLES.FAMILIA } },
+        )
+      : [],
   ]);
+  const noLeidosPorCaso = new Map(noLeidos.map((f) => [f.solicitud_id, f.n]));
   const coordinadorPorId = new Map(coordinadores.map((c) => [c.id, c]));
 
   return {
@@ -280,6 +297,7 @@ async function tablero(usuario, filtros) {
           ? { id: coordinador.id, nombre: nombrePersona(coordinador) }
           : null,
         posibleDuplicado: f.posible_duplicado,
+        mensajesNoLeidos: noLeidosPorCaso.get(f.id) ?? 0,
       };
     }),
     paginacion: { page, limit, total },
