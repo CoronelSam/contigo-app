@@ -41,6 +41,8 @@ describe('GET /coordinador/resumen y /actividad', () => {
     await caso('EN_EVALUACION');
     await caso('DERIVADA_HN', { rutaDecidida: 'HONDURAS' });
     await caso('CAPTURA');
+    await caso('PAQUETE_EXTERIOR', { rutaDecidida: 'MEXICO' });
+    await caso('BORRADOR'); // no se cuenta: todavía no llega al equipo
 
     // Un cambio de estado real (historial y bitácora a la vez) y 3 acciones más en la bitácora.
     const familia = await f.crearFamilia();
@@ -74,6 +76,8 @@ describe('GET /coordinador/resumen y /actividad', () => {
       INFO_ADICIONAL: 1,
       EN_EVALUACION: 1,
       DERIVADA_HN: 1,
+      CAPTURA: 1,
+      PAQUETE_EXTERIOR: 1,
     });
     // El envío sale una sola vez (del historial, con sus estados y la nota).
     expect(res.body.actividad).toEqual([

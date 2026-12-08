@@ -23,7 +23,8 @@ registrarRuta({
   resumen: 'Inicio del coordinador',
   descripcion:
     'Contadores de casos en EN_REVISION, COMPLETA, ENVIADA, INFO_ADICIONAL, EN_EVALUACION y ' +
-    'DERIVADA_HN, y las 10 actividades más recientes (42).',
+    'DERIVADA_HN (trabajo del equipo) y en CAPTURA y PAQUETE_EXTERIOR (en preparación por la ' +
+    'familia, para mostrarlos aparte), y las 10 actividades más recientes (42).',
   respuestas: { 200: { descripcion: 'Resumen', esquema: salida.resumen } },
 });
 

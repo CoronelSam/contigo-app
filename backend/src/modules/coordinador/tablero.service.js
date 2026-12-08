@@ -19,7 +19,11 @@ const { formatearCodigo } = require('../solicitudes/codigo');
 
 const modelos = () => require('../../models');
 
-/** Estados que cuenta el inicio (42); los 2 últimos los pide el DR para la ruta Honduras. */
+/**
+ * Estados que cuenta el inicio (42). EN_EVALUACION y DERIVADA_HN los pide el DR para la ruta
+ * Honduras. CAPTURA y PAQUETE_EXTERIOR son casos en preparación por la familia: el coordinador no
+ * tiene que actuar, pero los ve para saber cuántos esperan a la familia.
+ */
 const ESTADOS_RESUMEN = Object.freeze([
   E.EN_REVISION,
   E.COMPLETA,
@@ -27,6 +31,8 @@ const ESTADOS_RESUMEN = Object.freeze([
   E.INFO_ADICIONAL,
   E.EN_EVALUACION,
   E.DERIVADA_HN,
+  E.CAPTURA,
+  E.PAQUETE_EXTERIOR,
 ]);
 
 /**

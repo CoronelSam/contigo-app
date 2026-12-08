@@ -111,6 +111,12 @@ const resumen = z
       INFO_ADICIONAL: z.number().int(),
       EN_EVALUACION: z.number().int(),
       DERIVADA_HN: z.number().int(),
+      CAPTURA: z.number().int().openapi({
+        description: 'En preparación por la familia: todavía no llega a revisión',
+      }),
+      PAQUETE_EXTERIOR: z.number().int().openapi({
+        description: 'En preparación por la familia: documentos del paquete al exterior',
+      }),
     }),
     actividad: z.array(evento),
   })
