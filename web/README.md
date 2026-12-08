@@ -5,7 +5,7 @@ Sitio público informativo construido con **Vue 3 + Vite + Vue Router + Tailwind
 ## Requisitos
 
 - Node.js **20.19+ o 22+** (recomendado Node 22 LTS).
-- npm y acceso a `registry.npmjs.org`.
+- pnpm y acceso a `registry.npmjs.org`.
 
 ## Instalar y ejecutar
 
@@ -13,16 +13,16 @@ Desde la raíz del repositorio:
 
 ```bash
 cd web
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Abrir `http://localhost:5173` (Vite puede mostrar otro puerto si está ocupado).
 
 ```bash
-npm run build     # producción: genera dist/
-npm run preview   # vista previa local de dist/
-npm test          # comprobaciones de estructura, sin navegador
+pnpm build       # producción: genera dist/
+pnpm preview     # vista previa local de dist/
+pnpm test        # comprobaciones de estructura, sin navegador
 ```
 
 **Nota sobre el despliegue:** el alojamiento debe devolver `index.html` para rutas desconocidas (historial de Vue Router), excepto archivos estáticos. Ejemplo Netlify: `/* /index.html 200`. En Vercel se puede usar una regla equivalente en la configuración del hosting.
@@ -46,7 +46,7 @@ Para habilitarlo:
 
 1. Copiar `.env.example` a `.env`.
 2. Configurar `VITE_CONTACT_EMAIL=correo-verificado@dominio-institucional...` (no publicar contactos ficticios).
-3. Reiniciar `npm run dev`.
+3. Reiniciar `pnpm dev`.
 
 Si no hay correo validado, el botón queda deshabilitado y se presenta una explicación clara. Los enlaces a redes sociales se muestran **solo si** se configuran `VITE_SOCIAL_INSTAGRAM`, `VITE_SOCIAL_FACEBOOK` o `VITE_SOCIAL_LINKEDIN` como URL HTTPS válida. Variables `VITE_` son **públicas y visibles en el bundle**, por lo tanto nunca contienen secretos ni tokens.
 
