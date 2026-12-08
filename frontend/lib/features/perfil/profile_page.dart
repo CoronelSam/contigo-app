@@ -1,4 +1,5 @@
 import '../../core/i18n/contigo_language.dart';
+import '../../core/i18n/followup_labels.dart' show familyPhoneLabel;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../core/auth/session.dart';
@@ -423,7 +424,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                               color: ContigoColors.vino),
                                           const SizedBox(width: 5),
                                           ContigoText(
-                                              '${user['telefono'] ?? ''}',
+                                              familyPhoneLabel(user['telefono']),
                                               style: const TextStyle(
                                                   fontSize: 12)),
                                         ]),
@@ -462,6 +463,26 @@ class _ProfilePageState extends State<ProfilePage> {
                                 _verifyEmail),
                           _profileOption('Cerrar sesión', Icons.logout_rounded,
                               const Color(0xFFFFE8E7), () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                title: const ContigoText('¿Cerrar sesión?'),
+                                content: const ContigoText(
+                                    'Tendrás que volver a iniciar sesión para consultar tus solicitudes.'),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, false),
+                                      child: const ContigoText('Cancelar')),
+                                  TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext, true),
+                                      child:
+                                          const ContigoText('Cerrar sesión')),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true) return;
                             await widget.session.signOut();
                             if (context.mounted) Navigator.maybePop(context);
                           }, logout: true),

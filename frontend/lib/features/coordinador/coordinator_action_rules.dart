@@ -16,6 +16,7 @@ const coordinatorCorrectionStates = {
 const coordinatorFinalStates = {'ACEPTADA', 'ATENDIDA_HN'};
 
 /// Etiquetas en lenguaje claro del estado del caso, para el coordinador.
+/// En femenino: el estado es de la solicitud.
 const coordinatorCaseStateLabels = <String, String>{
   'BORRADOR': 'Borrador',
   'CAPTURA': 'Captura',
@@ -23,12 +24,21 @@ const coordinatorCaseStateLabels = <String, String>{
   'INFO_ADICIONAL': 'Información adicional',
   'EN_EVALUACION': 'En evaluación',
   'PAQUETE_EXTERIOR': 'Paquete al exterior',
-  'COMPLETA': 'Completo',
-  'ENVIADA': 'Enviado',
-  'ACEPTADA': 'Aceptado',
-  'DENEGADA': 'Denegado',
-  'DERIVADA_HN': 'Derivado a Honduras',
-  'ATENDIDA_HN': 'Atendido en Honduras',
+  'COMPLETA': 'Completa',
+  'ENVIADA': 'Enviada',
+  'ACEPTADA': 'Aceptada',
+  'DENEGADA': 'Denegada',
+  'DERIVADA_HN': 'Derivada a Honduras',
+  'ATENDIDA_HN': 'Atendida en Honduras',
+};
+
+/// Por qué no se puede registrar la decisión de destino en [state] (A9).
+String coordinatorDestinationBlockedReason(String? state) => switch (state) {
+  'BORRADOR' || 'CAPTURA' || 'INFO_ADICIONAL' =>
+    'La familia todavía está completando la solicitud. El destino se decide cuando el expediente pasa a evaluación.',
+  'EN_REVISION' =>
+    'Primero confirma el expediente completo. El destino se decide cuando el expediente pasa a evaluación.',
+  _ => 'El destino ya no se puede modificar en este estado.',
 };
 
 /// Etiqueta del estado; si el backend agrega uno nuevo, se muestra su código.

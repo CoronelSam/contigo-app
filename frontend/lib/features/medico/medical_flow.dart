@@ -1681,7 +1681,7 @@ class _MedicalSummaryPageState extends State<MedicalSummaryPage> {
                     color: ContigoColors.amarillo,
                     child: Text(
                       '${_tr('Requisitos pendientes')}: ${missing.length}. '
-                      '${_tr(familyPendingSubmitNote)}',
+                      '${_tr(familyPendingNote(blocked: professionalBlocksSubmission(data)))}',
                     ),
                   ),
                   const SizedBox(height: 6),

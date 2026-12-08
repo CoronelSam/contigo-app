@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
+import '../../core/i18n/followup_labels.dart' show familyPhoneLabel;
 import '../../core/theme/contigo_theme.dart';
 import '../../core/widgets/ui.dart';
 import '../familia/widgets/family_prototype_shell.dart';
@@ -256,7 +257,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
     final name = '${guardian['nombres'] ?? ''} ${guardian['apellidos'] ?? ''}'
         .trim();
     final contact = [
-      guardian['telefono']?.toString(),
+      guardian['telefono'] == null ? null : familyPhoneLabel(guardian['telefono']),
       guardian['correo']?.toString(),
     ].where((v) => v != null && v.isNotEmpty).join(' · ');
     return Card(

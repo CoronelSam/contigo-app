@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'coordinator_display.dart' show coordinatorDay;
 import '../../core/api/api_client.dart';
 import '../../core/auth/session.dart';
 import '../../core/i18n/contigo_language.dart';
@@ -64,8 +65,11 @@ Future<bool> _confirm(
   return yes == true;
 }
 
-String _when(String date, String? hour) =>
-    hour == null ? date : '$date · $hour';
+/// Fecha (`YYYY-MM-DD`) y hora de la cita en el formato de la app.
+String _when(String date, String? hour) {
+  final day = coordinatorDay(date);
+  return hour == null ? day : '$day · $hour';
+}
 
 String _providerDetails(Map<String, dynamic> provider) {
   final contact = _map(provider['contacto']);
@@ -864,7 +868,7 @@ class _CoordinatorHondurasReferralPageState
             label: Text(
               date == null
                   ? _t('Elegir la fecha de la cita')
-                  : '${_t('Fecha de la cita')}: ${HondurasRules.isoDate(date!)}',
+                  : '${_t('Fecha de la cita')}: ${coordinatorDay(HondurasRules.isoDate(date!))}',
             ),
           ),
           const SizedBox(height: 8),
@@ -1104,7 +1108,7 @@ class _CoordinatorHondurasAppointmentPageState
             onPressed: busy ? null : _pickDate,
             icon: const Icon(Icons.event),
             label: Text(
-              '${_t('Fecha de la cita')}: ${HondurasRules.isoDate(date)}',
+              '${_t('Fecha de la cita')}: ${coordinatorDay(HondurasRules.isoDate(date))}',
             ),
           ),
           const SizedBox(height: 8),

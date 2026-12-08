@@ -181,4 +181,7 @@ const Map<String, String> familiaEnglish = {
       'You are about to change how you complete your request. Review your progress before continuing.',
   'Sí, cambiar': 'Yes, change',
   'Actual': 'Current',
+  '¿Cerrar sesión?': 'Sign out?',
+  'Tendrás que volver a iniciar sesión para consultar tus solicitudes.':
+      'You will need to sign in again to check your requests.',
 };

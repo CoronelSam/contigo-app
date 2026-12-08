@@ -438,8 +438,8 @@ class _FamilyCommunicationsPageState extends State<FamilyCommunicationsPage> {
       await widget.session.api
           .post('/solicitudes/${widget.requestId}/mensajes', {'cuerpo': body});
       if (mounted) _message.clear();
+      // El mensaje aparece en la conversación; un aviso tapaba el campo de texto.
       await _load();
-      if (mounted) showMessage(context, 'Mensaje enviado');
     } catch (e) {
       if (mounted) showMessage(context, '${_tr('No se envió el mensaje')}: $e');
     } finally {
@@ -791,7 +791,7 @@ class CaseAppointmentsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final appointments = steps.where((p) => p['cita'] is Map).toList();
     return _localized(() => FamilyPrototypeShell(
-        title: 'Citas',
+        title: 'Citas y observaciones',
         child: ListView(padding: const EdgeInsets.all(18), children: [
           const FamilyStepHeader(
               screen: 30,
@@ -1029,6 +1029,7 @@ class _FamilyNotificationsPageState extends State<FamilyNotificationsPage> {
                       label: ContigoText(option.$2),
                       selected: _filter == option.$1,
                       selectedColor: ContigoColors.vino,
+                      checkmarkColor: Colors.white,
                       labelStyle: TextStyle(
                           color: _filter == option.$1
                               ? Colors.white
@@ -1418,7 +1419,7 @@ class _FamilyDocumentCorrectionPageState
                     const SizedBox(height: 12),
                     if (corrections.isEmpty)
                       const ContigoPanel(
-                          color: ContigoColors.verde,
+                          color: ContigoColors.verdeClaro,
                           child: ContigoText(
                               'No tienes documentos con nuevas capturas pendientes.')),
                     for (final requirement in corrections)

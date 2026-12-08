@@ -5,6 +5,15 @@ import 'contigo_language.dart';
 const familyPendingSubmitNote =
     'Puedes enviar tu solicitud con pendientes; el equipo podrá pedirte la información que falte.';
 
+/// Cuando falta el profesional de salud el envío está bloqueado: el aviso
+/// debe nombrar ese requisito en lugar de decir que se puede enviar.
+const familyBlockedSubmitNote =
+    'Falta el profesional de salud para poder enviar. Los demás pendientes puedes completarlos después; el equipo podrá pedirte la información que falte.';
+
+/// Aviso de pendientes del resumen según si el envío está bloqueado.
+String familyPendingNote({required bool blocked}) =>
+    blocked ? familyBlockedSubmitNote : familyPendingSubmitNote;
+
 /// Nombre visible de un requisito pendiente (`faltantes` del backend). Los
 /// códigos del backend nunca deben mostrarse literalmente a las familias.
 /// Lo usan el resumen médico, el resumen del expediente y el detalle del caso.

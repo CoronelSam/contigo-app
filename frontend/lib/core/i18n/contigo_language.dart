@@ -15,8 +15,13 @@ class ContigoLanguage {
   ContigoLanguage._();
   static final ValueNotifier<String> current = ValueNotifier<String>('es');
 
+  /// Si la persona ya eligió idioma en este dispositivo. Tras cerrar sesión
+  /// no se vuelve a preguntar; se puede cambiar volviendo desde el login.
+  static bool chosen = false;
+
   static Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
+    chosen = prefs.containsKey('idioma');
     current.value = prefs.getString('idioma') == 'en' ? 'en' : 'es';
   }
 
@@ -24,6 +29,7 @@ class ContigoLanguage {
     final normalized = value == 'en' ? 'en' : 'es';
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('idioma', normalized);
+    chosen = true;
     current.value = normalized;
   }
 

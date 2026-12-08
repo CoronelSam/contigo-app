@@ -26,6 +26,21 @@ class CoordinatorRules {
       bundle['revision'] is Map &&
       (bundle['paquete'] == 'MEXICO' || bundle['paquete'] == 'INTERNACIONAL');
 
+  /// La decisión de destino solo se registra con la solicitud en
+  /// EN_EVALUACION (`evaluaciones.service.js`).
+  static bool canDecideRoute(String? state) => state == 'EN_EVALUACION';
+
+  /// Estados en los que el backend acepta generar un paquete
+  /// (`paquetes.service.js`): borrador en PAQUETE_EXTERIOR, COMPLETA o
+  /// EN_REVISION en etapa de paquete; el final solo en COMPLETA.
+  static bool canGeneratePackage(String? state, String? stage) =>
+      state == 'PAQUETE_EXTERIOR' ||
+      state == 'COMPLETA' ||
+      (state == 'EN_REVISION' && stage == 'paquete');
+
+  /// La respuesta de Shriners solo se registra con la solicitud en ENVIADA.
+  static bool canRegisterResponse(String? state) => state == 'ENVIADA';
+
   static bool isFinalState(String state) =>
       state == 'ACEPTADA' || state == 'DENEGADA' || state == 'ATENDIDA_HN';
 

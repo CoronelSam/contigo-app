@@ -9,6 +9,8 @@ abstract final class ContigoColors {
   static const amarillo = Color(0xFFFFF2DE);
   static const lila = Color(0xFFF1EBFC);
   static const verde = Color(0xFF21845B);
+  /// Fondo verde suave para paneles con texto oscuro (contraste AA).
+  static const verdeClaro = Color(0xFFE3F3EA);
 }
 
 ThemeData createContigoTheme() {

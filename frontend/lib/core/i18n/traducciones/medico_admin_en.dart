@@ -340,5 +340,7 @@ const Map<String, String> medicoAdminEnglish = {
   'No hay requisitos pendientes.': 'There are no pending requirements.',
   'Puedes enviar tu solicitud con pendientes; el equipo podrá pedirte la información que falte.':
       'You can send your request with pending items; the team may ask you for the missing information.',
+  'Falta el profesional de salud para poder enviar. Los demás pendientes puedes completarlos después; el equipo podrá pedirte la información que falte.':
+      'The healthcare professional is required before sending. You can complete the other pending items later; the team may ask you for the missing information.',
   'Salir y continuar después': 'Exit and continue later',
 };

@@ -8,12 +8,39 @@ const Map<String, String> coordinadorAccionesEnglish = {
   'Información adicional': 'Additional information',
   'En evaluación': 'In evaluation',
   'Paquete al exterior': 'Package for abroad',
-  'Completo': 'Complete',
-  'Enviado': 'Sent',
+  // En femenino: el estado es de la solicitud.
+  'Completa': 'Complete',
+  'Enviada': 'Sent',
+  'Aceptada': 'Accepted',
   'Aceptado': 'Accepted',
-  'Denegado': 'Declined',
-  'Derivado a Honduras': 'Referred in Honduras',
-  'Atendido en Honduras': 'Seen in Honduras',
+  'Denegada': 'Declined',
+  'Derivada a Honduras': 'Referred in Honduras',
+  'Atendida en Honduras': 'Seen in Honduras',
+  'Pendiente de validación': 'Pending validation',
+  'Primero confirma el expediente completo. El destino se decide cuando el expediente pasa a evaluación.':
+      'First confirm the complete case file. The destination is decided once the case moves to evaluation.',
+  'La familia todavía está completando la solicitud. El destino se decide cuando el expediente pasa a evaluación.':
+      'The family is still completing the request. The destination is decided once the case moves to evaluation.',
+  'El destino ya no se puede modificar en este estado.':
+      'The destination can no longer be changed in this status.',
+  'CONTIGO no envía automáticamente documentos a Shriners. Esta pantalla registra un envío que ya ocurrió.':
+      'CONTIGO does not send documents to Shriners automatically. This screen records a shipment that already happened.',
+  'La respuesta de Shriners se registra cuando la solicitud está enviada.':
+      'The Shriners response is recorded once the request has been sent.',
+  'La revisión del PDF es obligatoria antes del envío. CONTIGO genera el archivo y lo comparte mediante enlaces temporales.':
+      'Reviewing the PDF is required before sending. CONTIGO generates the file and shares it through temporary links.',
+  'N.º de guía': 'Tracking number',
+  'Ordenados por tiempo en el estado actual: primero los que llevan más tiempo esperando.':
+      'Sorted by time in the current status: those waiting the longest come first.',
+  'Selecciona el resultado de la respuesta.': 'Select the response result.',
+  'Selecciona un resultado': 'Select a result',
+  'caso': 'case',
+  'Envíos registrados': 'Recorded shipments',
+  'Respuestas de Shriners': 'Shriners responses',
+  'Imagen': 'Image',
+  'Archivo': 'File',
+  'Documento PDF': 'PDF document',
+  'No se pudo abrir el archivo': 'The file could not be opened',
   'Sin estado': 'No status',
   'Estado del caso': 'Case status',
   'Caso': 'Case',

@@ -1238,7 +1238,7 @@ class _VolunteerReviewConfirmationPageState
             icon: Icons.verified_outlined),
         const SizedBox(height: 16),
         ContigoPanel(
-            color: confirmed ? ContigoColors.verde : ContigoColors.rosa,
+            color: confirmed ? ContigoColors.verdeClaro : ContigoColors.rosa,
             child: Column(children: [
               Icon(
                   confirmed

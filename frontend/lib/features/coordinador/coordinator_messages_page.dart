@@ -179,15 +179,21 @@ class _CoordinatorMessagesPageState extends State<CoordinatorMessagesPage> {
     builder: (_, __, ___) => ContigoScaffold(
       title: 'Mensajes',
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Mismo estilo que los encabezados de las demás pantallas.
                 Text(
                   _tr('Mensajes con la familia'),
-                  style: Theme.of(context).textTheme.titleLarge,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: ContigoColors.vinoOscuro,
+                  ),
                 ),
                 Text(
                   '${_tr('Caso')}: ${widget.caseCode.isNotEmpty ? widget.caseCode : widget.requestId}',

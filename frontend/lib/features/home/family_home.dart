@@ -148,6 +148,10 @@ class _FamilyHomeState extends State<FamilyHome> {
                                 ]),
                           ]),
                     ))),
+            Positioned(
+                top: 6 + MediaQuery.paddingOf(context).top,
+                right: 8,
+                child: _notificationBell()),
           ]),
         ),
         Expanded(
@@ -221,6 +225,64 @@ class _FamilyHomeState extends State<FamilyHome> {
     );
   }
 
+  /// Campana con el contador de `notificacionesNoLeidas` de `/me/resumen`.
+  Widget _notificationBell() => FutureBuilder<dynamic>(
+        future: _homeSummary,
+        builder: (context, snapshot) {
+          final data = snapshot.data;
+          final unread = data is Map
+              ? (data['notificacionesNoLeidas'] as num?)?.toInt() ?? 0
+              : 0;
+          return Semantics(
+            button: true,
+            label: unread > 0
+                ? '${ContigoLanguage.translate('Notificaciones')}: $unread'
+                : ContigoLanguage.translate('Notificaciones'),
+            child: IconButton(
+              tooltip: ContigoLanguage.translate('Notificaciones'),
+              onPressed: _openNotifications,
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                backgroundColor: ContigoColors.amarillo,
+                textColor: ContigoColors.vinoOscuro,
+                label: Text(unread > 99 ? '99+' : '$unread'),
+                child: const Icon(Icons.notifications_outlined,
+                    color: Colors.white, size: 28),
+              ),
+            ),
+          );
+        },
+      );
+
+  Future<void> _openNotifications() async {
+    await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                FamilyNotificationsPage(session: widget.session, caseCode: '')));
+    if (mounted) setState(_loadHomeSummary);
+  }
+
+  Future<void> _openCase(Map child, Map request) async {
+    final id = request['id']?.toString() ?? '';
+    if (id.isEmpty) {
+      _goTo(_seguimiento);
+      return;
+    }
+    await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => CaseFollowupPage(
+                session: widget.session,
+                requestId: id,
+                caseCode: request['codigo']?.toString() ?? '',
+                childName: child['nombreCompleto']?.toString() ??
+                    ContigoLanguage.translate('Niño'))));
+    if (mounted) setState(_loadHomeSummary);
+  }
+
+  /// Una tarjeta por cada niño con solicitud: una familia con dos casos
+  /// abiertos debe ver los dos. Primero las que necesitan documentos.
   Widget _activeRequestCard() => FutureBuilder<dynamic>(
         future: _homeSummary,
         builder: (context, snapshot) {
@@ -235,32 +297,36 @@ class _FamilyHomeState extends State<FamilyHome> {
               .where((child) => child['ultimaSolicitud'] is Map)
               .toList();
           if (withCases.isEmpty) return const SizedBox.shrink();
-          // Prioriza la solicitud que necesita documentos sobre un borrador.
-          final selected = withCases.firstWhere(
-            (child) {
-              final r = child['ultimaSolicitud'] as Map;
-              return familyStatusCode(r['estadoFamilia'], r['estado']) ==
-                  'DOCUMENTOS_PENDIENTES';
-            },
-            orElse: () => withCases.first,
-          );
-          final request = selected['ultimaSolicitud'] as Map;
+          bool needsDocuments(Map child) {
+            final r = child['ultimaSolicitud'] as Map;
+            return familyStatusCode(r['estadoFamilia'], r['estado']) ==
+                'DOCUMENTOS_PENDIENTES';
+          }
+
+          final ordered = [
+            ...withCases.where(needsDocuments),
+            ...withCases.where((child) => !needsDocuments(child)),
+          ];
           return Padding(
             padding: const EdgeInsets.fromLTRB(15, 0, 15, 18),
-            child: Card(
-              color: const Color(0xFFFFF4DF),
-              child: ListTile(
-                leading: const Icon(Icons.assignment_outlined,
-                    color: ContigoColors.vino),
-                title: ContigoText(
-                    selected['nombreCompleto']?.toString() ?? 'Solicitud'),
-                subtitle: ContigoText(familyStatusLabel(
-                    request['estadoFamilia'],
-                    internalCode: request['estado'])),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => _goTo(_seguimiento),
-              ),
-            ),
+            child: Column(children: [
+              for (final child in ordered)
+                Card(
+                  color: const Color(0xFFFFF4DF),
+                  child: ListTile(
+                    leading: const Icon(Icons.assignment_outlined,
+                        color: ContigoColors.vino),
+                    title: ContigoText(
+                        child['nombreCompleto']?.toString() ?? 'Solicitud'),
+                    subtitle: Text(
+                        '${ContigoLanguage.translate('Caso')} ${(child['ultimaSolicitud'] as Map)['codigo'] ?? ''} · '
+                        '${familyStatusLabel((child['ultimaSolicitud'] as Map)['estadoFamilia'], internalCode: (child['ultimaSolicitud'] as Map)['estado'])}'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () =>
+                        _openCase(child, child['ultimaSolicitud'] as Map),
+                  ),
+                ),
+            ]),
           );
         },
       );

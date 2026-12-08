@@ -19,13 +19,16 @@ class FamilyPrototypeShell extends StatelessWidget {
           child: ClipPath(
             clipper: _TopWave(),
             child: Container(
+              // Altura fija con el área segura: el título queda por encima de
+              // la onda y no se recorta en pantallas con muesca.
+              height: 112 + MediaQuery.paddingOf(context).top,
               decoration: const BoxDecoration(
                   gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [ContigoColors.vinoOscuro, Color(0xFFB70D35)],
               )),
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: 40),
               child: SafeArea(
                   bottom: false,
                   child: Row(children: [

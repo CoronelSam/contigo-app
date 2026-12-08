@@ -31,6 +31,9 @@ class _AccessScreenState extends State<AccessScreen> {
   bool accepts = false;
   bool showPassword = false;
   bool showConfirm = false;
+  // Tras el primer intento de envío, los errores se actualizan al escribir
+  // (el "Campo obligatorio" desaparece en cuanto el campo tiene texto).
+  bool attempted = false;
   String? error;
 
   final formKey = GlobalKey<FormState>();
@@ -75,8 +78,14 @@ class _AccessScreenState extends State<AccessScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       error = null;
+      attempted = false;
       step = target;
     });
+  }
+
+  bool _validate() {
+    if (!attempted) setState(() => attempted = true);
+    return formKey.currentState?.validate() ?? false;
   }
 
   Future<void> submit(Future<void> Function() operation) async {
@@ -301,7 +310,7 @@ class _AccessScreenState extends State<AccessScreen> {
                                   ContigoColors.vinoOscuro
                                       .withValues(alpha: 0.85),
                                 ])),
-                            child: primary('Comenzar', () => go(1),
+                            child: primary('Comenzar', () => go(ContigoLanguage.chosen ? 2 : 1),
                                 icon: Icons.arrow_forward_rounded,
                                 onImage: true),
                           )),
@@ -319,12 +328,20 @@ class _AccessScreenState extends State<AccessScreen> {
               child: Align(
                   alignment: Alignment.bottomCenter,
                   child: ContigoBottomWave())),
-          SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(18, 26 + MediaQuery.paddingOf(context).top,
-                18, 44 + MediaQuery.paddingOf(context).bottom),
+          // La altura mínima descuenta exactamente los márgenes: con un valor
+          // aproximado el contenido sobraba unos puntos, la pantalla rebotaba
+          // y el primer toque en "Continuar" solo detenía el rebote (Flutter
+          // ignora los toques del contenido mientras el desplazamiento anima).
+          LayoutBuilder(builder: (context, viewport) {
+            final insets = MediaQuery.paddingOf(context);
+            final padding =
+                EdgeInsets.fromLTRB(18, 26 + insets.top, 18, 44 + insets.bottom);
+            return SingleChildScrollView(
+            padding: padding,
             child: ConstrainedBox(
                 constraints: BoxConstraints(
-                    minHeight: MediaQuery.sizeOf(context).height - 130),
+                    minHeight: (viewport.maxHeight - padding.vertical)
+                        .clamp(0, double.infinity)),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -362,7 +379,8 @@ class _AccessScreenState extends State<AccessScreen> {
                         if (mounted) go(2);
                       }),
                     ])),
-          ),
+          );
+          }),
         ]),
       );
 
@@ -407,10 +425,15 @@ class _AccessScreenState extends State<AccessScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(children: [
-        if (MediaQuery.viewInsetsOf(context).bottom == 0)
-          const Positioned.fill(
-              child: Align(
-                  alignment: Alignment.bottomCenter, child: ContigoBottomWave())),
+        // Se oculta con Offstage (sin sacarla del árbol) para que abrir el
+        // teclado no reorganice el Stack mientras se enfoca un campo.
+        Positioned.fill(
+            child: IgnorePointer(
+                child: Offstage(
+                    offstage: MediaQuery.viewInsetsOf(context).bottom > 0,
+                    child: const Align(
+                        alignment: Alignment.bottomCenter,
+                        child: ContigoBottomWave())))),
         Column(children: [
           ContigoWaveHeader(
               title: title,
@@ -424,6 +447,9 @@ class _AccessScreenState extends State<AccessScreen> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 75),
             child: Form(
                 key: formKey,
+                autovalidateMode: attempted
+                    ? AutovalidateMode.always
+                    : AutovalidateMode.disabled,
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -466,7 +492,7 @@ class _AccessScreenState extends State<AccessScreen> {
                 child: const ContigoText('Olvidé mi contraseña'))),
         const SizedBox(height: 18),
         primary('Iniciar sesión', () {
-          if (formKey.currentState?.validate() ?? false) {
+          if (_validate()) {
             submit(() => widget.session.signIn(mail.text.trim(), pass.text));
           }
         }),
@@ -508,7 +534,7 @@ class _AccessScreenState extends State<AccessScreen> {
             'Crear cuenta',
             ContigoLegalDocuments.configured && accepts
                 ? () {
-                    if (!(formKey.currentState?.validate() ?? false)) return;
+                    if (!(_validate())) return;
                     submit(() => widget.session.signUp({
                           'nombres': names.text.trim(),
                           'apellidos': surnames.text.trim(),
@@ -537,7 +563,7 @@ class _AccessScreenState extends State<AccessScreen> {
             keyboard: TextInputType.emailAddress, validator: emailField),
         const SizedBox(height: 20),
         primary('Solicitar recuperación', () {
-          if (!(formKey.currentState?.validate() ?? false)) return;
+          if (!(_validate())) return;
           submit(() async {
             await widget.session.api
                 .post('/auth/password/forgot', {'correo': mail.text.trim()});
@@ -570,7 +596,7 @@ class _AccessScreenState extends State<AccessScreen> {
         const SizedBox(height: 12),
         primary(widget.invitation ? 'Activar cuenta' : 'Cambiar contraseña',
             () {
-          if (!(formKey.currentState?.validate() ?? false)) return;
+          if (!(_validate())) return;
           submit(() async {
             await widget.session.api.post('/auth/password/reset', {
               'token': recoveryToken.text.trim(),

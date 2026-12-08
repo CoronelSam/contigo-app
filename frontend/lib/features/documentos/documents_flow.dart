@@ -1335,7 +1335,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             color: ContigoColors.amarillo,
                             child: Text(
                                 '${_tr('Requisitos pendientes')}: ${missing.length}. '
-                                '${_tr(familyPendingSubmitNote)}')),
+                                '${_tr(familyPendingNote(blocked: professionalBlocks))}')),
                       for (final m in missing)
                         Text('• ${familyPendingLabel(m, sections: sections, documents: docs)}: '
                             '${familyPendingReason(m, professional: _data?['profesional'] as Map?)}'),

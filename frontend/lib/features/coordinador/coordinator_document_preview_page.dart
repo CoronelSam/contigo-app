@@ -18,20 +18,23 @@ class CoordinatorDocumentPreviewPage extends StatelessWidget {
     required this.documentId,
     required this.title,
   });
-  Future<void> open(BuildContext context, String fileId) async {
-    try {
-      final data = followupObject(
-        await session.api.get('/archivos/$fileId/url'),
-      );
-      final url = Uri.tryParse(followupString(data['url']));
-      if (url == null ||
-          !['http', 'https'].contains(url.scheme) ||
-          !await launchUrl(url, mode: LaunchMode.externalApplication)) {
-        throw StateError('No se pudo abrir el archivo');
-      }
-    } catch (e) {
-      if (context.mounted) showMessage(context, mensajeDeError(e));
-    }
+  /// Abre la página dentro de la app: las imágenes en un visor con zoom y
+  /// los PDF en la vista de navegador integrada, nunca en Safari externo
+  /// (un documento médico no debe quedar en el historial del navegador).
+  void open(BuildContext context, Map<String, dynamic> page) {
+    final fileId = page['archivoId']?.toString();
+    if (fileId == null || fileId.isEmpty) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CoordinatorPageViewer(
+          session: session,
+          fileId: fileId,
+          mime: followupString(page['mime']),
+          title: '${_tr('Página')} ${page['orden'] ?? ''}',
+        ),
+      ),
+    );
   }
 
   @override
@@ -60,11 +63,11 @@ class CoordinatorDocumentPreviewPage extends StatelessWidget {
                   child: ListTile(
                     leading: const Icon(Icons.description_outlined),
                     title: Text('${_tr('Página')} ${page['orden'] ?? ''}'),
-                    subtitle: Text(followupString(page['mime'])),
-                    trailing: const Icon(Icons.open_in_new),
+                    subtitle: Text(coordinatorMimeLabel(page['mime'])),
+                    trailing: const Icon(Icons.chevron_right),
                     onTap: page['archivoId'] == null
                         ? null
-                        : () => open(context, page['archivoId'].toString()),
+                        : () => open(context, page),
                   ),
                 ),
               ),
@@ -86,6 +89,91 @@ class CoordinatorDocumentPreviewPage extends StatelessWidget {
           );
         },
       ),
+    ),
+  );
+}
+
+/// Nombre legible del tipo de archivo en lugar del MIME crudo ("image/png").
+String coordinatorMimeLabel(Object? mime) {
+  final value = (mime ?? '').toString().toLowerCase();
+  if (value.contains('pdf')) return _tr('Documento PDF');
+  if (value.startsWith('image/')) return _tr('Imagen');
+  return _tr('Archivo');
+}
+
+/// Visor de una página dentro de la app, con indicador de carga.
+class CoordinatorPageViewer extends StatefulWidget {
+  final Session session;
+  final String fileId, mime, title;
+  const CoordinatorPageViewer({
+    super.key,
+    required this.session,
+    required this.fileId,
+    required this.mime,
+    required this.title,
+  });
+  @override
+  State<CoordinatorPageViewer> createState() => _CoordinatorPageViewerState();
+}
+
+class _CoordinatorPageViewerState extends State<CoordinatorPageViewer> {
+  late final Future<dynamic> _url = widget.session.api.get(
+    '/archivos/${widget.fileId}/url',
+  );
+
+  bool get _isPdf => widget.mime.toLowerCase().contains('pdf');
+
+  Future<void> _openPdf(Uri url) async {
+    try {
+      if (!await launchUrl(url, mode: LaunchMode.inAppBrowserView)) {
+        throw StateError('No se pudo abrir el archivo');
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, mensajeDeError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ContigoScaffold(
+    title: widget.title,
+    child: FutureBuilder<dynamic>(
+      future: _url,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done)
+          return const Center(child: CircularProgressIndicator());
+        if (snap.hasError)
+          return Center(child: ErrorNotice(mensajeDeError(snap.error!)));
+        final url = Uri.tryParse(
+          followupString(followupObject(snap.data)['url']),
+        );
+        if (url == null || !['http', 'https'].contains(url.scheme))
+          return Center(child: ErrorNotice(_tr('No se pudo abrir el archivo')));
+        if (_isPdf)
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: FilledButton.icon(
+                onPressed: () => _openPdf(url),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text(_tr('Abrir PDF')),
+              ),
+            ),
+          );
+        return InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 5,
+          child: Center(
+            child: Image.network(
+              url.toString(),
+              loadingBuilder: (context, child, progress) => progress == null
+                  ? child
+                  : const Center(child: CircularProgressIndicator()),
+              errorBuilder: (_, __, ___) =>
+                  ErrorNotice(_tr('No se pudo abrir el archivo')),
+            ),
+          ),
+        );
+      },
     ),
   );
 }
