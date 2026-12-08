@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { font-family: Inter, system-ui, sans-serif; color: #321E29; background: #fff; font-synthesis: none; }
+html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
+body { margin: 0; min-width: 320px; overflow-x: hidden; }
+#app { min-height: 100vh; }
+::selection { background: #B7808F; color: #fff; }
+:focus-visible { outline: 3px solid #B7808F; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+@layer components {
+  .eyebrow { @apply text-xs sm:text-sm font-semibold tracking-[.17em] uppercase text-wine; }
+  .section-pad { @apply py-16 md:py-24 lg:py-28; }
+  .display-xl { @apply font-display font-bold leading-[1.12] tracking-[-.035em] text-4xl sm:text-5xl lg:text-[3.5rem] xl:text-[4rem]; }
+  .display-lg { @apply font-display font-bold leading-[1.2] tracking-[-.025em] text-3xl md:text-4xl; }
+  .body-lead { @apply leading-[1.8] text-base md:text-lg text-muted; }
+  .card-surface { @apply rounded-card border border-border/70 bg-white shadow-soft; }
+  .field { @apply block w-full min-h-[48px] rounded-xl border border-border bg-white px-4 py-3 text-ink placeholder:text-muted/60 transition-colors focus:border-wine focus:outline-none focus:ring-2 focus:ring-rose/30; }
+  .field-error { @apply border-red-700 focus:ring-red-300; }
+}
+/* Decorative waves never cover clickable content. */
+.wave-bottom { position: relative; isolation: isolate; }
+.wave-bottom::after { content: ''; z-index:-1; position:absolute; left:0; bottom:-1px; width:100%; height:58px; background:linear-gradient(130deg,#F5EEE5 0%, #F4DDD8 46%,#B7808F 100%); clip-path:ellipse(73% 67% at 50% 103%); pointer-events:none; }
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-ready { opacity: 0; transform: translateY(14px); transition: opacity 450ms ease, transform 450ms ease; }
+  .reveal-ready.is-visible { opacity: 1; transform: none; }
+}

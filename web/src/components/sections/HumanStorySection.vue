@@ -1,0 +1,5 @@
+<script setup>
+import { Heart } from 'lucide-vue-next'
+import familyPhoto from '@/assets/images/familia-conceptual.png'
+</script>
+<template><section class="section-pad bg-white"><div class="container max-w-[1240px] grid items-center gap-10 lg:grid-cols-2"><div class="relative"><img :src="familyPhoto" loading="lazy" class="aspect-[5/4] w-full rounded-[2rem] object-cover shadow-soft" alt="Imagen conceptual de una familia compartiendo un momento de apoyo"/><span class="absolute bottom-5 right-5 flex items-center gap-2 rounded-full bg-white/95 px-4 py-3 text-sm font-semibold text-wine shadow-soft"><Heart :size="17" /> Personas primero</span></div><div><p class="eyebrow mb-4">Tecnología que conecta personas</p><h2 class="display-lg text-wine">Detrás de cada expediente, hay una historia que importa.</h2><p class="body-lead mt-6">CONTIGO combina herramientas digitales y revisión humana para facilitar la gestión de información y acompañar a las familias durante el proceso de solicitud.</p><p class="text-sm text-muted mt-5">La tecnología acompaña el trabajo de personas e instituciones; nunca sustituye la valoración médica.</p></div></div></section></template>

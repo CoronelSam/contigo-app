@@ -1,0 +1,6 @@
+<script setup>
+import { ArrowUpRight, HandHeart } from 'lucide-vue-next'
+import BaseButton from '@/components/base/BaseButton.vue'
+defineProps({ title: { type: String, default: 'Conoce más sobre CONTIGO' }, description: { type: String, default: '¿Representas a una institución, deseas conocer el proyecto o tienes interés en colaborar? Nos gustaría compartirte más información.' }, cta: { type: String, default: 'Contáctanos' }, to: { type: String, default: '/contacto' } })
+</script>
+<template><section class="bg-gradient-to-r from-wine-dark to-wine text-white relative overflow-hidden"><div class="pointer-events-none absolute -bottom-44 right-0 h-72 w-72 rounded-full bg-rose/20"></div><div class="container max-w-[1240px] py-12 md:py-14 relative grid gap-6 md:grid-cols-[auto_1fr_auto] items-center"><div class="hidden md:grid h-16 w-16 place-items-center rounded-2xl bg-white/10"><HandHeart :size="36" :stroke-width="1.5"/></div><div><h2 class="font-display text-2xl md:text-3xl font-bold">{{ title }}</h2><p class="text-white/85 mt-3 leading-relaxed max-w-2xl">{{ description }}</p></div><div><BaseButton :to="to" variant="light">{{ cta }} <ArrowUpRight :size="18"/></BaseButton></div></div></section></template>
