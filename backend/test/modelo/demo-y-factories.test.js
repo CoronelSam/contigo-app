@@ -47,6 +47,24 @@ describe('datos de demostración', () => {
       expect(u.correo).toMatch(/\.demo@vanguardia\.test$/);
   });
 
+  test('cada cambio del historial tiene su entrada en la bitácora, como en la app', async () => {
+    await sembrar('ContrasenaDemo-123');
+    const solicitudes = await db.Solicitud.findAll({ include: ['historial'] });
+    for (const s of solicitudes) {
+      const bitacora = await db.Bitacora.findAll({
+        where: { solicitudId: s.id },
+        order: [['createdAt', 'ASC']],
+      });
+      const historial = [...s.historial].sort((a, b) => a.createdAt - b.createdAt);
+      expect(bitacora.map((b) => [b.antes?.estado ?? null, b.despues.estado])).toEqual(
+        historial.map((h) => [h.estadoAnterior, h.estadoNuevo]),
+      );
+      expect(bitacora[0]).toMatchObject({ accion: 'solicitud.crear', entidad: 'solicitudes' });
+      expect(bitacora[0].despues.codigo).toBe(s.codigo);
+      expect(bitacora.map((b) => b.accion)).not.toContain('solicitud.cambio_estado');
+    }
+  });
+
   test('exige una contraseña y se niega en producción', async () => {
     await expect(sembrar(undefined)).rejects.toThrow(/SEED_DEMO_CONTRASENA/);
     const entorno = process.env.NODE_ENV;

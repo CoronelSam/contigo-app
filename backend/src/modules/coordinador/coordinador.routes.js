@@ -80,7 +80,9 @@ registrarRuta({
   etiquetas: ETIQUETA,
   resumen: 'Bitácora del caso',
   descripcion:
-    'Cada cambio con el antes y el después, el autor y la fecha. Con `incluirAccesos=true`, también ' +
+    'Cada cambio con el antes y el después, una `descripcion` en el idioma del coordinador, el ' +
+    'autor y la fecha. Los cambios de estado (`entidad` = `solicitudes`) traen además ' +
+    '`estadoAnterior`, `estadoNuevo` y la `nota` del historial. Con `incluirAccesos=true`, también ' +
     'quién abrió el expediente, la historia clínica, los documentos y los archivos.',
   params: entrada.paramsId,
   query: entrada.bitacora,

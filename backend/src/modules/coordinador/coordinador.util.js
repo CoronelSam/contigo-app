@@ -87,7 +87,42 @@ const DESCRIPCIONES = Object.freeze({
   'asignaciones.asignar': ['Voluntario asignado', 'Volunteer assigned'],
   'asignaciones.cerrar': ['Asignación cerrada', 'Assignment closed'],
   'asignaciones.reasignar': ['Caso reasignado', 'Case reassigned'],
+  'asignaciones.actualizar': ['Notas de la asignación actualizadas', 'Assignment notes updated'],
+  'solicitud.cambio_estado': ['Cambio de estado', 'Status changed'],
+  'solicitud.liberar_coordinador': ['Coordinador del caso liberado', 'Case coordinator released'],
+  'mensaje.enviar': ['Mensaje enviado', 'Message sent'],
+  'documentos.agregar_pagina': ['Página de documento agregada', 'Document page added'],
+  'documentos.borrar_pagina': ['Página de documento borrada', 'Document page deleted'],
+  'documentos.reordenar_paginas': ['Páginas de documento reordenadas', 'Document pages reordered'],
+  'consentimientos.abrir_texto': ['Texto de consentimiento abierto', 'Consent text opened'],
+  'consentimientos.nueva_version_firmada': [
+    'Nueva hoja firmada de consentimiento',
+    'New signed consent sheet',
+  ],
+  'consentimientos.vincular_hoja_firmada': [
+    'Hoja firmada vinculada al consentimiento',
+    'Signed sheet linked to consent',
+  ],
+  'profesionales_salud.nueva_version_certificacion': [
+    'Nueva versión de la certificación del profesional',
+    'New version of the professional certification',
+  ],
+  'evaluaciones.registrar': ['Decisión de ruta registrada', 'Route decision recorded'],
+  'evaluaciones.reabrir': ['Evaluación reabierta', 'Evaluation reopened'],
+  'derivaciones.crear': ['Derivación en Honduras registrada', 'Referral in Honduras recorded'],
+  'derivaciones.reprogramar': ['Cita reprogramada', 'Appointment rescheduled'],
+  'derivaciones.actualizar': ['Cita actualizada', 'Appointment updated'],
+  'derivaciones.atendida': ['Cita atendida', 'Appointment attended'],
+  'derivaciones.no_asistio': ['No asistió a la cita', 'Appointment missed'],
+  'derivaciones.cancelada': ['Cita cancelada', 'Appointment cancelled'],
+  'paquete.solicitar': ['Paquete PDF solicitado', 'PDF package requested'],
+  'paquete.revisar': ['Paquete PDF revisado', 'PDF package reviewed'],
+  'envio.registrar': ['Envío a Shriners registrado', 'Submission to Shriners recorded'],
+  'respuesta.registrar': ['Respuesta de Shriners registrada', 'Shriners response recorded'],
 });
+
+/** Texto para una acción sin descripción propia: nunca se muestra el código crudo. */
+const SIN_DESCRIPCION = Object.freeze(['Cambio registrado', 'Change recorded']);
 
 /** Acciones demasiado finas para la actividad reciente (siguen en la bitácora del caso). */
 const ACCIONES_SIN_ACTIVIDAD = Object.freeze([
@@ -100,9 +135,14 @@ const ACCIONES_SIN_ACTIVIDAD = Object.freeze([
   'profesionales_salud.nueva_version_certificacion',
 ]);
 
+/**
+ * Texto de una acción de la bitácora en el idioma del usuario.
+ * @param {string} accion
+ * @param {string} [idioma]
+ */
 function describir(accion, idioma) {
-  const d = DESCRIPCIONES[accion];
-  return d ? d[idioma === 'en' ? 1 : 0] : accion;
+  const d = DESCRIPCIONES[accion] ?? SIN_DESCRIPCION;
+  return d[idioma === 'en' ? 1 : 0];
 }
 
 module.exports = {
@@ -114,5 +154,6 @@ module.exports = {
   diasDesde,
   esBusquedaDeCodigo,
   describir,
+  DESCRIPCIONES,
   ACCIONES_SIN_ACTIVIDAD,
 };

@@ -9,6 +9,7 @@
 const { randomUUID } = require('node:crypto');
 const argon2 = require('argon2');
 const { ESTADOS_SOLICITUD: E } = require('../../core/estados/constantes');
+const { candidatas } = require('../../core/estados/transiciones');
 const { sembrarPlantillasDemo, CODIGOS: CODIGOS_PLANTILLAS } = require('./demo-plantillas');
 const { sembrarExpedientesDemo } = require('./demo-expedientes');
 const { PREFIJO: PREFIJO_ARCHIVOS } = require('./demo-archivos');
@@ -142,6 +143,33 @@ const RECORRIDOS = {
     E.ENVIADA,
   ],
 };
+
+/**
+ * Entrada de la bitácora que la app escribe con cada fila del historial: `solicitud.crear` al
+ * crear la solicitud y `solicitud.<acción de la transición>` en cada cambio de estado.
+ * @param {object} h Fila de `historial_estados` tal como se inserta.
+ * @param {string} codigo Código del caso.
+ */
+function bitacoraDeCambio(h, codigo) {
+  const crear = h.estado_anterior === null;
+  const accion = crear
+    ? 'crear'
+    : (candidatas(h.estado_anterior, h.estado_nuevo)[0]?.accion ?? 'cambio_estado');
+  return {
+    id: randomUUID(),
+    usuario_id: h.usuario_id,
+    accion: `solicitud.${accion}`,
+    entidad: 'solicitudes',
+    entidad_id: h.solicitud_id,
+    solicitud_id: h.solicitud_id,
+    antes: crear ? null : JSON.stringify({ estado: h.estado_anterior }),
+    despues: JSON.stringify(
+      crear ? { codigo, estado: h.estado_nuevo } : { estado: h.estado_nuevo },
+    ),
+    ip: null,
+    created_at: h.created_at,
+  };
+}
 
 const PROVEEDORES = [
   {
@@ -321,12 +349,13 @@ async function crearUsuariosYCasos({ queryInterface, transaction, contrasena }) 
     const momento = (i) => new Date(inicio + i * DIA_MS);
     const etapaFinal = caso.ruta === 'INTERNACIONAL' ? 'paquete' : 'evaluacion';
     const solicitudId = randomUUID();
+    const codigo = `HN-${String(n).padStart(4, '0')}`;
     const enviada = recorrido.indexOf(E.EN_REVISION);
 
     await insertar('solicitudes', [
       {
         id: solicitudId,
-        codigo: `HN-${String(n).padStart(4, '0')}`,
+        codigo,
         paciente_id: pacienteId,
         modalidad: caso.estado === E.BORRADOR ? null : (caso.modalidad ?? 'app'),
         estado: caso.estado,
@@ -342,23 +371,25 @@ async function crearUsuariosYCasos({ queryInterface, transaction, contrasena }) 
       },
     ]);
 
+    const historial = recorrido.map((estado, i) => ({
+      id: randomUUID(),
+      solicitud_id: solicitudId,
+      estado_anterior: i === 0 ? null : recorrido[i - 1],
+      estado_nuevo: estado,
+      etapa:
+        i > recorrido.indexOf(E.PAQUETE_EXTERIOR) && caso.ruta === 'INTERNACIONAL'
+          ? 'paquete'
+          : 'evaluacion',
+      usuario_id: [E.BORRADOR, E.CAPTURA, E.EN_REVISION].includes(estado)
+        ? usuarios[caso.familia]
+        : usuarios.coordinador,
+      nota: 'Historial de demostración',
+      created_at: momento(i),
+    }));
+    await insertar('historial_estados', historial);
     await insertar(
-      'historial_estados',
-      recorrido.map((estado, i) => ({
-        id: randomUUID(),
-        solicitud_id: solicitudId,
-        estado_anterior: i === 0 ? null : recorrido[i - 1],
-        estado_nuevo: estado,
-        etapa:
-          i > recorrido.indexOf(E.PAQUETE_EXTERIOR) && caso.ruta === 'INTERNACIONAL'
-            ? 'paquete'
-            : 'evaluacion',
-        usuario_id: [E.BORRADOR, E.CAPTURA, E.EN_REVISION].includes(estado)
-          ? usuarios[caso.familia]
-          : usuarios.coordinador,
-        nota: 'Historial de demostración',
-        created_at: momento(i),
-      })),
+      'bitacora',
+      historial.map((h) => bitacoraDeCambio(h, codigo)),
     );
 
     if (caso.voluntario) {

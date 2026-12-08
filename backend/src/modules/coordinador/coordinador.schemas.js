@@ -120,10 +120,19 @@ const entradaBitacora = z
   .object({
     id: uuid,
     accion: z.string(),
+    descripcion: z.string().openapi({ description: 'Texto de la acción en el idioma del usuario' }),
     entidad: z.string(),
     entidadId: z.string().nullable(),
     antes: z.unknown().nullable(),
     despues: z.unknown().nullable(),
+    estadoAnterior: estado
+      .nullable()
+      .openapi({ description: 'Solo en los cambios de estado; null al crear la solicitud' }),
+    estadoNuevo: estado.nullable().openapi({ description: 'Solo en los cambios de estado' }),
+    nota: z
+      .string()
+      .nullable()
+      .openapi({ description: 'Nota del cambio de estado (historial de estados), si la hay' }),
     autor: z.object({ id: uuid, nombre: z.string(), rol: z.string() }).nullable(),
     fecha: fechaHora,
   })

@@ -3,6 +3,7 @@
 // Expediente del coordinador (44, 45): historia clínica con etiquetas de catálogo, bitácora del
 // caso con accesos, validación por bloques y confirmación de la etapa.
 
+const { Op } = require('sequelize');
 const { obtenerSolicitudConAcceso } = require('../../core/acceso');
 const { registrarAcceso } = require('../../core/auditoria');
 const { cambiarEstado } = require('../../core/estados');
@@ -14,7 +15,14 @@ const {
 const { estadoExpediente, SECCIONES, CODIGOS_SECCIONES_JSON } = require('../../core/expediente');
 const { esquemaDe } = require('../solicitudes/esquemas');
 const errores = require('./coordinador.errores');
-const { iso, idiomaDe, nombreCompleto, nombrePersona, edadDe } = require('./coordinador.util');
+const {
+  iso,
+  idiomaDe,
+  nombreCompleto,
+  nombrePersona,
+  edadDe,
+  describir,
+} = require('./coordinador.util');
 
 const modelos = () => require('../../models');
 
@@ -158,8 +166,64 @@ const INCLUIR_AUTOR = {
   include: [{ association: 'rol', attributes: ['codigo'] }],
 };
 
+/** Distancia máxima entre una entrada de la bitácora y su fila del historial (misma transacción). */
+const VENTANA_HISTORIAL_MS = 60 * 1000;
+
+/** Estado anterior y nuevo si la entrada es un cambio de estado de la solicitud; si no, null. */
+function cambioDeEstado(entrada) {
+  if (entrada.entidad !== 'solicitudes' || !entrada.despues?.estado) return null;
+  return { de: entrada.antes?.estado ?? null, a: entrada.despues.estado };
+}
+
 /**
- * GET /solicitudes/:id/bitacora: cambios del caso (con el antes y el después) y, si se pide, los
+ * Nota del historial de estados de cada cambio de estado de la página. `cambiarEstado` escribe la
+ * fila del historial y la de la bitácora en la misma transacción: se toma la fila con los mismos
+ * estados más cercana en el tiempo.
+ * @param {string} solicitudId
+ * @param {object[]} entradas Filas de la bitácora.
+ * @returns {Promise<Map<string, string | null>>} id de la entrada → nota.
+ */
+async function notasDelHistorial(solicitudId, entradas) {
+  const cambios = entradas
+    .map((b) => ({ b, c: cambioDeEstado(b) }))
+    .filter(({ c }) => c)
+    .sort((x, y) => x.b.createdAt - y.b.createdAt);
+  const notas = new Map();
+  if (!cambios.length) return notas;
+
+  const tiempos = cambios.map(({ b }) => b.createdAt.getTime());
+  const historial = await modelos().HistorialEstado.findAll({
+    where: {
+      solicitudId,
+      createdAt: {
+        [Op.between]: [
+          new Date(Math.min(...tiempos) - VENTANA_HISTORIAL_MS),
+          new Date(Math.max(...tiempos) + VENTANA_HISTORIAL_MS),
+        ],
+      },
+    },
+    attributes: ['id', 'estadoAnterior', 'estadoNuevo', 'nota', 'createdAt'],
+  });
+  const usadas = new Set();
+  for (const { b, c } of cambios) {
+    let elegida = null;
+    for (const h of historial) {
+      if (usadas.has(h.id) || h.estadoAnterior !== c.de || h.estadoNuevo !== c.a) continue;
+      const distancia = Math.abs(h.createdAt - b.createdAt);
+      if (distancia > VENTANA_HISTORIAL_MS) continue;
+      if (!elegida || distancia < Math.abs(elegida.createdAt - b.createdAt)) elegida = h;
+    }
+    if (elegida) {
+      usadas.add(elegida.id);
+      notas.set(b.id, elegida.nota ?? null);
+    }
+  }
+  return notas;
+}
+
+/**
+ * GET /solicitudes/:id/bitacora: cambios del caso (con el antes y el después, una descripción en el
+ * idioma del usuario y, en los cambios de estado, los estados y la nota) y, si se pide, los
  * accesos al expediente.
  * @param {{ id: string, rol: string }} usuario
  * @param {string} solicitudId
@@ -180,17 +244,26 @@ async function bitacora(usuario, solicitudId, { page, limit, incluirAccesos }) {
     order: orden,
     ...pagina,
   });
+  const idioma = idiomaDe(usuario);
+  const notas = await notasDelHistorial(solicitud.id, cambios.rows);
   const respuesta = {
-    datos: cambios.rows.map((b) => ({
-      id: b.id,
-      accion: b.accion,
-      entidad: b.entidad,
-      entidadId: b.entidadId ?? null,
-      antes: b.antes ?? null,
-      despues: b.despues ?? null,
-      autor: autorDe(b.usuario),
-      fecha: iso(b.createdAt),
-    })),
+    datos: cambios.rows.map((b) => {
+      const cambio = cambioDeEstado(b);
+      return {
+        id: b.id,
+        accion: b.accion,
+        descripcion: describir(b.accion, idioma),
+        entidad: b.entidad,
+        entidadId: b.entidadId ?? null,
+        antes: b.antes ?? null,
+        despues: b.despues ?? null,
+        estadoAnterior: cambio?.de ?? null,
+        estadoNuevo: cambio?.a ?? null,
+        nota: notas.get(b.id) ?? null,
+        autor: autorDe(b.usuario),
+        fecha: iso(b.createdAt),
+      };
+    }),
     paginacion: { page, limit, total: cambios.count },
   };
 

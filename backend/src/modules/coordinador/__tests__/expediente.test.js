@@ -6,6 +6,8 @@ const { limpiarBase } = require('../../../../test/helpers/db');
 const { api } = require('../../../../test/helpers/app');
 const { tokenPara } = require('../../../../test/helpers/auth');
 const { registrarBitacora } = require('../../../core/auditoria');
+const { cambiarEstado, TRANSICIONES } = require('../../../core/estados');
+const { DESCRIPCIONES } = require('../coordinador.util');
 
 const SECCIONES_EVALUACION = [
   'informacion_medica',
@@ -142,8 +144,12 @@ describe('GET /solicitudes/:id/bitacora', () => {
     expect(sin.body.datos).toEqual([
       expect.objectContaining({
         accion: 'pacientes.actualizar',
+        descripcion: 'Cambio registrado',
         antes: { direccion: 'Antes (ficticia)' },
         despues: { direccion: 'Después (ficticia)' },
+        estadoAnterior: null,
+        estadoNuevo: null,
+        nota: null,
       }),
     ]);
     const con = await get(`/solicitudes/${s.id}/bitacora?incluirAccesos=true`).expect(200);
@@ -153,6 +159,65 @@ describe('GET /solicitudes/:id/bitacora', () => {
         usuario: expect.objectContaining({ id: coordinador.id, rol: 'coordinador' }),
       }),
     ]);
+  });
+
+  test('cambios de estado con descripción, estados y la nota del historial, aunque se repitan', async () => {
+    const s = await f.crearSolicitud({ paciente: familia.paciente, estado: 'CAPTURA' });
+    const deFamilia = { id: familia.usuario.id, rol: 'familia' };
+    const deCoordinador = { id: coordinador.id, rol: 'coordinador' };
+    const pasos = [
+      ['EN_REVISION', deFamilia, 'Primer envío (prueba)'],
+      ['INFO_ADICIONAL', deCoordinador, 'Falta una radiografía (ficticio)'],
+      ['EN_REVISION', deFamilia, undefined],
+      ['INFO_ADICIONAL', deCoordinador, 'Falta la firma del profesional (ficticio)'],
+    ];
+    for (const [a, usuario, nota] of pasos) {
+      await s.reload();
+      await db.sequelize.transaction((transaction) =>
+        cambiarEstado({ solicitud: s, a, usuario, nota, transaction }),
+      );
+    }
+    await registrarBitacora({ accion: 'mensaje.enviar', entidad: 'mensajes', solicitudId: s.id });
+
+    const res = await get(`/solicitudes/${s.id}/bitacora`).expect(200);
+    expect(
+      res.body.datos.map((b) => [b.descripcion, b.estadoAnterior, b.estadoNuevo, b.nota]),
+    ).toEqual([
+      ['Mensaje enviado', null, null, null],
+      [
+        'Información adicional solicitada',
+        'EN_REVISION',
+        'INFO_ADICIONAL',
+        'Falta la firma del profesional (ficticio)',
+      ],
+      ['Solicitud enviada a revisión', 'INFO_ADICIONAL', 'EN_REVISION', null],
+      [
+        'Información adicional solicitada',
+        'EN_REVISION',
+        'INFO_ADICIONAL',
+        'Falta una radiografía (ficticio)',
+      ],
+      ['Solicitud enviada a revisión', 'CAPTURA', 'EN_REVISION', 'Primer envío (prueba)'],
+    ]);
+    expect(res.body.datos[1]).toMatchObject({
+      accion: 'solicitud.solicitar_correccion',
+      entidad: 'solicitudes',
+    });
+
+    const ingles = await tokenPara(await f.crearUsuario({ rol: 'coordinador', idioma: 'en' }));
+    const en = await get(`/solicitudes/${s.id}/bitacora?limit=2`, ingles).expect(200);
+    expect(en.body.datos.map((b) => b.descripcion)).toEqual([
+      'Message sent',
+      'More information requested',
+    ]);
+    expect(en.body.paginacion).toEqual({ page: 1, limit: 2, total: 5 });
+  });
+
+  test('toda transición de estado tiene descripción en es y en', () => {
+    for (const t of TRANSICIONES) {
+      const d = DESCRIPCIONES[`solicitud.${t.accion}`];
+      expect([t.accion, d?.length]).toEqual([t.accion, 2]);
+    }
   });
 });
 
